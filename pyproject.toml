@@ -1,0 +1,19 @@
+[project]
+name = "codebase-analyser"
+version = "0.1.0"
+description = "Graph of a Python codebase: every object and the relations between them, without running the code"
+requires-python = ">=3.10"
+dependencies = ["jedi>=0.19"]
+
+[project.scripts]
+codebase-analyser = "analyser.__main__:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["analyser"]
+
+[tool.setuptools.package-data]
+analyser = ["static/*.html", "static/fonts/*.woff2"]
