@@ -8,6 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .ast_tree import file_tree
+from .model import build as build_model
+
 STATIC = Path(__file__).parent / "static"
 
 
@@ -15,6 +18,20 @@ def serve(graph: dict, host: str = "127.0.0.1", port: int = 8770, open_browser: 
     payload = json.dumps(graph, default=str).encode()
     root = Path(graph["root"])
     files = {n["file"] for n in graph["nodes"] if n.get("kind") == "module"}  # only the analysed files are readable
+    model: dict = {}
+    facts: dict = {}
+
+    def model_of(f: str) -> dict:           # built once, on first use
+        if not model:
+            model.update(build_model(root))
+        mods = {x["module"]: x["file"] for x in model["files"]}
+        info = next((x for x in model["files"] if x["file"] == f), None)
+        if info is None:
+            err = next((e for e in model["errors"] if e["file"] == f), {})
+            return {"file": f, "error": err.get("error", "not analysed"), "line": err.get("line")}
+        return {"file": f, "module": info["module"], "scopes": [model["scopes"][s] for s in info["scopes"]], "modules": mods,
+                "check": {k: info[k] for k in ("code_lines", "covered_lines", "uses", "uses_resolved")}}
+
     fonts = {p.name: p.read_bytes() for p in (STATIC / "fonts").glob("*.woff2")}
 
     class Handler(BaseHTTPRequestHandler):
@@ -40,6 +57,33 @@ def serve(graph: dict, host: str = "127.0.0.1", port: int = 8770, open_browser: 
                 if f not in files:
                     return self._send(b"not found", "text/plain", 404)
                 return self._send((root / f).read_bytes(), "text/plain; charset=utf-8")
+            if u.path == "/api/ast":
+                f = (parse_qs(u.query).get("file") or [""])[0]
+                if f not in files:
+                    return self._send(b"not found", "text/plain", 404)
+                tree = file_tree((root / f).read_text(encoding="utf-8", errors="replace"))
+                return self._send(json.dumps(tree).encode(), "application/json")
+            if u.path == "/api/facts":                        # facts per function, class and variable
+                model_of("")
+                if not facts:
+                    from .facts import build as build_facts
+                    facts.update(build_facts(root, model, graph))
+                return self._send(json.dumps(facts).encode(), "application/json")
+            if u.path == "/api/routes":                       # FastAPI routes
+                model_of("")
+                from .frameworks.fastapi import routes
+                return self._send(json.dumps(routes(root, model)).encode(), "application/json")
+            if u.path == "/api/model" and not u.query:      # the whole project: files and their scopes
+                model_of("")
+                slim = {sid: {k: v for k, v in sc.items() if k != "statements"} for sid, sc in model["scopes"].items()}
+                body = {"files": [{k: x[k] for k in ("file", "module", "scopes")} for x in model["files"]], "scopes": slim,
+                        "errors": model["errors"]}
+                return self._send(json.dumps(body).encode(), "application/json")
+            if u.path == "/api/model":
+                f = (parse_qs(u.query).get("file") or [""])[0]
+                if f not in files:
+                    return self._send(b"not found", "text/plain", 404)
+                return self._send(json.dumps(model_of(f)).encode(), "application/json")
             if u.path.startswith("/fonts/") and u.path[7:] in fonts:
                 return self._send(fonts[u.path[7:]], "font/woff2")
             self._send(b"not found", "text/plain", 404)
