@@ -35,7 +35,8 @@ def _t(node: ast.AST | None) -> str | None:
 
 def _own(node: ast.AST):
     """The nodes of a scope's own code: nested functions, classes and lambdas are not entered (they have their own facts)."""
-    stack = list(ast.iter_child_nodes(node))
+    # a def/class's own code is its body: decorators, defaults and annotations run in the enclosing scope
+    stack = list(node.body) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else list(ast.iter_child_nodes(node))
     while stack:
         n = stack.pop()
         yield n

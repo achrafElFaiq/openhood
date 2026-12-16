@@ -191,6 +191,20 @@
   #ftip.on { display: flex; } #ftip code { font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
   #ftip p { margin: 0; color: var(--muted); font-size: 12px; } #ftip .where { font: 11px var(--mono); color: var(--faint); }
 
+  /* external calls: a rule marks library calls; the functions making them, and those leading to them, turn green */
+  body.apim #callersctl { display: none; }
+  /* external calls: a tag on the node's edge, the same for every kind of node */
+  .card.xt { overflow: visible; }
+  .xb { position: absolute; top: -9px; right: 14px; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px 0 5px; border-radius: 999px;
+    font: 600 9.5px/1 var(--font); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+  .xb svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .xb.mk { background: var(--text); color: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .xb.rc { padding: 0; width: 18px; justify-content: center; background: var(--card); color: var(--muted); border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); }
+  #xlegend { position: absolute; left: 12px; bottom: 12px; z-index: 3; display: none; gap: 16px; align-items: center; padding: 7px 12px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; font: 500 11.5px var(--font); color: var(--muted); }
+  body.apim:not(.ov) #xlegend { display: flex; }
+  #xlegend span { display: inline-flex; align-items: center; gap: 7px; } #xlegend .xb { position: static; }
+
   /* API routes in the sidebar */
   .rr { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
   .rr:hover { background: var(--hover); } .rr.sel { background: var(--sel); }
@@ -343,7 +357,7 @@
 <header id="topbar">
   <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="inventory">Inventory</button></nav>
   <div id="depthctl" class="exonly">
-    <span class="dpill"><span class="lbl">Callers</span><button data-step="up:-1" title="Fewer levels">−</button><output id="upv">1</output><button data-step="up:1" title="More levels">+</button></span>
+    <span class="dpill" id="callersctl"><span class="lbl">Callers</span><button data-step="up:-1" title="Fewer levels">−</button><output id="upv">1</output><button data-step="up:1" title="More levels">+</button></span>
     <span class="dpill"><span class="lbl">Callees</span><button data-step="down:-1" title="Fewer levels">−</button><output id="downv">1</output><button data-step="down:1" title="More levels">+</button></span>
   </div>
   <nav class="tabs" id="fvtog"><button data-fv="model">Model</button><button data-fv="ast">AST</button></nav>
@@ -367,6 +381,7 @@
     <div id="world"><svg id="edges"></svg></div>
     <div id="fnote"></div>
     <div id="astcode" hidden></div>
+    <div id="xlegend"></div>
     <div id="rightctl">
       <button class="btn icon" id="zout" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button class="btn icon" id="zin" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -457,7 +472,60 @@ for (const m of MODS) { const parts = m.file.split("/"); let path = ""; for (con
 const open = new Set();           // everything starts collapsed; opening is always the user's click (or showing a selected item)
 const saveOpen = () => {};
 let current = null;
-let apiMode = false, apiRoute = null;     // API tab: routes in the sidebar, the chosen route's calls in the center
+let apiMode = false, apiRoute = null;
+// ------------------------------------------------------------------ external calls, by rule
+let EXT = null, EXTRULE = "ladder", EXTMIN = 3;          // a call is external from level 3 of the ladder
+let EXTMAKES = new Map(), EXTREACH = new Set(), EXTLV = new Map();     // EXTLV: strongest level made or reached
+const LADDER = "ladder";
+const XICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+$("#xlegend").innerHTML = `<span><i class="xb mk">${XICON}External</i>Makes an external call, directly or through the functions it calls</span>`;
+function extClass(id) { return EXTMAKES.has(id) || EXTREACH.has(id) ? " xt" : ""; }
+function extBadge(id) {
+  return EXTMAKES.has(id) || EXTREACH.has(id) ? `<i class="xb mk">${XICON}External</i>` : "";
+}
+function extTitle(id) {
+  const m = EXTMAKES.get(id);
+  if (EXTRULE === LADDER) {
+    if (!EXTLV.has(id)) return "";
+    const own = (m || []).sort((a, b) => a.line - b.line).map((r) => `line ${r.line}: ${r.callee} → ${r.target}`).join("\n");
+    return ` title="${esc(own ? "External calls\n" + own : "Leads to an external call")}"`;
+  }
+  if (m) return ` title="${esc("External calls (" + EXTRULE.split("  ")[0] + "):\n" + m.map((r) => `line ${r.line}: ${r.callee} → ${r.target}`).join("\n"))}"`;
+  return EXTREACH.has(id) ? ` title="Leads to an external call (${esc(EXTRULE.split("  ")[0])})"` : "";
+}
+async function loadExt() {
+  if (EXT) return;
+  EXT = await fetch("/api/external").then((x) => x.json());
+  computeExt();
+}
+function computeExt() {
+  EXTMAKES = new Map(); EXTREACH = new Set(); EXTLV = new Map();
+  if (!EXT || !EXTRULE) return;
+  const byPos = {};
+  for (const n of G.nodes) if (n.file && n.line) byPos[`${n.file}:${n.line}:${n.name}`] = n.id;
+  if (EXTRULE === LADDER) {
+    EXT.rows.forEach((r) => {
+      if (r.level < EXTMIN) return;
+      const sc = M.S[r.fn], gid = sc && byPos[`${sc.file}:${sc.line}:${sc.name}`];
+      if (!gid) return;
+      (EXTMAKES.get(gid) || EXTMAKES.set(gid, []).get(gid)).push(r);
+      EXTLV.set(gid, Math.max(EXTLV.get(gid) || 0, r.level));
+    });
+    const q = [...EXTLV.keys()];               // callers get the strongest level found below them
+    for (let i = 0; i < q.length; i++) for (const l of INI[q[i]] || []) {
+      if ((EXTLV.get(l.a) || 0) < EXTLV.get(q[i])) { EXTLV.set(l.a, EXTLV.get(q[i])); q.push(l.a); }
+    }
+    for (const id of EXTLV.keys()) EXTREACH.add(id);
+    return;
+  }
+  for (const i of EXT.rules[EXTRULE]) {
+    const r = EXT.rows[i], sc = M.S[r.fn], gid = sc && byPos[`${sc.file}:${sc.line}:${sc.name}`];
+    if (gid) (EXTMAKES.get(gid) || EXTMAKES.set(gid, []).get(gid)).push(r);
+  }
+  const q = [...EXTMAKES.keys()];                 // whoever calls (or starts) a green node is green too
+  for (const id of q) EXTREACH.add(id);
+  for (let i = 0; i < q.length; i++) for (const l of INI[q[i]] || []) if (!EXTREACH.has(l.a)) { EXTREACH.add(l.a); q.push(l.a); }
+}
 const badges = (id) => {
   const c = (INI[id] || []).length, u = (UNRES[id] || []).length;
   return `${c ? `<span class="bd" title="callers">${c}</span>` : ""}${u ? `<span class="bd un" title="calls that could not be resolved">${u}</span>` : ""}`;
@@ -559,6 +627,23 @@ function fit(all = false) {
 }
 addEventListener("resize", () => fit());
 
+// API view: the left side is only the path(s) from the selected route down to the item, so a route is always first
+function routeWalk(id, dist, links) {
+  const reach = (starts, next) => { const seen = new Set(starts), q = [...starts];
+    for (let i = 0; i < q.length; i++) for (const o of next(q[i])) if (!seen.has(o)) { seen.add(o); q.push(o); }
+    return seen; };
+  const down = (x) => (OUTI[x] || []).map((l) => l.b);
+  const routes = API?.routes.map((r) => r.id) || [];
+  let fwd = apiRoute ? reach([apiRoute], down) : new Set();
+  if (!fwd.has(id)) fwd = reach(routes.filter((r) => reach([r], down).has(id)), down);   // reached from another route
+  if (!fwd.has(id)) return;
+  const back = reach([id], (x) => (INI[x] || []).map((l) => l.a).filter((a) => fwd.has(a)));
+  let front = [id];
+  for (let d = 1; front.length && d < 60; d++) { const nxt = [];
+    for (const x of front) for (const l of INI[x] || []) { if (!back.has(l.a)) continue;
+      links.push(l); if (!dist.has(l.a)) { dist.set(l.a, -d); nxt.push(l.a); } }
+    front = nxt; }
+}
 function neighbors(id) {           // depthUp levels of callers on the left, depthDown levels of callees on the right; unresolved calls of the item itself
   const dist = new Map([[id, 0]]), links = [];
   const walk = (dir) => { let front = [id];
@@ -566,9 +651,9 @@ function neighbors(id) {           // depthUp levels of callers on the left, dep
       for (const x of front) for (const l of (dir > 0 ? OUTI[x] : INI[x]) || []) { const o = dir > 0 ? l.b : l.a;
         links.push(l); if (!dist.has(o)) { dist.set(o, d * dir); nxt.push(o); } }
       front = nxt; } };
-  walk(-1); walk(1);
-  const un = depthDown ? UNRES[id] || [] : [];
-  const extra = un.length ? [{ id: "unres", list: un }] : [];
+  if (apiMode) routeWalk(id, dist, links); else walk(-1);
+  walk(1);
+  const extra = [];                 // calls that could not be resolved are not drawn
   return { dist, links: links.filter((l) => dist.has(l.a) && dist.has(l.b)), extra };
 }
 function fromEntries(id) {         // every chain from the given commands down to the item
@@ -598,10 +683,11 @@ const wrapName = (t) => esc(t).replace(/([._])/g, "$1<wbr>");     // long names 
 function card(id, p, d) {         // a pill: the function's name(), a file's name, a class name
   const q = cardParts(id), n = q.n, far = Math.abs(d) >= 3 ? " far3" : Math.abs(d) === 2 ? " far2" : "";
   const file = n.kind === "module" || n.kind === "main" || n.kind === "run";
-  if (n.kind === "library") return `<div class="card libbox${id === current ? " sel" : ""}${far}" data-id="${esc(id)}" style="--c:#71717a;left:${p.x}px;top:${p.y}px;width:${CW}px;height:${CH}px" title="Runs inside ${esc(n.package)}: which of your functions it calls, and when, is decided by the library">`
-    + `<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>${esc(n.package)} · library</em><b>${esc(n.name)}</b></span></div>`;
+  const ex = extClass(id);
+  if (n.kind === "library") return `<div class="card libbox${ex}${id === current ? " sel" : ""}${far}" data-id="${esc(id)}" style="--c:#71717a;left:${p.x}px;top:${p.y}px;width:${CW}px;height:${CH}px" title="Runs inside ${esc(n.package)}: which of your functions it calls, and when, is decided by the library">`
+    + `<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>${esc(n.package)} · library</em><b>${esc(n.name)}</b></span>${extBadge(id)}</div>`;
   const text = FN(n) ? `${n.name}()` : n.kind === "class" ? n.name : n.kind === "main" ? `${n.file.split("/").pop()} · __main__` : n.kind === "run" ? n.name : n.file.split("/").pop();
-  return `<div class="card pill${file ? " file" : ""}${id === current ? " sel" : ""}${far}" data-id="${esc(id)}" style="--c:${q.c};left:${p.x}px;top:${p.y}px;width:${CW}px;height:${CH}px"><span class="nm">${wrapName(text)}</span></div>`;
+  return `<div class="card pill${ex}${file ? " file" : ""}${id === current ? " sel" : ""}${far}" data-id="${esc(id)}"${extTitle(id)} style="--c:${q.c};left:${p.x}px;top:${p.y}px;width:${CW}px;height:${CH}px"><span class="nm">${wrapName(text)}</span>${extBadge(id)}</div>`;
 }
 function tipFor(id) {
   const n = N[id]; if (!n) return "";
@@ -734,7 +820,7 @@ function renderOverview() {
 $("#overview").addEventListener("click", (e) => { const b = e.target.closest("[data-entry]"); if (b) return select("entry:" + b.dataset.entry); const r = e.target.closest("[data-id]"); if (r && N[r.dataset.id]) select(r.dataset.id); });
 function showOverview() {
   if (current) { hist.push(current); }
-  current = null; leaveAst(); apiMode = false; $("#search").placeholder = "Search functions and classes";
+  current = null; leaveAst(); apiMode = false; document.body.classList.remove("apim"); $("#search").placeholder = "Search functions and classes";
   document.body.classList.remove("inv", "api"); renderTree(); renderFlow();
   $("#side").classList.remove("open"); document.body.classList.remove("side-open");
 }
@@ -1040,7 +1126,7 @@ function inventoryRows() {
   return rows.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 async function showInventory() {
-  current = null; leaveAst(); apiMode = false; $("#search").placeholder = "Search functions and classes";
+  current = null; leaveAst(); apiMode = false; document.body.classList.remove("apim"); $("#search").placeholder = "Search functions and classes";
   document.body.classList.remove("api"); document.body.classList.add("ov", "inv");
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "inventory"));
   if (!M) { const r = await fetch("/api/model"); M = prepModel(await r.json()); }
@@ -1182,7 +1268,8 @@ async function showApi() {
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "api"));
 }
 function openRoute(id) {
-  apiRoute = id;
+  apiRoute = id; document.body.classList.add("apim");
+  loadExt().then(() => { computeExt(); if (apiMode) renderFlow(); });
   depthUp = 0; depthDown = Math.max(depthDown, 3); syncTabs();      // the route, then what it runs
   select(id);
 }

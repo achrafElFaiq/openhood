@@ -20,6 +20,7 @@ def serve(graph: dict, host: str = "127.0.0.1", port: int = 8770, open_browser: 
     files = {n["file"] for n in graph["nodes"] if n.get("kind") == "module"}  # only the analysed files are readable
     model: dict = {}
     facts: dict = {}
+    external: dict = {}
 
     def model_of(f: str) -> dict:           # built once, on first use
         if not model:
@@ -69,6 +70,21 @@ def serve(graph: dict, host: str = "127.0.0.1", port: int = 8770, open_browser: 
                     from .facts import build as build_facts
                     facts.update(build_facts(root, model, graph))
                 return self._send(json.dumps(facts).encode(), "application/json")
+            if u.path == "/api/external":                     # library call sites each network rule marks as external
+                model_of("")
+                if not facts:
+                    from .facts import build as build_facts
+                    facts.update(build_facts(root, model, graph))
+                if not external:
+                    from .netcheck import RULES, features, ladder, packages
+                    rows = features(facts, packages(graph.get("python") or "python3"))
+                    out = []
+                    for r in rows:
+                        lv, steps = ladder(r)
+                        out.append({**{k: r[k] for k in ("fn", "file", "line", "callee", "target", "package")}, "level": lv, "steps": steps})
+                    external.update(rows=out,
+                                    rules={name: [i for i, r in enumerate(rows) if rule(r)] for name, rule in RULES.items()})
+                return self._send(json.dumps(external).encode(), "application/json")
             if u.path == "/api/routes":                       # FastAPI routes
                 model_of("")
                 from .frameworks.fastapi import routes
