@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fleet-tracker"
+version = "0.3.0"
+dependencies = ["fastapi", "boto3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

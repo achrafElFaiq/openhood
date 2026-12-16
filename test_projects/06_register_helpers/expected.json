@@ -1,0 +1,55 @@
+{
+  "title": "Invoicing API whose routes are added by helper functions",
+  "category": "app structure",
+  "covers": ["app passed to register functions", "helper called through another helper", "handlers nested in a function", "path built from a prefix argument", "FastAPI imported under an alias"],
+  "outcome": "ok",
+  "apps": ["application:service"],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/status",
+      "handler": "endpoints/system.py:status",
+      "dependencies": [],
+      "runs": ["endpoints/system.py:uptime"]
+    },
+    {
+      "method": "GET",
+      "path": "/customers/{customer_id}",
+      "handler": "endpoints/customers.py:register_customers.show_customer",
+      "dependencies": [],
+      "runs": ["endpoints/customers.py:register_customers.require_customer", "store.py:InvoiceStore.get_customer"]
+    },
+    {
+      "method": "PUT",
+      "path": "/customers/{customer_id}",
+      "handler": "endpoints/customers.py:register_customers.rename_customer",
+      "dependencies": [],
+      "runs": ["endpoints/customers.py:register_customers.require_customer", "store.py:InvoiceStore.get_customer"]
+    },
+    {
+      "method": "POST",
+      "path": "/invoices/",
+      "handler": "endpoints/invoices.py:attach.create_invoice",
+      "dependencies": [],
+      "runs": ["endpoints/invoices.py:with_vat", "store.py:InvoiceStore.get_customer", "store.py:InvoiceStore.add_invoice", "mailer.py:Mailer.send_invoice", "mailer.py:Mailer.compose"]
+    },
+    {
+      "method": "GET",
+      "path": "/invoices/{number}",
+      "handler": "endpoints/invoices.py:attach.show_invoice",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {"function": "mailer.py:Mailer.send_invoice", "service": "email", "library": "smtplib", "call": "smtp.send_message"}
+  ],
+  "local_lookalikes": [
+    {"function": "store.py:InvoiceStore.get_customer", "call": "self.customers.get", "why": "dict"},
+    {"function": "endpoints/invoices.py:attach.show_invoice", "call": "store.invoices.get", "why": "dict"}
+  ],
+  "startup": [],
+  "middleware": []
+}

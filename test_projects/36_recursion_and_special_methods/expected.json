@@ -1,0 +1,176 @@
+{
+  "title": "Bill of materials with recursion and special methods",
+  "category": "call_paths",
+  "covers": [
+    "recursion",
+    "mutual recursion",
+    "circular imports solved by local imports",
+    "property and cached_property",
+    "recursive property",
+    "__call__, __getitem__, __contains__, __iter__, __len__, __add__, __lt__, __ge__, __str__",
+    "__new__ singleton",
+    "lru_cache singleton used as a dependency"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "bom.server:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/parts/{ref}",
+      "handler": "bom/server.py:part_detail",
+      "dependencies": [
+        "bom/catalogue.py:get_catalogue"
+      ],
+      "runs": [
+        "bom/catalogue.py:Catalogue.__init__",
+        "bom/catalogue.py:build",
+        "bom/parts.py:Part.__init__",
+        "bom/catalogue.py:Catalogue.__getitem__",
+        "bom/catalogue.py:Catalogue.by_ref",
+        "bom/catalogue.py:Catalogue._collect",
+        "bom/catalogue.py:Catalogue.__contains__",
+        "bom/parts.py:Part.__str__",
+        "bom/parts.py:Part.depth",
+        "bom/parts.py:Part.__iter__"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/parts/{ref}/tree",
+      "handler": "bom/server.py:part_tree",
+      "dependencies": [
+        "bom/catalogue.py:get_catalogue"
+      ],
+      "runs": [
+        "bom/catalogue.py:Catalogue.__init__",
+        "bom/catalogue.py:build",
+        "bom/parts.py:Part.__init__",
+        "bom/catalogue.py:Catalogue.__getitem__",
+        "bom/catalogue.py:Catalogue.by_ref",
+        "bom/catalogue.py:Catalogue._collect",
+        "bom/render.py:render_part",
+        "bom/render.py:render_children",
+        "bom/parts.py:Part.is_leaf"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/parts/{ref}/price",
+      "handler": "bom/server.py:part_price",
+      "dependencies": [
+        "bom/catalogue.py:get_catalogue"
+      ],
+      "runs": [
+        "bom/catalogue.py:Catalogue.__init__",
+        "bom/catalogue.py:build",
+        "bom/parts.py:Part.__init__",
+        "bom/catalogue.py:Catalogue.__getitem__",
+        "bom/catalogue.py:Catalogue.by_ref",
+        "bom/catalogue.py:Catalogue._collect",
+        "bom/parts.py:Part.cost",
+        "bom/pricing.py:Quote.__init__",
+        "bom/pricing.py:Quote.__add__",
+        "bom/pricing.py:Quote.__ge__",
+        "bom/pricing.py:Discount.__init__",
+        "bom/pricing.py:Discount.__call__",
+        "bom/pricing.py:Discount._reduced"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/parts/{ref}/missing",
+      "handler": "bom/server.py:part_missing",
+      "dependencies": [
+        "bom/catalogue.py:get_catalogue"
+      ],
+      "runs": [
+        "bom/catalogue.py:Catalogue.__init__",
+        "bom/catalogue.py:build",
+        "bom/parts.py:Part.__init__",
+        "bom/catalogue.py:Catalogue.__getitem__",
+        "bom/catalogue.py:Catalogue.by_ref",
+        "bom/catalogue.py:Catalogue._collect",
+        "bom/stock.py:missing_parts",
+        "bom/stock.py:level",
+        "bom/parts.py:Part.__iter__",
+        "bom/purchasing.py:suggest",
+        "bom/purchasing.py:supplier",
+        "bom/suppliers.py:best",
+        "bom/suppliers.py:fallback"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/cheapest",
+      "handler": "bom/server.py:cheapest",
+      "dependencies": [
+        "bom/catalogue.py:get_catalogue"
+      ],
+      "runs": [
+        "bom/catalogue.py:Catalogue.__init__",
+        "bom/catalogue.py:build",
+        "bom/parts.py:Part.__init__",
+        "bom/parts.py:Part.__lt__",
+        "bom/parts.py:Part.cost",
+        "bom/catalogue.py:Catalogue.__len__"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/erp/sync",
+      "handler": "bom/server.py:sync",
+      "dependencies": [
+        "bom/catalogue.py:get_catalogue"
+      ],
+      "runs": [
+        "bom/catalogue.py:Catalogue.__init__",
+        "bom/catalogue.py:build",
+        "bom/parts.py:Part.__init__",
+        "bom/catalogue.py:Catalogue.refs",
+        "bom/catalogue.py:Catalogue.by_ref",
+        "bom/catalogue.py:Catalogue._collect",
+        "bom/session.py:ErpSession.__new__",
+        "bom/session.py:ErpSession._login",
+        "bom/session.py:ErpSession.push"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "bom/suppliers.py:best",
+      "service": "http",
+      "library": "requests",
+      "call": "requests.get"
+    },
+    {
+      "function": "bom/session.py:ErpSession._login",
+      "service": "http",
+      "library": "requests",
+      "call": "self.http.post"
+    },
+    {
+      "function": "bom/session.py:ErpSession.push",
+      "service": "http",
+      "library": "requests",
+      "call": "self.http.put"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "bom/stock.py:level",
+      "call": "LEVELS.get",
+      "why": "dict"
+    },
+    {
+      "function": "bom/catalogue.py:build",
+      "call": "data.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

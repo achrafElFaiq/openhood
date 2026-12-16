@@ -1,0 +1,49 @@
+{
+  "title": "Weather server class that owns its app",
+  "category": "app structure",
+  "covers": ["self.app = FastAPI() in __init__", "add_api_route with bound methods", "@self.app.get on a nested function", "module variable set from server.app"],
+  "outcome": "ok",
+  "apps": ["run:app"],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/forecast/{station}",
+      "handler": "weather/server.py:WeatherServer.forecast",
+      "dependencies": [],
+      "runs": ["weather/provider.py:ForecastProvider.hourly", "weather/provider.py:ForecastProvider._request", "weather/provider.py:ProviderError.__init__", "weather/server.py:WeatherServer._peak"]
+    },
+    {
+      "method": "GET",
+      "path": "/alerts",
+      "handler": "weather/server.py:WeatherServer.list_alerts",
+      "dependencies": [],
+      "runs": ["weather/alerts.py:AlertBook.search"]
+    },
+    {
+      "method": "POST",
+      "path": "/alerts",
+      "handler": "weather/server.py:WeatherServer.create_alert",
+      "dependencies": [],
+      "runs": ["weather/alerts.py:AlertBook.post"]
+    },
+    {
+      "method": "GET",
+      "path": "/about",
+      "handler": "weather/server.py:WeatherServer._setup_routes.about",
+      "dependencies": [],
+      "runs": ["weather/provider.py:ForecastProvider.describe"]
+    }
+  ],
+  "external": [
+    {"function": "weather/provider.py:ForecastProvider._request", "service": "http", "library": "aiohttp", "call": "session.get"}
+  ],
+  "local_lookalikes": [
+    {"function": "weather/server.py:WeatherServer.create_alert", "call": "self.alerts.post", "why": "in-memory AlertBook"},
+    {"function": "weather/server.py:WeatherServer.list_alerts", "call": "self.alerts.search", "why": "in-memory AlertBook"},
+    {"function": "weather/provider.py:ForecastProvider.hourly", "call": "payload.get", "why": "dict"}
+  ],
+  "startup": [],
+  "middleware": []
+}

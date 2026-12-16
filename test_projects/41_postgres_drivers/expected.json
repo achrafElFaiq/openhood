@@ -1,0 +1,188 @@
+{
+  "title": "Parcel depot on PostgreSQL with asyncpg and psycopg",
+  "category": "external services",
+  "covers": [
+    "asyncpg pool opened in lifespan",
+    "repository class over the pool",
+    "server-side cursor iterated",
+    "psycopg pool behind a cursor dependency",
+    "psycopg.connect per call",
+    "fetchall on rows already received",
+    "composing SQL"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "asyncpg",
+    "psycopg",
+    "psycopg_pool"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/parcels/export",
+      "handler": "depot/routers/parcels.py:export_parcels",
+      "dependencies": [
+        "depot/routers/parcels.py:parcels"
+      ],
+      "runs": [
+        "depot/repositories/parcels.py:ParcelRepository.__init__",
+        "depot/routers/parcels.py:export_parcels.lines",
+        "depot/repositories/parcels.py:ParcelRepository.export",
+        "depot/repositories/parcels.py:ParcelRepository._to_dict"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/parcels/{reference}",
+      "handler": "depot/routers/parcels.py:get_parcel",
+      "dependencies": [
+        "depot/routers/parcels.py:parcels"
+      ],
+      "runs": [
+        "depot/repositories/parcels.py:ParcelRepository.__init__",
+        "depot/repositories/parcels.py:ParcelRepository.get",
+        "depot/repositories/parcels.py:ParcelRepository._to_dict"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/parcels/{reference}/depot/{depot}",
+      "handler": "depot/routers/parcels.py:move_parcel",
+      "dependencies": [
+        "depot/routers/parcels.py:parcels"
+      ],
+      "runs": [
+        "depot/repositories/parcels.py:ParcelRepository.__init__",
+        "depot/repositories/parcels.py:ParcelRepository.move"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/drivers",
+      "handler": "depot/routers/drivers.py:index",
+      "dependencies": [
+        "depot/sync_db.py:get_cursor"
+      ],
+      "runs": [
+        "depot/repositories/drivers.py:list_drivers",
+        "depot/repositories/drivers.py:build_query",
+        "depot/repositories/drivers.py:rows"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/drivers",
+      "handler": "depot/routers/drivers.py:create",
+      "dependencies": [
+        "depot/sync_db.py:get_cursor"
+      ],
+      "runs": [
+        "depot/repositories/drivers.py:add_driver"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/reports/daily",
+      "handler": "depot/routers/reports.py:daily",
+      "dependencies": [],
+      "runs": [
+        "depot/repositories/totals.py:daily_totals"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/reports/refresh",
+      "handler": "depot/routers/reports.py:refresh",
+      "dependencies": [],
+      "runs": [
+        "depot/repositories/totals.py:refresh_totals"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "depot/lifespan.py:lifespan",
+      "service": "database",
+      "library": "asyncpg",
+      "call": "asyncpg.create_pool"
+    },
+    {
+      "function": "depot/sync_db.py:get_cursor",
+      "service": "database",
+      "library": "psycopg_pool",
+      "call": "pool.connection"
+    },
+    {
+      "function": "depot/repositories/parcels.py:ParcelRepository.get",
+      "service": "database",
+      "library": "asyncpg",
+      "call": "self._pool.fetchrow"
+    },
+    {
+      "function": "depot/repositories/parcels.py:ParcelRepository.move",
+      "service": "database",
+      "library": "asyncpg",
+      "call": "conn.execute"
+    },
+    {
+      "function": "depot/repositories/parcels.py:ParcelRepository.export",
+      "service": "database",
+      "library": "asyncpg",
+      "call": "conn.cursor"
+    },
+    {
+      "function": "depot/repositories/drivers.py:list_drivers",
+      "service": "database",
+      "library": "psycopg",
+      "call": "cur.execute"
+    },
+    {
+      "function": "depot/repositories/drivers.py:add_driver",
+      "service": "database",
+      "library": "psycopg",
+      "call": "cur.execute"
+    },
+    {
+      "function": "depot/repositories/totals.py:daily_totals",
+      "service": "database",
+      "library": "psycopg",
+      "call": "conn.execute"
+    },
+    {
+      "function": "depot/repositories/totals.py:refresh_totals",
+      "service": "database",
+      "library": "psycopg",
+      "call": "cur.execute"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "depot/repositories/parcels.py:ParcelRepository._to_dict",
+      "call": "row.get",
+      "why": "reads a record already received"
+    },
+    {
+      "function": "depot/repositories/drivers.py:build_query",
+      "call": "sql.SQL(...).format",
+      "why": "composes a query object, nothing is sent"
+    },
+    {
+      "function": "depot/repositories/drivers.py:add_driver",
+      "call": "cur.fetchone",
+      "why": "the returned row was already received by execute"
+    },
+    {
+      "function": "depot/repositories/drivers.py:rows",
+      "call": "cur.fetchall",
+      "why": "the client-side cursor already holds every row after execute"
+    }
+  ],
+  "startup": [
+    "depot/lifespan.py:lifespan"
+  ],
+  "middleware": []
+}

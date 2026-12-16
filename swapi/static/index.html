@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>swapi</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem("cba-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" />
+<style>
+  @font-face { font-family: "IBM Plex Sans"; src: url(/fonts/ibm-plex-sans-400.woff2) format("woff2"); font-weight: 400; font-display: block; }
+  @font-face { font-family: "IBM Plex Sans"; src: url(/fonts/ibm-plex-sans-500.woff2) format("woff2"); font-weight: 500; font-display: block; }
+  @font-face { font-family: "IBM Plex Sans"; src: url(/fonts/ibm-plex-sans-600.woff2) format("woff2"); font-weight: 600 700; font-display: block; }
+  @font-face { font-family: "IBM Plex Mono"; src: url(/fonts/ibm-plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: block; }
+  @font-face { font-family: "IBM Plex Mono"; src: url(/fonts/ibm-plex-mono-500.woff2) format("woff2"); font-weight: 500; font-display: block; }
+  @font-face { font-family: "IBM Plex Mono"; src: url(/fonts/ibm-plex-mono-600.woff2) format("woff2"); font-weight: 600 700; font-display: block; }
+
+  /* ---------------------------------------------------------------- tokens */
+  :root {
+    --bg: #0f0f11; --panel: #151518; --card: #1b1b1f; --raise: #222227;
+    --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
+    --text: #e8e8ea; --muted: #8e8e95; --faint: #5c5c63; --edge: #6e6e78; --hover: rgba(255,255,255,.04); --sel: rgba(255,255,255,.07);
+    --amber: #fbbf24;
+    --font: "Urbanist", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --lw: 330px; --sw: min(500px, 38vw); --top: 84px;
+    --r: 8px;
+  }
+  html[data-theme="light"] {
+    --bg: #f7f7f8; --panel: #ffffff; --card: #ffffff; --raise: #f1f1f3;
+    --line: rgba(0,0,0,.07); --line2: rgba(0,0,0,.13);
+    --text: #18181b; --muted: #6b6b73; --faint: #a1a1aa; --edge: #a1a1aa; --hover: rgba(0,0,0,.035); --sel: rgba(0,0,0,.06);
+    --amber: #b45309;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased;
+    display: grid; grid-template-rows: var(--top) minmax(0, 1fr); grid-template-columns: var(--lw) minmax(0, 1fr) 0; }
+  body.side-open { grid-template-columns: var(--lw) minmax(0, 1fr) var(--sw); }
+  button { font: inherit; color: inherit; }
+  code { font-family: var(--mono); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+
+  /* ---------------------------------------------------------------- controls */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent;
+    background: none; color: var(--muted); font: 500 12px var(--font); cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  .btn.on { background: var(--sel); color: var(--text); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.icon { width: 28px; padding: 0; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--hover); border: 1px solid var(--line); }
+  .seg .btn { height: 24px; }
+  html[data-theme="light"] #theme-toggle .moon, html:not([data-theme="light"]) #theme-toggle .sun { display: none; }
+
+  /* ---------------------------------------------------------------- top bar */
+  #topbar { grid-column: 1 / -1; position: relative; display: flex; align-items: center; gap: 12px; margin: 12px 16px; padding: 0 10px; height: 60px; border-radius: 22px; background: var(--dcard); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.05); min-width: 0; }
+  #topbar .tabs { display: flex; gap: 6px; }
+  #topbar .tabs button { height: 38px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--hover); color: var(--text); font: 500 14px var(--font); cursor: pointer; }
+  #topbar .tabs button:hover { background: var(--sel); } #topbar .tabs button.on { background: var(--text); color: var(--dcard); border-color: transparent; }
+  #topbar .push { display: flex; gap: 8px; } body.ov #topbar .push { margin-left: auto; }
+  .rbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: var(--hover); color: var(--text); cursor: pointer; }
+  .rbtn:hover { background: var(--sel); } .rbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  body { background: var(--dbg); }
+
+  /* ---------------------------------------------------------------- left: files */
+  #explorer { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; margin: 0 0 16px 16px;
+    background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  #explorer .xhead { padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 12px; }
+  .xsearch { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line2); background: var(--dcard); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .xsearch:focus-within { border-color: var(--muted); }
+  .xsearch svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+  #search { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: 500 13.5px var(--font); outline: none; padding: 0; }
+  #tree { overflow: auto; padding: 4px 10px 16px; flex: 1; }
+  .xsec { display: flex; align-items: center; justify-content: space-between; padding: 16px 8px 6px; font: 600 11.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: pointer; }
+  .xsec .ch { width: 20px; height: 20px; border-radius: 6px; background: var(--hover); display: grid; place-items: center; }
+  .xsec .ch svg { transform: rotate(90deg); } .xsec .ch:not(.open) svg { transform: none; }
+  .ti { --c: var(--muted); display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 4px; border-radius: 9px; cursor: pointer; white-space: nowrap; font: 500 14px var(--font); color: var(--text); }
+  .ti:hover { background: var(--hover); }
+  .ti.sel { background: var(--sel); font-weight: 700; }
+  .ti .ch { width: 14px; height: 14px; flex: none; display: grid; place-items: center; color: var(--faint); }
+  .ch svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .12s; }
+  .ch.open svg { transform: rotate(90deg); } .ch.none { visibility: hidden; }
+  .xi { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+  .ti.it .xi { width: 15px; height: 15px; }
+  .ti .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .grp { margin-left: 11px; padding-left: 8px; border-left: 1.5px solid var(--line2); }
+  .ti .ct, .ti .bd { margin-left: auto; color: var(--muted); font: 500 12.5px var(--font); min-width: 14px; text-align: right; }
+  .ti .bd + .bd { margin-left: 8px; }
+  .ti .bd.un { color: var(--amber); }
+  .ti.res { height: auto; padding: 6px 8px; align-items: flex-start; } .ti.res .xi { margin-top: 2px; } .ti.res > div { min-width: 0; }
+  .res .sub { display: block; font: 11px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .xnote { color: var(--muted); padding: 10px 8px; font-size: 13px; }
+
+  /* ---------------------------------------------------------------- center */
+  #main { grid-row: 2; grid-column: 2; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  #canvas { position: relative; flex: 1; overflow: hidden; cursor: grab;
+    background-image: radial-gradient(circle, var(--line2) 1px, transparent 1.2px); background-size: 24px 24px; }
+  #canvas.dragging { cursor: grabbing; }
+  #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; }
+  #edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  #fnote { position: absolute; left: 18px; top: 18px; color: var(--muted); font-size: 12.5px; z-index: 2; }
+  #depthctl { display: flex; gap: 22px; margin-left: auto; margin-right: 32px; }
+  body.ov #topbar .exonly { display: none; }
+  .dpill { display: inline-flex; align-items: center; gap: 4px; font: 500 13px var(--font); color: var(--muted); }
+  .dpill .lbl { margin-right: 6px; }
+  .dpill button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line2); background: var(--dcard); cursor: pointer; font: 500 15px var(--font); color: var(--text); display: grid; place-items: center; }
+  .dpill button:hover { background: var(--sel); }
+  .dpill output { min-width: 22px; text-align: center; font: 600 14px var(--font); color: var(--text); }
+  #rightctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 2px; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+
+  /* cards */
+  .card { --c: #60a5fa; position: absolute; display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 8px 14px; border-radius: var(--r);
+    background: var(--card); border: 1px solid var(--line2); box-shadow: inset 3px 0 0 var(--c), 0 1px 2px rgba(0,0,0,.2);
+    color: var(--text); white-space: nowrap; cursor: pointer; transition: opacity .15s, border-color .15s; overflow: hidden; }
+  .card.pill { flex-direction: row; align-items: center; justify-content: center; padding: 0 16px; border-radius: 999px; text-align: center;
+    background: color-mix(in srgb, var(--c) 9%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .card.pill .nm { flex: none; max-width: 100%; font: 600 12.5px/16px var(--mono); }
+  .card.pill.file { --c: #f472b6 !important; }
+  /* a library the call goes through: a soft grey frame, not a node of the project */
+  .card.libbox { flex-direction: row; align-items: center; gap: 10px; padding: 0 14px; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent);
+    background: color-mix(in srgb, var(--muted) 7%, var(--dbg)); box-shadow: none; }
+  .card.libbox > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .card.libbox .lt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .card.libbox .lt em { font: 600 9.5px var(--font); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .card.libbox .lt b { font: 500 12.5px var(--mono); color: var(--text); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.libbox.sel { border-style: solid; border-color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, var(--dbg)); }
+  #edges .lk { color: var(--edge); }
+  .card.pill.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
+  .card .l0 { display: flex; align-items: center; gap: 6px; height: 16px; min-width: 0; }
+  .card .tag { flex: none; font: 600 9.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
+  .card .own { font: 11px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .card .bds { margin-left: auto; display: flex; gap: 8px; flex: none; } .card .cnt { margin-left: auto; font: 11px var(--mono); color: var(--muted); }
+  .card .bd { font: 11px var(--mono); color: var(--faint); } .card .bd.un { color: var(--amber); }
+  .card .nm { font: 600 13px/17px var(--mono); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; white-space: normal; flex: 1; }
+  .card .loc { font: 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+  .card.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--card)); box-shadow: inset 3px 0 0 var(--c), 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+  /* a clicked node: its links take its colour */
+  #edges .lk.hot .ln { stroke: var(--c); stroke-width: 2.2; } #edges .lk.hot .head { fill: var(--c); } #edges .lk.hot .ord circle { stroke: var(--c); }
+  .card.in { animation: cardin .3s ease-out; } .card.out { opacity: 0; transition: opacity .18s; pointer-events: none; } @keyframes cardin { from { opacity: 0; } }
+  #edges .lk .ln { fill: none; stroke: var(--edge); stroke-width: 1.3; transition: opacity .15s, stroke .15s; }
+  #edges .lk .ln.maybe { stroke-dasharray: 5 4; } #edges .lk .ln.un { stroke: var(--amber); opacity: .6; }
+  #edges .head { fill: var(--edge); }
+  #edges .ord circle { fill: var(--bg); stroke: var(--line2); } #edges .ord text { fill: var(--muted); font: 600 9.5px var(--mono); text-anchor: middle; }
+
+
+  /* API routes in the sidebar */
+  .rr { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+  .rg { display: flex; justify-content: space-between; gap: 10px; padding: 14px 10px 5px; font: 500 12px var(--font); color: var(--muted); } .rg:first-child { padding-top: 4px; } .rg span { font: 11px/18px var(--mono); color: var(--faint); }
+  .rr:hover { background: var(--hover); } .rr.sel { background: var(--sel); }
+  .rr .mth { flex: none; width: 52px; text-align: center; padding: 2px 0; border-radius: 6px; font: 700 10.5px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .rr .rp { min-width: 0; } .rr .rp b { display: block; font: 600 12.5px var(--mono); overflow-wrap: anywhere; color: var(--text); }
+  .rr .rp span { display: block; font: 11.5px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rr.sel .rp b { font-weight: 700; }
+
+  /* API routes */
+  .aroute { display: grid; grid-template-columns: 78px minmax(200px, 1.2fr) minmax(140px, 1fr) minmax(0, 1.2fr) 30px; gap: 16px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); cursor: pointer; }
+  .aroute:first-of-type { border-top: 0; } .aroute:hover { background: var(--hover); }
+  .aroute .m { justify-self: start; padding: 3px 9px; border-radius: 7px; font: 700 11.5px var(--mono); letter-spacing: .03em; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .aroute .p { font: 600 14px var(--mono); overflow-wrap: anywhere; } .aroute .p small { display: block; font: 12.5px var(--font); color: var(--muted); margin-top: 2px; }
+  .aroute .h { font: 13px var(--mono); overflow-wrap: anywhere; } .aroute .h small { display: block; font: 11.5px var(--mono); color: var(--muted); }
+  .aroute .x { display: flex; flex-wrap: wrap; gap: 5px; } .aroute .x span { padding: 1px 7px; border-radius: 6px; background: var(--hover); font: 11px var(--mono); color: var(--muted); }
+  .aroute .x span.warn { color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .aroute .go { color: var(--muted); font-size: 18px; text-align: right; }
+
+  /* inventory */
+  #inventory { display: none; position: absolute; inset: 0; overflow: auto; padding: 12px 16px 48px; background: var(--dbg); }
+  body.inv #inventory { display: block; } body.inv #overview { display: none; }
+  .ihead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; }
+  .ihead h2 { margin: 0 14px 0 0; font: 400 28px var(--font); letter-spacing: -.01em; }
+  .ichip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line2); background: var(--dcard); cursor: pointer; font: 500 13px var(--font); color: var(--text); }
+  .ichip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .ichip b { font: 500 12px var(--mono); color: var(--muted); }
+  .ichip.on { background: var(--text); color: var(--dcard); border-color: transparent; } .ichip.on b { color: var(--dcard); opacity: .7; }
+  .isearch { margin-left: auto; height: 36px; width: min(320px, 100%); padding: 0 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--dcard); color: var(--text); font: 13px var(--font); outline: none; }
+  .ifile { margin-bottom: 14px; background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .ifile > .fh { display: flex; align-items: baseline; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .ifile > .fh b { font: 600 14px var(--mono); } .ifile > .fh span { font: 12px var(--mono); color: var(--muted); }
+  .ifile > .fh small { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
+  .irow { display: grid; grid-template-columns: 96px minmax(160px, 260px) minmax(0, 1fr) 130px; gap: 14px; align-items: baseline; padding: 9px 18px; border-top: 1px solid var(--line); cursor: pointer; }
+  .irow:first-of-type { border-top: 0; } .irow:hover { background: var(--hover); } .irow.open { background: var(--sel); }
+  .irow .k { display: flex; align-items: center; gap: 7px; font: 500 12px var(--font); color: var(--muted); } .irow .k i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+  .irow .n { font: 600 13px var(--mono); overflow-wrap: anywhere; } .irow .n.in { padding-left: 14px; font-weight: 500; }
+  .irow .d { min-width: 0; font: 12.5px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+  .irow .d .doc { display: block; font: 12.5px var(--font); color: var(--muted); margin-top: 2px; }
+  .irow .d .bd { display: inline-block; margin: 4px 6px 0 0; padding: 1px 7px; border-radius: 6px; background: var(--hover); font: 11px var(--mono); color: var(--muted); }
+  .irow .w { font: 12px var(--mono); color: var(--muted); text-align: right; }
+  .icode { padding: 0 18px 12px; border-top: 0; } .icode pre.code { max-height: 420px; }
+  .facts { display: grid; gap: 1px; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
+  .fs { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; padding: 9px 14px; background: var(--panel, var(--dbg)); }
+  .fs > em { font: 600 10.5px var(--font); font-style: normal; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+  .fs > em small { font: 500 10.5px var(--mono); margin-left: 4px; letter-spacing: 0; }
+  .fs > div { min-width: 0; font: 12.5px var(--mono); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+  .fs code { font: 12.5px var(--mono); overflow-wrap: anywhere; }
+  .fl { flex-basis: 100%; overflow-wrap: anywhere; } .fl b { font-weight: 600; } .fl span { color: var(--muted); } .fl .ft { margin-left: 8px; }
+  .ft { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--hover); font: 11px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .ft small { opacity: .75; }
+  .fc { flex-basis: 100%; display: grid; grid-template-columns: 34px 150px minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 2px 0; }
+  .fn { color: var(--muted); font: 11px var(--mono); text-align: right; } .fl .fn { display: inline-block; width: 34px; margin-right: 10px; }
+  .fk { display: flex; align-items: center; gap: 6px; font: 11.5px var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fk i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+  .fx { overflow-wrap: anywhere; } .fx .fg { color: var(--muted); } .fa { color: var(--c-accent, #a855f7); font-weight: 600; }
+  .ftg { min-width: 0; } .fto { display: block; overflow-wrap: anywhere; } .fw { display: block; color: var(--muted); font: 11px var(--mono); overflow-wrap: anywhere; }
+  .inone { color: var(--muted); padding: 20px 4px; }
+
+  /* overview dashboard */
+  #overview { display: none; position: absolute; inset: 0; overflow: auto; padding: 28px 32px 56px; background: var(--dbg); }
+  body.ov #overview { display: block; } body.ov #canvas { display: none; }
+  :root { --dbg: #0c0c0e; --dcard: #17171a; } html[data-theme="light"] { --dbg: #eef0f3; --dcard: #ffffff; }
+  body.ov { grid-template-columns: 0 minmax(0, 1fr) 0; } body.ov #explorer, body.ov #side { display: none; }
+  body.ov #overview { padding: 12px 16px 48px; }
+  .dtitle { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; } .dtitle h2 { margin: 0; font: 400 28px var(--font); letter-spacing: -.01em; } .dtitle span { color: var(--muted); font: 13px var(--mono); }
+  .drow3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .dcard { --k: #60a5fa; background: var(--dcard); border-radius: 22px; padding: 20px 22px; min-width: 0; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.05); border: 1px solid var(--line); }
+  .dcard h4 { margin: 0 0 14px; font: 500 16px var(--font); color: var(--text); display: flex; gap: 8px; align-items: baseline; } .dcard h4 span { font: 12px var(--mono); color: var(--muted); }
+  .ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--k); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k) 25%, transparent); }
+  .ico svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .kpi2 { display: flex; flex-direction: column; gap: 10px; }
+  .kpi2 .kh { display: flex; align-items: center; gap: 12px; } .kpi2 .kl { font: 500 14px var(--font); }
+  .big { font: 400 40px/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kf { color: var(--muted); font-size: 12.5px; }
+  .pbar { display: block; height: 8px; border-radius: 6px; background: var(--hover); overflow: hidden; } .pbar b { display: block; height: 100%; border-radius: 6px; background: var(--k); }
+  .ls { display: flex; flex-direction: column; }
+  .li { --c: var(--muted); display: grid; grid-template-columns: 7px minmax(0, max-content) minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer; }
+  .li:hover { background: var(--hover); }
+  .li i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .li code { font: 500 12.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .li > span:not(.pbar) { font: 11.5px var(--mono); color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dsec2 { margin: 28px 0 14px; font: 400 20px var(--font); }
+  /* fixed card anatomy: header, number, one chart, at most 5 legend entries */
+  .drow3 > .dcard { overflow: hidden; } .drow3.k > .dcard { height: 196px; }
+  .kv { display: flex; align-items: baseline; gap: 10px; min-width: 0; } .kv .kf { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sbar { flex: none; display: flex; gap: 2px; height: 10px; margin-top: 4px; } .sbar b { min-width: 4px; border-radius: 3px; background: var(--k); }
+  .slg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; }
+  .slg div { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: 12px; }
+  .slg i { width: 8px; height: 8px; border-radius: 2px; background: var(--k); } .slg code { font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .slg em { font-style: normal; color: var(--muted); font-size: 11.5px; }
+  .ls.cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  @media (max-width: 1150px) { .ls.cols { grid-template-columns: 1fr; } }
+
+  /* ---------------------------------------------------------------- right: details */
+  #side { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; margin: 0 16px 16px 0;
+    background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  #side:not(.open) { visibility: hidden; }
+  #side .shead { --c: #d4d4d8; display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--line); }
+  #side .shead .dot { width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--c); flex: none; }
+  #side .shead h2 { margin: 0; font: 600 15px/1.35 var(--mono); word-break: break-word; }
+  #side .shead .sub { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-all; }
+  #side .close { margin-left: auto; flex: none; } #side .back { flex: none; margin: -2px 0 0 -6px; } #side .back[hidden] { display: none; }
+  #side .sbody { overflow: auto; padding: 2px 16px 28px; } #side pre.code { max-height: none; }
+  h3 { margin: 22px 0 8px; font: 600 10.5px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: baseline; gap: 8px; }
+  h3 .h3n { font: 500 11px var(--mono); letter-spacing: 0; text-transform: none; color: var(--faint); }
+  h4 { margin: 12px 0 6px; font: 500 12px var(--font); color: var(--text); display: flex; gap: 6px; align-items: baseline; }
+  h4 .h3n { color: var(--faint); font: 11px var(--mono); }
+  .tbl { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 10px; border-top: 1px solid var(--line); align-items: center; }
+  .tr:first-child { border-top: 0; }
+  .tr.go { cursor: pointer; } .tr.go:hover { background: var(--hover); }
+  .tr .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tr .who i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); flex: none; }
+  .tr .who code { font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tr .who .mod { font: 11px var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; direction: rtl; text-align: left; }
+  .tr .who code { flex: 0 1 auto; } .tr .who .mod { flex: 1 1 0; }
+  .tr .meta { color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
+  .tr .txt { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; font: 12px var(--mono); } .tr .txt code { font: inherit; overflow-wrap: anywhere; } .tr .txt span { color: var(--muted); overflow-wrap: anywhere; }
+  .docbox { font: 13px/1.6 var(--font); color: var(--text); }
+  .docbox .dh { display: flex; align-items: flex-start; gap: 10px; } .docbox .sum { flex: 1; min-width: 0; }
+  .docbox code { font-size: 12px; padding: 0 4px; border-radius: 4px; background: var(--hover); }
+  .docbox .more { flex: none; cursor: pointer; font: 500 11.5px var(--font); color: var(--muted); background: none; border: 1px solid var(--line2); border-radius: 5px; padding: 1px 8px; }
+  .docbox .rest { display: none; white-space: pre-wrap; font: 12px/1.6 var(--mono); color: var(--muted); margin-top: 8px; }
+  .docbox.open .rest { display: block; }
+  .none { color: var(--muted); font-size: 12.5px; }
+  /* a route: its title, then what goes in and, below, what comes out */
+  .rt { margin: 18px 0 0; font: 600 17px/1.35 var(--font); letter-spacing: -.005em; }
+  .rd { margin-top: 6px; color: var(--muted); font: 13px/1.55 var(--font); } .rd div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .rd.open div { display: block; white-space: pre-line; }
+  .rd code { font-size: 12px; padding: 0 4px; border-radius: 4px; background: var(--hover); }
+  .morebtn { cursor: pointer; padding: 0; border: 0; background: none; font: 500 11.5px var(--font); color: var(--text); } .morebtn:hover { text-decoration: underline; }
+  .io { display: grid; gap: 12px; margin-top: 18px; }
+  .iocard { --k: #60a5fa; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-width: 0; } .iocard.out { --k: #34d399; } .iocard.model { --k: #c084fc; } .iocard.calls { --k: #f472b6; }
+  .iocard > h4 { margin: 0; padding: 0 16px; height: 42px; font: 500 14px var(--font); display: flex; align-items: center; gap: 8px; } .iocard > h4 i { width: 8px; height: 8px; border-radius: 50%; background: var(--k); flex: none; }
+  .iocard .none { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); line-height: 20px; }
+  /* every row of every card has the same three columns: name, type, format */
+  .fr { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 62px; column-gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); font: 12px/20px var(--mono); }
+  .fr > * { min-width: 0; overflow-wrap: anywhere; } .fr b { font-weight: 500; } .fr b i { font: 11px/1 var(--font); color: #ef4444; margin-left: 8px; } .fr b em { --c: #a1a1aa; font-style: normal; font-weight: 600; color: var(--c); margin-right: 8px; }
+  .fr span { color: var(--muted); } .fr small { font-size: 11px; line-height: 20px; color: var(--faint); text-align: right; } .fr.dep b { text-decoration: line-through; }
+  .fr .nt { grid-column: 1 / -1; font: 11.5px/17px var(--font); color: var(--faint); }
+  .fr.go { cursor: pointer; } .fr.go:hover { background: var(--hover); }
+  .fr a { cursor: pointer; color: #8b5cf6; font-weight: 500; } .fr a:hover { text-decoration: underline; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .chips span { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; font: 500 11.5px var(--font); color: var(--muted); }
+  /* run a route: the form, the answer, the steps */
+  .iocard.run { --k: #fb923c; } .iocard.err { --k: #f87171; } .iocard > h4 .sp { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
+  .rf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font: 12px/20px var(--mono); }
+  .rf.wide { grid-template-columns: minmax(0, 1fr); } .rf label { min-width: 0; overflow-wrap: anywhere; font-weight: 500; } .rf label i { font: 11px/1 var(--font); color: #ef4444; margin-left: 8px; } .rf label small { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--faint); }
+  .rf input, .rf select, .rf textarea { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--dbg); color: var(--text); font: 12px var(--mono); outline: none; }
+  .rf textarea { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertical; display: block; } .rf input[type=file] { padding: 6px 8px; } .rf :is(input, select, textarea):focus { border-color: var(--muted); }
+  .play { flex: none; align-self: center; margin-left: auto; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: #22c55e; cursor: pointer; } .play:hover { background: #16a34a; }
+  .play svg { width: 15px; height: 15px; fill: #fff; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; } .play .b, .play.busy .a { display: none; } .play.busy .b { display: block; } .play.busy { background: #ef4444; }
+  #s-runmsg { color: #f87171; font: 12.5px/1.5 var(--font); } #s-runmsg:not(:empty) { margin-top: 14px; }
+  .iocard pre.val { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); max-height: 320px; overflow: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } pre.val.err { color: #f87171; }
+  .vl { padding: 9px 16px 0; border-top: 1px solid var(--line); font: 12px var(--mono); font-weight: 500; } .vl + pre.val { border-top: 0; padding-top: 4px; color: var(--muted); }
+  .fr.bad b, .fr.bad small { color: #f87171; } .fr b .ind { display: inline-block; }
+  .calln { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; } .calln button { min-width: 28px; height: 26px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line2); background: none; font: 12px var(--mono); color: var(--muted); cursor: pointer; } .calln button.on { background: var(--sel); color: var(--text); }
+  /* external: the line sent something over the network during a run */
+  .iocard.ext { --k: #fbbf24; } pre.code .l.l.net { background: color-mix(in srgb, #fbbf24 14%, transparent); box-shadow: inset 2px 0 0 #fbbf24; }
+  pre.code .l.net::after { content: attr(data-net); margin-left: 16px; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, #fbbf24 22%, transparent); font-size: 11px; }
+  .card .ext { position: absolute; left: 14px; top: -14px; height: 18px; padding: 0 7px; border-radius: 9px; background: #fbbf24; color: #422006; font: 600 10.5px/18px var(--font); }
+  .card.pill:has(.ext) { overflow: visible; }
+  pre.code .l.hit { background: color-mix(in srgb, #34d399 10%, transparent); box-shadow: inset 2px 0 0 #34d399; }
+  /* the path of a run */
+  .card.pill[data-t] { flex-direction: column; gap: 0; } .card.pill[data-t]::after { content: attr(data-t); font: 500 10.5px/13px var(--mono); color: var(--muted); }
+  .card.pill.ran { border-color: #34d399; } .card.pill.now { border-color: #fb923c; } .card.pill.bad { border-color: #f87171; } .card.pill.bad::after { color: #f87171; }
+  #world.follow .card:not(.ran, .now, .bad, .sel) { opacity: .38; } #world.follow .lk:not(.ran, .hot) { opacity: .35; }
+  .card .num { position: absolute; right: -15px; top: 50%; min-width: 32px; height: 32px; margin-top: -16px; padding: 0 8px; box-sizing: border-box; border-radius: 16px; display: grid; place-items: center; white-space: nowrap;
+    background: linear-gradient(160deg, #34d399, #059669); color: #fff; box-shadow: 0 0 0 3px var(--bg); font: 700 15px/1 var(--mono); animation: numin .28s cubic-bezier(.3, 1.5, .5, 1); z-index: 1; }
+  .card.pill:has(.num) { overflow: visible; }
+  .card.now .num { background: linear-gradient(160deg, #fb923c, #ea580c); } .card.bad .num { background: linear-gradient(160deg, #f87171, #dc2626); }
+  @keyframes numin { from { transform: scale(0); } } @media (prefers-reduced-motion: reduce) { .card .num { animation: none; } }
+  #world.follow .ord { display: none; }      /* the order in the code gives way to the order of the run */
+  .fr.st { position: relative; padding-left: 46px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 56px; } .fr.st .n { font-style: normal; position: absolute; left: 16px; color: #10b981; font: normal 700 12px/20px var(--mono); } .fr.st.bad .n { color: #f87171; }
+  #edges .lk.ran .ln { stroke: #34d399; stroke-width: 2; } #edges .lk.ran .head { fill: #34d399; }
+  .about { margin: -6px 0 18px; color: var(--muted); font: 13px/1.6 var(--font); } .about b { color: var(--text); font-weight: 600; } .about div + div { margin-top: 2px; }
+  pre.code { margin: 0; padding: 12px 14px 12px 0; border-radius: var(--r); background: #0a0a0c; border: 1px solid var(--line); overflow: auto; max-height: 60vh;
+    font: 12px/1.6 var(--mono); counter-reset: ln var(--start, 0); }
+  pre.code .l { display: block; } pre.code .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 40px; margin-right: 14px; text-align: right; color: #45454c; }
+  .tk-k { color: #c084fc; } .tk-s { color: #a3e635; } .tk-c { color: #6b6b73; font-style: italic; } .tk-n { color: #fbbf24; } .tk-d { color: #60a5fa; } .tk-b { color: #22d3ee; }
+  html[data-theme="light"] pre.code { background: #fafafa; color: #27272a; }
+  html[data-theme="light"] pre.code .l::before { color: #b4b4bb; }
+  html[data-theme="light"] .tk-k { color: #9333ea; } html[data-theme="light"] .tk-s { color: #4d7c0f; } html[data-theme="light"] .tk-c { color: #a1a1aa; }
+  html[data-theme="light"] .tk-n { color: #b45309; } html[data-theme="light"] .tk-d { color: #2563eb; } html[data-theme="light"] .tk-b { color: #0e7490; }
+</style>
+</head>
+<body>
+<header id="topbar">
+  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="inventory">Inventory</button></nav>
+  <div id="depthctl" class="exonly">
+    <span class="dpill"><span class="lbl">Depth</span><button data-step="down:-1" title="Fewer levels">−</button><output id="downv">1</output><button data-step="down:1" title="More levels">+</button></span>
+  </div>
+  <div class="push">
+    <button class="rbtn" id="theme-toggle" title="Switch light / dark mode">
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
+</header>
+
+<aside id="explorer">
+  <div class="xhead">
+    <label class="xsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="search" placeholder="Filter routes" autocomplete="off" spellcheck="false" /></label>
+  </div>
+  <div id="tree"></div>
+</aside>
+
+<main id="main">
+  <div id="canvas">
+    <div id="world"><svg id="edges"></svg></div>
+    <div id="fnote"></div>
+    <div id="rightctl">
+      <button class="btn icon" id="zout" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="btn icon" id="zin" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="btn icon" id="zfit" title="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+  <div id="overview"></div>
+  <div id="inventory"></div>
+</main>
+
+<aside id="side"><div class="shead"><button class="btn icon back" id="s-back" title="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="dot"></span><div><h2 id="s-title"></h2><div class="sub" id="s-sub"></div></div><button class="btn icon close" id="s-close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sbody" id="s-body"></div></aside>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const G = await (await fetch("/api/graph")).json();
+const LIVE = await (await fetch("/api/live")).json();      // is the app running, and its OpenAPI document
+
+// colour = kind of object (fixed palette)
+const KIND = {
+  module:    ["#f472b6", "File", "files"],
+  class:     ["#c084fc", "Class", "classes"],
+  function:  ["#60a5fa", "Function", "functions"],
+  method:    ["#22d3ee", "Method", "methods"],
+  variable:  ["#fb923c", "Variable", "variables"],
+  attribute: ["#fbbf24", "Attribute", "attributes"],
+  external:  ["#a1a1aa", "Library object", "library objects"],
+  library:   ["#52525b", "Library (black box)", "library boxes"],
+};
+const colorOf = (n) => (KIND[n.kind] || KIND.external)[0];
+const N = Object.fromEntries(G.nodes.map((n) => [n.id, n]));
+const OUT = {}, IN = {};
+for (const e of G.edges) { (OUT[e.source] ||= []).push(e); (IN[e.target] ||= []).push(e); }
+const showStd = false;               // standard-library objects stay hidden
+const visible = (n) => n && (showStd || !n.stdlib);
+const label = (n) => n.kind === "external" ? n.full_name : n.name;
+const shortId = (n) => n.kind === "external" ? n.full_name : n.id;
+const where = (n) => n.file ? `${n.file}:${n.line}${n.end_line && n.end_line !== n.line ? "–" + n.end_line : ""}` : "";
+
+document.title = `${G.name} · swapi`;
+
+// ------------------------------------------------------------------ theme
+
+$("#theme-toggle").onclick = () => { const t = document.documentElement.dataset.theme === "light" ? "dark" : "light"; document.documentElement.dataset.theme = t; localStorage.setItem("cba-theme", t); };
+
+// ------------------------------------------------------------------ the code, piece by piece
+// every line of a file belongs to one item: its <module> code, its __main__ block, a class body, a function or a method
+const ITEM = (n) => n && ["module", "main", "class", "function", "method", "library"].includes(n.kind);
+const FLOW = new Set(["calls", "instantiates", "passes", "returns", "overridden_by", "registers", "implicit", "into_library", "library_runs", "in_memory", "wrapped_by"]);      // the last two: read from the objects of the started app
+const SURE = new Set(["calls", "instantiates", "into_library"]);
+const LIBM = {};                 // caller>box -> the library methods it calls on the object, e.g. ["astream", "aget_state"]
+for (const e of G.edges) if (e.kind === "into_library") LIBM[e.source + ">" + e.target] = [...new Set(e.sites.map((x) => (x.text || "").split(".").pop()))];           // drawn solid; the others (handed over, returned, override) dashed
+const toItem = (id) => { const t = N[id]; if (!t) return null; if (t.kind === "class") return N[id + ".__init__"] ? id + ".__init__" : id; return ITEM(t) ? id : null; };
+const OUTI = {}, INI = {};
+{
+  const best = {};
+  for (const e of G.edges) {
+    if (!FLOW.has(e.kind) || !ITEM(N[e.source])) continue;
+    const t = toItem(e.target);
+    if (!t || t === e.source) continue;
+    const k = e.source + ">" + t, sure = SURE.has(e.kind) || !!e.only;
+    if (best[k] && (best[k].sure || !sure)) continue;
+    best[k] = { a: e.source, b: t, kind: e.kind, origin: e.origin, lines: e.sites.map((x) => x.line), sure, line: e.sites[0]?.line || 0, args: (e.sites[0]?.args || []).filter(([, v]) => v !== ""), text: e.sites[0]?.text || "" };
+  }
+  for (const l of Object.values(best)) { (OUTI[l.a] ||= []).push(l); (INI[l.b] ||= []).push(l); }
+  for (const k in OUTI) OUTI[k].sort((x, y) => x.line - y.line);
+}
+KIND.main = ["#f472b6", "Main block", "main blocks"];
+
+let current = null;
+let apiMode = false, apiRoute = null;
+const FN = (n) => n.kind === "function" || n.kind === "method";
+const renderTree = () => renderRoutes();
+$("#tree").addEventListener("click", (e) => {
+  const pl = e.target.closest("[data-run]");
+  if (pl) return play(pl.dataset.run);
+  const rt = e.target.closest("[data-route]");
+  if (rt) openRoute(rt.dataset.route);
+});
+$("#search").addEventListener("input", renderTree);
+
+// ------------------------------------------------------------------ center: the flow of the selected item
+const canvas = $("#canvas"), world = $("#world"), svg = $("#edges");
+let view = { x: 0, y: 0, k: 1 }, depthDown = Math.max(1, +(localStorage.getItem("cba-down") ?? 3));
+const apply = () => (world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`);
+let drag = null, dragged = false;
+canvas.addEventListener("mousedown", (e) => { if (e.target.closest(".card")) return; settle(); dragged = false; drag = { x: e.clientX - view.x, y: e.clientY - view.y }; canvas.classList.add("dragging"); });
+addEventListener("mousemove", (e) => { if (!drag) return; dragged ||= Math.hypot(e.movementX, e.movementY) > 1; view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; apply(); });
+addEventListener("mouseup", () => { drag = null; canvas.classList.remove("dragging"); });
+canvas.addEventListener("click", (e) => { if (dragged || !lit || e.target.closest(".card, #rightctl")) return; lit = false; current = apiRoute; closeSide(); renderFlow(false); });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); settle();
+  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.min(2.5, Math.max(0.15, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+  view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k; apply(); }, { passive: false });
+const zoomBy = (f) => { settle(); const cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2, k = Math.min(2.5, Math.max(0.15, view.k * f));
+  view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k; apply(); };
+$("#zin").onclick = () => zoomBy(1.2); $("#zout").onclick = () => zoomBy(1 / 1.2); $("#zfit").onclick = () => moveTo(camera());
+addEventListener("resize", () => { if (shown) { settle(); shown.width = canvas.clientWidth; view = camera(); apply(); } });
+
+// The graph of a route stays the same while it is explored: the route on the left, then depthDown levels of what it runs,
+// plus the callees of every node opened by a click. A change slides the cards to their new place and moves the camera.
+let RUN = null;                  // the last run: {route, steps, nodes: node -> what to show on its card, links, response}
+let lit = false;                 // a node was clicked: its links stand out
+let shown = null;                // what is drawn: {route, pos, links, order, box}
+const opened = new Set(), els = new Map();       // nodes opened beyond the depth; card elements by node
+function routeGraph() {
+  const dist = new Map([[apiRoute, 0]]), links = [], q = [apiRoute];
+  for (let i = 0; i < q.length; i++) { const x = q[i], d = dist.get(x);
+    if (d >= depthDown && !opened.has(x)) continue;
+    for (const l of OUTI[x] || []) { links.push(l); if (!dist.has(l.b)) { dist.set(l.b, d + 1); q.push(l.b); } } }
+  return { dist, links };
+}
+function pathFrom(route, id) {     // the shortest chain of nodes from a route to a node, or null
+  const from = new Map([[route, null]]), q = [route];
+  for (let i = 0; i < q.length && !from.has(id); i++) for (const l of OUTI[q[i]] || []) if (!from.has(l.b)) { from.set(l.b, q[i]); q.push(l.b); }
+  if (!from.has(id)) return null;
+  const out = []; for (let x = from.get(id); x; x = from.get(x)) out.push(x);
+  return out;
+}
+function bring(id) {               // make a node part of the graph: open the way to it, on another route when needed
+  let p = pathFrom(apiRoute, id);
+  if (!p) for (const r of API.routes) if ((p = pathFrom(r.id, id))) { apiRoute = r.id; opened.clear(); renderTree(); break; }
+  if (p && !routeGraph().dist.has(id)) p.forEach((x) => opened.add(x));
+}
+function camera() {               // the whole graph, centred in the space left by the panel
+  const L = 28, R = canvas.clientWidth - 28, T = 28, B = canvas.clientHeight - 64, b = shown.box;
+  const k = Math.min(1.1, Math.max(0.15, Math.min((R - L) / b.w, (B - T) / b.h)));
+  return { k, x: (L + R) / 2 - (b.x + b.w / 2) * k, y: (T + B) / 2 - (b.y + b.h / 2) * k };
+}
+function keepInView() {           // nothing opened or closed: the view stays as the user left it, shifted only when the selected node is out of sight
+  const c = lit && shown.pos.get(current), { k } = view;
+  if (!c) return { ...view };
+  const at = (p, size, v, from, to) => (p * k + v < from ? from - p * k : (p + size) * k + v > to ? to - (p + size) * k : v);
+  return { k, x: at(c.x, CW, view.x, 20, canvas.clientWidth - 20), y: at(c.y, CH, view.y, 24, canvas.clientHeight - 64) };
+}
+const light = () => {
+  const on = RUN?.route === apiRoute;
+  world.classList.toggle("follow", on);
+  for (const [id, el] of els) {
+    el.classList.toggle("sel", id === current);
+    const w = on && RUN.nodes.get(id);
+    for (const c of ["ran", "now", "bad"]) el.classList.toggle(c, w?.state === c);
+    w?.text ? (el.dataset.t = w.text) : delete el.dataset.t;
+    const no = w?.no || ""; let b = el.querySelector(".num");
+    if (!no) b?.remove(); else { if (!b) { b = document.createElement("span"); b.className = "num"; el.append(b); } if (b.textContent !== no) b.textContent = no; }
+    if (NET[id] && !el.querySelector(".ext")) { const x = document.createElement("span"); x.className = "ext"; x.textContent = "External"; el.append(x); }
+  }
+};
+const pulse = (el = els.get(current)) => {
+  if (!el || still.matches || el.getAnimations().some((a) => a.id === "pulse")) return;
+  el.animate([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { id: "pulse", duration: 260, easing: "ease-out" });
+};
+let motion = null;               // the running move: {raf, pos (cards now), end()}
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const settle = () => { if (motion) { cancelAnimationFrame(motion.raf); motion = null; drawAt(shown.pos); } };      // cards at their place, camera as is
+function drawAt(pos) {
+  for (const [id, p] of pos) { const st = els.get(id).style; st.left = p.x + "px"; st.top = p.y + "px"; }
+  svg.innerHTML = edgesHtml(pos);
+}
+function moveTo(to, from = null) { // camera to `to`; cards from their old place when it changed
+  if (motion) { from ||= motion.pos; cancelAnimationFrame(motion.raf); motion = null; }
+  const end = shown.pos, moves = from && [...end].some(([id, p]) => { const f = from.get(id); return f && (Math.abs(f.x - p.x) > 0.5 || Math.abs(f.y - p.y) > 0.5); });
+  if (still.matches || document.hidden) { view = to; apply(); drawAt(end); return; }
+  const a = { ...view }, W = canvas.clientWidth / 2, H = canvas.clientHeight / 2, t0 = performance.now(), MS = 480;
+  const mid = (v) => [(W - v.x) / v.k, (H - v.y) / v.k], [ax, ay] = mid(a), [bx, by] = mid(to);
+  if (!moves) drawAt(end);
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, (now - t0) / MS)), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+    const k = a.k * (to.k / a.k) ** e;                          // zoom and centre move together, so the view glides
+    view = { k, x: W - (ax + (bx - ax) * e) * k, y: H - (ay + (by - ay) * e) * k }; apply();
+    if (moves) { motion.pos = new Map([...end].map(([id, p]) => { const f = from.get(id) || p; return [id, { x: f.x + (p.x - f.x) * e, y: f.y + (p.y - f.y) * e }]; })); drawAt(motion.pos); }
+    if (t < 1) motion.raf = requestAnimationFrame(step); else { motion = null; view = to; apply(); }
+  };
+  motion = { pos: moves ? from : end, raf: 0 }; motion.raf = requestAnimationFrame(step);
+}
+const CW = 230, CH = 44, GAP = 90, DY = 12;
+const TAG = { function: "fn", method: "method", class: "class", module: "module", main: "main", run: "route" };
+const mctx = document.createElement("canvas").getContext("2d");
+const tw = (t, font) => { mctx.font = font; return mctx.measureText(t).width; };
+function cardParts(id) {          // what a card shows: kind tag, full name, owner and location
+  const n = N[id];
+  if (n.kind === "run") return { n, tag: "route", name: n.name, sub: "", c: "#f472b6" };
+  const owner = n.kind === "method" ? n.id.split(".").slice(-2, -1)[0] : null;
+  const name = n.kind === "module" ? n.file.split("/").pop() : n.kind === "main" ? `${n.file.split("/").pop()} __main__` : n.name;
+  return { n, tag: TAG[n.kind] || n.kind, owner, name, sub: `${n.file}:${n.line}`, c: colorOf(n) };
+}
+const wrapName = (t) => esc(t).replace(/([._])/g, "$1<wbr>");     // long names break at . and _ instead of being cut
+function card(id) {         // a pill: the function's name(), a file's name, a class name
+  const q = cardParts(id), n = q.n;
+  const file = n.kind === "module" || n.kind === "main" || n.kind === "run";
+  if (n.kind === "library") return `<div class="card libbox" data-id="${esc(id)}" style="--c:#71717a;width:${CW}px;height:${CH}px">`
+    + `<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>${n.name === n.package ? "" : `${esc(n.package)} · `}library</em><b>${esc(n.name)}</b></span></div>`;
+  const text = FN(n) ? `${n.name}()` : n.kind === "class" ? n.name : n.kind === "main" ? `${n.file.split("/").pop()} · __main__` : n.kind === "run" ? n.name : n.file.split("/").pop();
+  return `<div class="card pill${file ? " file" : ""}" data-id="${esc(id)}" style="--c:${q.c};width:${CW}px;height:${CH}px"><span class="nm">${wrapName(text)}</span></div>`;
+}
+function edgesHtml(pos) {
+  const { links, order } = shown, seen = new Set(), paths = [];
+  const curve = (a, b) => { const x0 = a.x + CW, y0 = a.y + CH / 2, x1 = b.x, y1 = b.y + CH / 2, m = Math.max(36, (x1 - x0) / 2);
+    return `M${x0},${y0} C${x0 + m},${y0} ${x1 - m},${y1} ${x1},${y1}`; };
+  for (const l of links) { const k = l.a + ">" + l.b; if (seen.has(k)) continue; seen.add(k);
+    const a = pos.get(l.a), b = pos.get(l.b), o = order.get(k);
+    const hot = lit && (l.a === current || l.b === current) && pos.has(current), c = hot ? cardParts(current).c : "";
+    const ran = RUN?.route === apiRoute && RUN.links.has(k);
+    paths.push(`<g class="lk${hot ? " hot" : ""}${ran ? " ran" : ""}"${hot ? ` style="--c:${c}"` : ""} data-a="${esc(l.a)}" data-b="${esc(l.b)}"><path class="ln${l.sure ? "" : " maybe"}" d="${curve(a, b)}"/><path class="head" d="M${b.x},${b.y + CH / 2} l-7,-4 l0,8 z"/>${o ? `<g class="ord"><circle cx="${b.x - 16}" cy="${b.y + CH / 2}" r="8"/><text x="${b.x - 16}" y="${b.y + CH / 2 + 3.5}">${o}</text></g>` : ""}</g>`);
+  }
+  return paths.join("");
+}
+function layout() {
+  const { dist, links } = routeGraph(), cols = [];
+  for (const [k, d] of dist) (cols[d] ||= []).push(k);
+  // call order: each forward link is numbered among its caller's calls, in source-line order
+  const order = new Map(), drawn = new Set(links);
+  for (const [k, d] of dist) if (N[k]?.kind !== "library") (OUTI[k] || []).filter((l) => drawn.has(l) && dist.get(l.b) === d + 1).forEach((l, i) => order.set(l.a + ">" + l.b, i + 1));
+  const pos = new Map();
+  cols.forEach((ids, d) => {
+    const key = (k) => { const ls = links.filter((l) => l.b === k && dist.get(l.a) === d - 1), ys = ls.map((l) => pos.get(l.a).y);
+      return (ys.length ? ys.reduce((t, y) => t + y, 0) / ys.length : 0) + Math.min(99, ...ls.map((l) => order.get(l.a + ">" + l.b) || 99)) * 0.01; };
+    const kv = new Map(ids.map((k) => [k, key(k)])); ids.sort((a, b) => kv.get(a) - kv.get(b));
+    const h = ids.length * (CH + DY) - DY;
+    ids.forEach((k, i) => pos.set(k, { x: d * (CW + GAP), y: -h / 2 + i * (CH + DY) }));
+  });
+  const ps = [...pos.values()], y = Math.min(...ps.map((p) => p.y)) - 24;
+  return { route: apiRoute, pos, links, order, box: { x: -20, y, w: Math.max(...ps.map((p) => p.x)) + CW + 40, h: Math.max(...ps.map((p) => p.y)) + CH + 24 - y } };
+}
+function renderFlow(move = true) {
+  $("#fnote").textContent = "";
+  document.body.classList.toggle("ov", !current);
+  document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === (current ? "api" : "overview")));
+  if (!current) { settle(); shown = null; world.querySelectorAll(".card").forEach((c) => c.remove()); els.clear(); svg.innerHTML = ""; renderOverview(); return; }
+  const before = shown?.route === apiRoute ? new Map(motion ? motion.pos : shown.pos) : null;
+  const was = shown;
+  shown = layout();
+  shown.width = canvas.clientWidth;
+  // the panel or some nodes opened or closed: show the whole graph again
+  const changed = !was || was.width !== shown.width || was.pos.size !== shown.pos.size || [...shown.pos.keys()].some((id) => !was.pos.has(id));
+  for (const [id, el] of els) if (!shown.pos.has(id)) { els.delete(id); if (before) { el.classList.add("out"); setTimeout(() => el.remove(), 180); } else el.remove(); }
+  for (const id of shown.pos.keys()) {          // a card is replaced only when what it shows has changed
+    const html = card(id), el = els.get(id);
+    if (el?.html === html) continue;
+    const t = document.createElement("template"); t.innerHTML = html; const c = t.content.firstElementChild; c.html = html;
+    if (el) el.replaceWith(c); else { c.classList.add("in"); world.append(c); }
+    els.set(id, c);
+    if (before && !before.has(id)) { const l = shown.links.find((x) => x.b === id && before.has(x.a)); if (l) before.set(id, before.get(l.a)); }   // a new card comes out of its caller
+  }
+  light();
+  if (before) { if (move || changed) moveTo(changed ? camera() : keepInView(), before); else if (!motion) drawAt(shown.pos); }
+  else { if (motion) { cancelAnimationFrame(motion.raf); motion = null; } view = camera(); apply(); drawAt(shown.pos); }
+}
+world.addEventListener("mouseover", (e) => { const c = e.target.closest(".card[data-id]"); if (c && !drag && !c.contains(e.relatedTarget)) pulse(c); });
+world.addEventListener("click", (e) => { const c = e.target.closest(".card[data-id]"); if (!c || !N[c.dataset.id]) return;
+  document.body.classList.add("side-open");                 // opened first, so the camera knows the space left
+  lit = true; select(c.dataset.id); pulse(); });
+function syncTabs() {
+  $("#downv").textContent = depthDown;
+}
+$("#depthctl").addEventListener("click", (e) => {
+  const st = e.target.closest("[data-step]"); if (!st) return;
+  depthDown = Math.max(1, Math.min(8, depthDown + +st.dataset.step.split(":")[1]));
+  opened.clear(); if (current !== apiRoute) bring(current);
+  localStorage.setItem("cba-down", depthDown);
+  syncTabs(); renderFlow();
+});
+syncTabs();
+
+// ------------------------------------------------------------------ overview: dashboard
+const ICON = {
+  fn: '<path d="M8 4c-2 0-3 1-3 3v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3"/>',
+  entry: '<path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>',
+  lines: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+};
+const routeRow = (r) => { const sc = r.handler && M.S[r.handler];
+  const d = r.docs, ok = d.responses[0];
+  const tags = [...r.dependencies.map((x) => `<span>Depends(${esc(x)})</span>`), ok?.type ? `<span>→ ${esc(ok.type)}</span>` : "",
+    ok && ok.status !== "200" ? `<span>status ${esc(ok.status)}</span>` : "", d.security.length ? `<span>${esc(d.security.map((x) => x.name).join(", "))}</span>` : "", d.deprecated ? `<span class="warn">deprecated</span>` : "",
+    r.served ? "" : `<span class="warn">router not included in an app</span>`].join("");
+  return `<div class="aroute" data-route="${esc(r.id)}"><span class="m" style="--c:${MCOLOR[r.method] || "#a1a1aa"}">${esc(r.method)}</span>`
+    + `<span class="p">${esc(r.full_path || "?")}<small>${esc(d.summary)}</small></span>`
+    + `<span class="h">${sc ? esc(sc.name) + "()" : "—"}<small>${esc(r.file)}:${r.line}</small></span><span class="x">${tags}</span><span class="go">›</span></div>`; };
+function renderOverview() {
+  const R = API.routes, fnsAll = G.nodes.filter(FN), fns = fnsAll.length;
+  const mods = G.nodes.filter((n) => n.kind === "module"), lines = mods.reduce((s, m) => s + (m.end_line || 0), 0);
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0), fmt = (n) => n.toLocaleString();
+  // every breakdown: the 4 largest parts, the rest summed into "other"
+  const SEG = ["#60a5fa", "#34d399", "#f472b6", "#fbbf24"];
+  const top4 = (pairs) => { const a = [...pairs].sort((x, y) => y[1] - x[1]); const rest = a.slice(4).reduce((s, [, c]) => s + c, 0);
+    return [...a.slice(0, 4).map(([t, c], i) => [t, c, SEG[i]]), ...(rest ? [[`${a.length - 4} other`, rest, "var(--faint)"]] : [])]; };
+  const split = (parts, unit) => { const tot = parts.reduce((s, [, c]) => s + c, 0) || 1;
+    return `<div class="sbar">${parts.map(([t, c, k]) => `<b style="flex:${c};--k:${k}" title="${esc(t)}: ${fmt(c)} ${unit}"></b>`).join("")}</div>
+      <div class="slg">${parts.map(([t, c, k]) => `<div title="${esc(t)}: ${fmt(c)} ${unit}"><i style="--k:${k}"></i><code>${esc(t)}</code><em>${pct(c, tot)}%</em></div>`).join("")}</div>`; };
+  const kpi = (icon, color, label, value, foot, parts, unit) => `<div class="dcard kpi2" style="--k:${color}"><div class="kh"><span class="ico"><svg viewBox="0 0 24 24">${ICON[icon]}</svg></span><span class="kl">${label}</span></div>
+    <div class="kv"><b class="big">${value}</b><span class="kf">${foot}</span></div>${split(parts, unit)}</div>`;
+  const FT = Object.entries(G.stats.file_types || {}), nfiles = FT.reduce((s, [, c]) => s + c, 0);
+  const byDir = {}; for (const m of mods) { const p = m.file.split("/"); const d = p.length > 1 ? p[0] + "/" : "root files"; byDir[d] = (byDir[d] || 0) + (m.end_line || 0); }
+  const byKind = [["functions", fnsAll.filter((n) => n.kind === "function").length, SEG[0]], ["methods", fnsAll.filter((n) => n.kind === "method").length, SEG[1]]];
+  const meth = {}, perFile = {}; for (const r of R) { meth[r.method] = (meth[r.method] || 0) + 1; (perFile[r.file] ||= []).push(r); }
+  const apps = API.routers.filter((o) => o.kind === "app");
+  $("#overview").innerHTML = `
+    <div class="dtitle"><h2>Backend overview</h2><span>${esc(G.name)}</span></div>
+    ${apps.map((a) => a.about).map((a) => `<div class="about"><div><b>${esc(a.title)}</b> ${esc(a.version)}</div>${[a.summary, a.description].filter(Boolean).map((t) => `<div>${esc(t)}</div>`).join("")}</div>`).join("")}
+    <section class="drow3 k">
+      ${kpi("entry", "#fb923c", "Routes", fmt(R.length), `in ${fmt(apps.length)} FastAPI app${apps.length > 1 ? "s" : ""}`, Object.entries(meth).sort((x, y) => y[1] - x[1]).map(([t, c]) => [t, c, MCOLOR[t] || "#a1a1aa"]), "routes")}
+      ${kpi("lines", "#60a5fa", "Lines", fmt(lines), `Python, in ${fmt(mods.length)} files`, top4(Object.entries(byDir)), "lines")}
+      ${kpi("fn", "#34d399", "Functions", fmt(fns), `${fmt(G.stats.functions.extracted)} of ${fmt(G.stats.functions.declared)} extracted`, byKind, "")}
+      ${kpi("file", "#f472b6", "Files", fmt(nfiles), `${fmt(FT.length)} types`, top4(FT), "files")}
+    </section>
+    <h4 class="dsec2">Routes</h4>
+    ${Object.entries(perFile).map(([f, list]) => `<section class="ifile"><div class="fh"><b>${esc(f.split("/").pop())}</b><span>${esc(f.split("/").slice(0, -1).join("/"))}</span><small>${list.length}</small></div>${list.map(routeRow).join("")}</section>`).join("")}`;
+}
+$("#overview").addEventListener("click", (e) => { const r = e.target.closest("[data-route]"); if (!r) return; apiMode = true; openRoute(r.dataset.route); });
+function showOverview() {
+  current = null; apiMode = false;
+  document.body.classList.remove("inv", "api"); renderFlow();
+  closeSide();
+}
+// ------------------------------------------------------------------ the project model: files and the scopes written in them
+let M = null;
+const DEFS = new Set(["FunctionDef", "AsyncFunctionDef", "ClassDef"]);
+const FUNCS = new Set(["FunctionDef", "AsyncFunctionDef"]);
+function prepModel(raw) {
+  const S = raw.scopes, kidScopes = {}, defOf = {};
+  for (const sc of Object.values(S)) if (sc.parent) (kidScopes[sc.parent] ||= []).push(sc.id);
+  for (const sc of Object.values(S)) if (sc.parent && DEFS.has(sc.kind)) defOf[sc.parent + ":" + sc.name] ??= sc.id;
+  const fileOfMod = Object.fromEntries(raw.files.map((f) => [f.module, f.file]));
+  const desc = (sid) => { const out = [sid]; for (let i = 0; i < out.length; i++) out.push(...(kidScopes[out[i]] || [])); return out; };
+  return { ...raw, S, kidScopes, defOf, fileOfMod, desc };
+}
+
+// ------------------------------------------------------------------ inventory: every function, class and name, no relations
+let invTests = false, invKind = "all", invQ = "", invOpen = new Set(), INV = null;
+const IKIND = { function: ["#60a5fa", "Functions"], method: ["#22d3ee", "Methods"], class: ["#c084fc", "Classes"], variable: ["#fb923c", "Variables"] };
+function inventoryRows() {
+  const byPos = {};                      // the call-graph node of a definition: signature, docstring, measures
+  for (const n of G.nodes) if (n.file && n.line) byPos[`${n.file}:${n.line}:${n.name}`] = n;
+  const decos = (id) => (OUT[id] || []).filter((e) => e.kind === "decorated_by").map((e) => "@" + (e.sites?.[0]?.text || N[e.target]?.name || "").replace(/^@/, "")).filter((t) => t.length > 1);
+  const rows = [];
+  for (const sc of Object.values(M.S)) {
+    const parent = M.S[sc.parent];
+    if (FUNCS.has(sc.kind)) {
+      const g = byPos[`${sc.file}:${sc.line}:${sc.name}`];
+      rows.push({ fid: sc.id, kind: parent?.kind === "ClassDef" ? "method" : "function", name: sc.name, owner: parent?.kind === "Module" ? null : parent?.name,
+        file: sc.file, line: sc.line, end_line: sc.end_line, nested: parent?.kind !== "Module" && parent?.kind !== "ClassDef",
+        sig: `${sc.kind === "AsyncFunctionDef" ? "async " : ""}def ${sc.name}${g?.signature || "(…)"}`, doc: g?.doc, decorators: g ? decos(g.id) : [],
+        badges: [`${sc.end_line - sc.line + 1} lines`, g?.complexity != null && `complexity ${g.complexity}`, g?.params != null && `${g.params} params`].filter(Boolean) });
+    } else if (sc.kind === "ClassDef") {
+      const g = byPos[`${sc.file}:${sc.line}:${sc.name}`], bases = parent.bindings.find((b) => b.name === sc.name)?.bases || [];
+      const methods = (M.kidScopes[sc.id] || []).filter((k) => FUNCS.has(M.S[k].kind)).length;
+      const attrs = new Set([...sc.bindings.filter((b) => !M.defOf[sc.id + ":" + b.name]).map((b) => b.name),
+        ...(M.kidScopes[sc.id] || []).flatMap((k) => M.S[k].attributes.map((a) => a.target)).filter((t) => /^self\.\w+$/.test(t)).map((t) => t.slice(5))]);
+      rows.push({ fid: sc.id, kind: "class", name: sc.name, owner: parent.kind === "ClassDef" ? parent.name : null, file: sc.file, line: sc.line, end_line: sc.end_line,
+        sig: `class ${sc.name}${bases.length ? `(${bases.join(", ")})` : ""}`, doc: g?.doc, decorators: g ? decos(g.id) : [],
+        badges: [`${methods} methods`, `${attrs.size} attributes`, `${sc.end_line - sc.line + 1} lines`] });
+    }
+    if (sc.kind === "Module" || sc.kind === "ClassDef") {
+      const seen = new Set();
+      for (const b of sc.bindings) {
+        if (seen.has(b.name) || "imports" in b || M.defOf[sc.id + ":" + b.name]) continue;
+        seen.add(b.name);
+        rows.push({ fid: sc.id + ":" + b.name, kind: "variable", name: b.name, owner: sc.kind === "ClassDef" ? sc.name : null, file: sc.file, line: b.line, end_line: b.line,
+          sig: b.value ? `= ${b.value}` : `(${b.by})`, badges: sc.kind === "ClassDef" ? ["class attribute"] : [] });
+      }
+    }
+  }
+  return rows.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+async function showInventory() {
+  closeSide();
+  current = null; apiMode = false;
+  document.body.classList.remove("api"); document.body.classList.add("ov", "inv");
+  document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "inventory"));
+  if (!M) { const r = await fetch("/api/model"); M = prepModel(await r.json()); }
+  FACTS ||= await fetch("/api/facts").then((x) => x.json());
+  INV ||= inventoryRows();
+  renderInventory();
+}
+function renderInventory() {
+  const q = invQ.toLowerCase();
+  const isTest = new Set(M.files.filter((f) => f.test).map((f) => f.file)), inv = INV.filter((r) => invTests || !isTest.has(r.file));
+  const nt = INV.filter((r) => isTest.has(r.file)).length;
+  const rows = inv.filter((r) => (invKind === "all" || r.kind === invKind) && (!q || (r.name + " " + (r.owner || "") + " " + r.file).toLowerCase().includes(q)));
+  const count = (k) => inv.filter((r) => k === "all" || r.kind === k).length;
+  let h = `<div class="ihead"><h2>Inventory</h2>`
+    + `<button class="ichip${invKind === "all" ? " on" : ""}" data-ik="all">All <b>${count("all")}</b></button>`
+    + Object.entries(IKIND).map(([k, [c, t]]) => `<button class="ichip${invKind === k ? " on" : ""}" data-ik="${k}" style="--c:${c}"><i></i>${t} <b>${count(k)}</b></button>`).join("")
+    + (nt ? `<button class="ichip${invTests ? " on" : ""}" data-itests title="Show or hide test files">Tests <b>${nt}</b></button>` : "")
+    + `<input class="isearch" id="isearch" placeholder="Filter by name or file" value="${esc(invQ)}"></div>`;
+  const files = new Map();
+  for (const r of rows) (files.get(r.file) || files.set(r.file, []).get(r.file)).push(r);
+  if (!files.size) h += `<div class="inone">Nothing matches.</div>`;
+  for (const [file, list] of files) {
+    const dir = file.split("/").slice(0, -1).join("/");
+    h += `<section class="ifile"><div class="fh"><b>${esc(file.split("/").pop())}</b><span>${esc(dir)}</span><small>${list.length}</small></div>`;
+    for (const r of list) {
+      const id = `${r.file}:${r.line}:${r.kind}:${r.name}`, c = IKIND[r.kind][0];
+      h += `<div class="irow${invOpen.has(id) ? " open" : ""}" data-inv="${esc(id)}">`
+        + `<span class="k" style="--c:${c}"><i></i>${r.kind}</span>`
+        + `<span class="n${r.owner ? " in" : ""}">${r.owner ? `<span style="color:var(--muted)">${esc(r.owner)}.</span>` : ""}${esc(r.name)}</span>`
+        + `<span class="d">${r.decorators?.length ? r.decorators.map((d) => `<span class="bd">${esc(d)}</span>`).join("") + "<br>" : ""}${esc(r.sig)}`
+        + `${r.doc ? `<span class="doc">${esc(r.doc.trim().split("\n")[0])}</span>` : ""}${(r.badges || []).map((b) => `<span class="bd">${esc(b)}</span>`).join("")}</span>`
+        + `<span class="w">${r.end_line > r.line ? `${r.line}–${r.end_line}` : r.line}</span></div>`;
+      if (invOpen.has(id)) h += `<div class="icode" data-code="${esc(id)}"></div>`;
+    }
+    h += `</section>`;
+  }
+  const el = $("#inventory"), sy = el.scrollTop;
+  el.innerHTML = h; el.scrollTop = sy;
+  for (const box of el.querySelectorAll(".icode")) fillCode(box, INV.find((r) => `${r.file}:${r.line}:${r.kind}:${r.name}` === box.dataset.code));
+}
+async function fillCode(box, r) {
+  SRC[r.file] ||= fetch(`/api/source?file=${encodeURIComponent(r.file)}`).then((x) => (x.ok ? x.text() : ""));
+  const lines = (await SRC[r.file]).split("\n");
+  box.innerHTML = factsHtml(r) + `<pre class="code" style="--start:${r.line - 1}">${highlightPy(lines.slice(r.line - 1, r.end_line).join("\n").replace(/\s+$/, ""))}</pre>`;
+}
+
+// ------------------------------------------------------------------ facts of one object, read from the code
+let FACTS = null;
+const TCOL = { function: "#3b82f6", method: "#3b82f6", class: "#a855f7", library: "#71717a", builtin: "#a1a1aa", unresolved: "#f59e0b" };
+const sid2name = (id) => (id && M.S[id] ? (M.S[M.S[id].parent]?.kind === "ClassDef" ? M.S[M.S[id].parent].name + "." : "") + M.S[id].name : id || "");
+const sec = (label, body) => (body ? `<div class="fs"><em>${label}</em><div>${body}</div></div>` : "");
+const tag = (t, cls = "") => `<span class="ft${cls}">${esc(t)}</span>`;
+function paramsHtml(ps) {
+  return ps.map((p) => `<div class="fl"><b>${esc((p.kind === "*args" ? "*" : p.kind === "**kwargs" ? "**" : "") + p.name)}</b>`
+    + `${p.annotation ? `<span>: ${esc(p.annotation)}</span>` : ""}${p.default ? `<span> = ${esc(p.default)}</span>` : ""}`
+    + `${p.type && p.type !== p.annotation ? tag(shortType(p.type)) : ""}${p.kind === "keyword-only" ? tag("keyword-only") : ""}</div>`).join("");
+}
+const shortType = (t) => (t || "").replace(/\b(instance of|class|function|module) ([\w.]+)/g, (_, k, p) => `${k} ${p.split(".").pop()}`);
+function callHtml(c) {
+  const t = c.target, col = TCOL[t.kind] || "#a1a1aa";
+  const where = t.kind === "unresolved" ? `<span class="fw">${esc(t.reason || "")}</span>`
+    : `<span class="fto">${["function", "method", "class"].includes(t.kind) ? esc(sid2name(t.id)) : esc(t.id || "")}</span>`
+      + (t.via && t.via !== "jedi" ? `<span class="fw">${esc(shortType(t.via))}</span>` : t.via === "jedi" ? `<span class="fw">resolved by Jedi</span>` : "")
+      + (t.implementations?.length && t.kind === "method" ? `<span class="fw">overridden in ${t.implementations.map(sid2name).map(esc).join(", ")}</span>` : "");
+  return `<div class="fc"><span class="fn">${c.line}</span><span class="fk" style="--c:${col}"><i></i>${t.kind}${t.package ? " · " + esc(t.package) : ""}</span>`
+    + `<span class="fx">${c.awaited ? '<span class="fa">await</span> ' : ""}${c.creates ? '<span class="fa">new</span> ' : ""}${esc(c.callee)}<span class="fg">(${esc([...c.args, ...Object.entries(c.kwargs).map(([k, v]) => k === "**" ? "**" + v : k + "=" + v)].join(", "))})</span></span><span class="ftg">${where}</span></div>`;
+}
+function factsHtml(r) {
+  if (!FACTS) return "";
+  if (r.kind === "variable") {
+    const v = FACTS.variables[r.fid]; if (!v) return "";
+    return `<div class="facts">` + sec("Value", v.value ? `<code>${esc(v.value)}</code>` : "") + sec("Annotation", v.annotation ? `<code>${esc(v.annotation)}</code>` : "")
+      + sec("Type", v.type ? tag(v.type) : "") + sec("Assigned at", v.assigned_lines.map((l) => tag("line " + l)).join(""))
+      + sec("Read by", v.read_by.map((x) => tag(sid2name(x) || x)).join("")) + `</div>`;
+  }
+  if (r.kind === "class") {
+    const c = FACTS.classes[r.fid]; if (!c) return "";
+    return `<div class="facts">` + sec("Bases", c.bases.map((b) => `<div class="fl"><b>${esc(b.text)}</b>${b.type ? tag(b.type) : ""}</div>`).join(""))
+      + sec("Subclasses", c.subclasses.map((x) => tag(sid2name(x))).join("")) + sec("Constructor", paramsHtml(c.init_params))
+      + sec("Instance attributes", c.instance_attributes.map((a) => `<div class="fl"><b>self.${esc(a.name)}</b>${a.value ? `<span> = ${esc(a.value)}</span>` : ""}${a.type ? tag(a.type) : ""}${tag("in " + a.method)}</div>`).join(""))
+      + sec("Class attributes", c.class_attributes.map((a) => `<div class="fl"><b>${esc(a.name)}</b>${a.value ? `<span> = ${esc(a.value)}</span>` : ""}</div>`).join(""))
+      + sec("Methods", c.methods.map((m) => tag(M.S[m]?.name + "()")).join("")) + `</div>`;
+  }
+  const f = FACTS.functions[r.fid]; if (!f) return "";
+  const lit = (k) => f.literals.filter((l) => l.kind === k);
+  const m = f.measures;
+  return `<div class="facts">`
+    + sec("Kind", [f.is_async && "async", f.is_generator && "generator", f.kind, f.owner && "in " + f.owner].filter(Boolean).map((x) => tag(x)).join(""))
+    + sec("Parameters", paramsHtml(f.params)) + sec("Returns type", f.returns_annotation ? `<code>${esc(f.returns_annotation)}</code>` : "")
+    + sec(`Calls <small>${f.calls.length}</small>`, f.calls.map(callHtml).join(""))
+    + sec("Creates", f.creates.map((x) => tag(sid2name(x))).join(""))
+    + sec("Reads", f.reads.map((x) => `<span class="ft">${esc(x.name)}${x.type ? `<small> ${esc(shortType(x.type))}</small>` : ""}</span>`).join(""))
+    + sec("Writes", [...f.writes.attributes.map((a) => `<div class="fl"><b>${esc(a.target)}</b>${a.value ? `<span> = ${esc(a.value)}</span>` : ""}</div>`),
+        f.writes.globals.length ? `<div class="fl">global ${f.writes.globals.map(esc).join(", ")}</div>` : "",
+        f.writes.locals.length ? `<div class="fl"><span>locals: ${f.writes.locals.map(esc).join(", ")}</span></div>` : ""].join(""))
+    + sec("Gives back", f.returns.map((x) => `<div class="fl"><span class="fn">${x.line}</span><b>${x.kind}</b><span> ${esc(x.value || "")}</span></div>`).join(""))
+    + sec("Raises", f.raises.map((x) => `<div class="fl"><span class="fn">${x.line}</span><span>${esc(x.value || "re-raise")}</span></div>`).join(""))
+    + sec("Catches", f.catches.map((x) => `<div class="fl"><span class="fn">${x.line}</span><span>${esc(x.type)}</span></div>`).join(""))
+    + sec("Env variables", lit("env").map((x) => tag(x.value)).join("")) + sec("URLs", lit("url").map((x) => tag(x.value)).join(""))
+    + sec("Strings", lit("string").slice(0, 12).map((x) => tag(x.value)).join("") + (lit("string").length > 12 ? tag(`+${lit("string").length - 12}`) : ""))
+    + sec("Measures", [`${m.lines} lines`, m.complexity != null && `complexity ${m.complexity}`, m.nesting != null && `nesting ${m.nesting}`,
+        `${m.branches} branches`, `${m.loops} loops`, `${m.calls} calls`].filter(Boolean).map((x) => tag(x)).join(""))
+    + `</div>`;
+}
+$("#inventory").addEventListener("click", (e) => {
+  if (e.target.closest("[data-itests]")) { invTests = !invTests; return renderInventory(); }
+  const chip = e.target.closest("[data-ik]"); if (chip) { invKind = chip.dataset.ik; return renderInventory(); }
+  const row = e.target.closest("[data-inv]"); if (!row) return;
+  const id = row.dataset.inv; invOpen.has(id) ? invOpen.delete(id) : invOpen.add(id); renderInventory();
+});
+$("#inventory").addEventListener("input", (e) => {
+  if (e.target.id !== "isearch") return;
+  invQ = e.target.value; const pos = e.target.selectionStart; renderInventory();
+  const s2 = $("#isearch"); s2.focus(); s2.setSelectionRange(pos, pos);
+});
+
+// ------------------------------------------------------------------ API: FastAPI routes, each opening its call graph
+let API = null;
+const MCOLOR = { GET: "#22c55e", POST: "#3b82f6", PUT: "#f59e0b", PATCH: "#f59e0b", DELETE: "#ef4444", WEBSOCKET: "#a855f7" };
+async function loadApi() {
+  if (!API) {
+    const [r, m] = await Promise.all([fetch("/api/routes").then((x) => x.json()), M ? null : fetch("/api/model").then((x) => x.json())]);
+    if (m) M = prepModel(m);
+    API = r;
+    const byPos = {};
+    for (const n of G.nodes) if (n.file && n.line) byPos[`${n.file}:${n.line}:${n.name}`] = n.id;
+    API.routes.forEach((rt, i) => {                // a route is a starting point of the call graph, like a command
+      const sc = rt.handler && M.S[rt.handler], gid = sc && byPos[`${sc.file}:${sc.line}:${sc.name}`];
+      rt.gid = gid; rt.id = "route:" + i;
+      N[rt.id] = { id: rt.id, kind: "run", entry: true, name: `${rt.method} ${rt.full_path}`, file: rt.file, line: rt.line };
+      const deps = [...new Set(rt.depends_on.flatMap((d) => d.ids))].map(gidOf).filter(Boolean).map(toItem).filter(Boolean);      // run before the handler
+      OUTI[rt.id] = [...deps.map((b) => ({ a: rt.id, b, kind: "depends", sure: true, line: 0, args: [], text: "" })),
+        ...(gid ? [{ a: rt.id, b: gid, kind: "registers", sure: true, line: 0, args: [], text: "" }] : [])];
+      for (const l of OUTI[rt.id]) (INI[l.b] ||= []).push(l);
+    });
+    for (const [sid, list] of Object.entries(API.sub_dependencies)) {      // a dependency and those it declares itself
+      const a = toItem(gidOf(sid)); if (!a) continue;
+      for (const b of list.map(gidOf).map(toItem)) if (b && !(OUTI[a] || []).some((l) => l.b === b)) {
+        const l = { a, b, kind: "depends", sure: true, line: 0, args: [], text: "" }; (OUTI[a] ||= []).unshift(l); (INI[b] ||= []).push(l); }
+    }
+  }
+}
+async function showApi() {
+  document.body.classList.remove("inv", "api");
+  await loadApi();
+  apiMode = true;
+  openRoute(apiRoute || API.routes[0].id);
+}
+function openRoute(id) {
+  lit = false;
+  apiRoute = id;
+  select(id);
+}
+function renderRoutes() {
+  const q = $("#search").value.trim().toLowerCase();
+  const list = (API?.routes || []).filter((r) => !q || `${r.method} ${r.full_path} ${r.file} ${r.docs.tags.join(" ")}`.toLowerCase().includes(q));
+  const row = (r) => {
+    const sc = r.handler && M.S[r.handler];
+    return `<div class="rr${r.id === apiRoute ? " sel" : ""}" data-route="${esc(r.id)}"><span class="mth" style="--c:${MCOLOR[r.method] || "#a1a1aa"}">${esc(r.method)}</span>`
+      + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span>${sc ? esc(sc.name) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span>${LIVE.live && r.method !== "WEBSOCKET" ? `<button class="play" data-run="${esc(r.id)}"><svg viewBox="0 0 24 24"><path class="a" d="M8 5.5v13l11-6.5z"/><path class="b" d="M7 7h10v10H7z"/></svg></button>` : ""}</div>`;
+  };
+  // grouped by first tag, in the order the app declares them; no headings when nothing is tagged
+  const declared = (API?.routers || []).flatMap((o) => (Array.isArray(o.about?.openapi_tags) ? o.about.openapi_tags : []).map((t) => t.name));
+  const groups = new Map(declared.map((t) => [t, []]));
+  for (const r of list) { const t = r.docs.tags[0] || ""; (groups.get(t) || groups.set(t, []).get(t)).push(r); }
+  const tagged = (API?.routes || []).some((r) => r.docs.tags.length), shownGroups = [...groups].filter(([, l]) => l.length).sort(([a], [b]) => !a - !b);
+  $("#tree").innerHTML = shownGroups.map(([t, l]) => (tagged ? `<div class="rg">${esc(t || "No tag")}<span>${l.length}</span></div>` : "") + l.map(row).join("")).join("") || `<div class="xnote">Nothing matches.</div>`;
+  playButtons();
+}
+$("#topbar .tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-view]"); if (!b) return;
+  b.dataset.view === "overview" ? showOverview() : b.dataset.view === "inventory" ? showInventory() : showApi();
+});
+
+function select(id) {
+  if (!N[id]) return;
+  current = id; document.body.classList.remove("inv", "api");
+  if (N[id].entry) { if (apiRoute !== id || !lit) opened.clear(); apiRoute = id; if (RUN?.route === id) RUN.open.forEach((x) => opened.add(x)); renderTree(); }
+  else { bring(id); opened.add(id); }            // its callees are shown too
+  if (document.body.classList.contains("side-open")) openSide(id);      // the open panel follows the selection
+  renderFlow();
+}
+
+// ------------------------------------------------------------------ details panel
+const PY_KW = new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case".split(" "));
+const PY_BI = new Set("print len range str int float bool dict list set tuple type isinstance super open enumerate zip map filter sorted min max sum any all getattr setattr hasattr object Exception self cls".split(" "));
+function highlightPy(src) {
+  const re = /("""[\s\S]*?"""|'''[\s\S]*?'''|[rbfuRBFU]{0,2}"(?:\\.|[^"\\\n])*"|[rbfuRBFU]{0,2}'(?:\\.|[^'\\\n])*')|(#[^\n]*)|(@[\w.]+)|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
+  let out = "", last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index)); last = re.lastIndex;
+    const [t, str, com, dec, num, word] = m;
+    out += str ? `<span class="tk-s">${esc(t)}</span>` : com ? `<span class="tk-c">${esc(t)}</span>` : dec ? `<span class="tk-d">${esc(t)}</span>`
+      : num ? `<span class="tk-n">${esc(t)}</span>` : PY_KW.has(word) ? `<span class="tk-k">${esc(t)}</span>` : PY_BI.has(word) ? `<span class="tk-b">${esc(t)}</span>` : esc(t);
+  }
+  out += esc(src.slice(last));
+  const lines = [], openSpans = [];
+  for (const line of out.split("\n")) {
+    let l = openSpans.map((c) => `<span class="${c}">`).join("") + line;
+    for (const mm of line.matchAll(/<span class="([^"]+)">|<\/span>/g)) mm[1] ? openSpans.push(mm[1]) : openSpans.pop();
+    l += "</span>".repeat(openSpans.length);
+    lines.push(`<span class="l">${l || " "}</span>`);
+  }
+  return lines.join("");
+}
+function docSection(raw) {
+  const txt = String(raw || "").trim();
+  if (!txt) return "";
+  const cut = txt.search(/\n\s*\n/), head = cut < 0 ? txt : txt.slice(0, cut), rest = cut < 0 ? "" : txt.slice(cut).trim();
+  const ticks = (t) => esc(t).replace(/`{1,2}([^`\n]+)`{1,2}/g, "<code>$1</code>");
+  return `<h3>What it does</h3><div class="docbox"><div class="dh"><div class="sum">${ticks(head.replace(/\s*\n\s*/g, " "))}</div>${rest ? `<button class="more" onclick="this.closest('.docbox').classList.toggle('open')">More</button>` : ""}</div>${rest ? `<div class="rest">${ticks(rest)}</div>` : ""}</div>`;
+}
+const SRC = {};
+async function codeSection(n) {
+  if (!n.file) return "";
+  SRC[n.file] ||= fetch(`/api/source?file=${encodeURIComponent(n.file)}`).then((r) => (r.ok ? r.text() : ""));
+  const lines = (await SRC[n.file]).split("\n");
+  const a = n.kind === "module" ? 1 : n.line, b = n.kind === "module" ? Math.min(lines.length, 400) : (n.end_line || n.line);
+  const src = lines.slice(a - 1, b).join("\n");
+  return src.trim() ? `<h3>Code <span class="h3n">${esc(n.file)}:${a}</span></h3><pre class="code" style="--start:${a - 1}">${highlightPy(src.replace(/\s+$/, ""))}</pre>` : "";
+}
+// the panel of a graph node: what the code says it does, then the code
+const STD = new Set(G.nodes.filter((n) => n.kind === "external" && n.stdlib).map((n) => n.package));
+let GID = null;                  // scope id -> graph node
+const gidOf = (sid) => { if (!GID) { GID = {}; const at = {}; for (const n of G.nodes) if (n.file && n.line) at[`${n.file}:${n.line}:${n.name}`] = n.id;
+  for (const sc of Object.values(M.S)) GID[sc.id] = at[`${sc.file}:${sc.line}:${sc.name}`]; } return GID[sid]; };
+const sidOf = (n) => Object.values(M.S).find((sc) => sc.file === n.file && sc.line === n.line && sc.name === n.name)?.id;
+const titleOf = (n) => (FN(n) ? `${n.kind === "method" ? n.id.split(".").slice(-2).join(".") : n.name}()` : n.kind === "module" ? n.file.split("/").pop() : n.name);
+const block = (title, rows) => (rows.length ? `<h3>${title} <span class="h3n">${rows.length}</span></h3><div class="tbl">${rows.join("")}</div>` : "");
+const linkRow = (n, meta = "") => `<div class="tr go" data-go="${esc(n.id)}"><span class="who" style="--c:${n.entry ? "#f472b6" : colorOf(n)}"><i></i><code>${esc(titleOf(n))}</code>${n.file ? `<span class="mod">${esc(n.file)}</span>` : ""}</span><span class="meta">${esc(meta)}</span></div>`;
+const textRow = (a, b = "", meta = "") => `<div class="tr"><span class="txt"><code>${esc(a)}</code>${b ? `<span>${esc(b)}</span>` : ""}</span><span class="meta">${esc(meta)}</span></div>`;
+const linesOf = (a) => (a.length > 3 ? `lines ${a.slice(0, 3).join(", ")}…` : `line${a.length > 1 ? "s" : ""} ${a.join(", ")}`);
+function sideFunction(n) {
+  const f = FACTS.functions[sidOf(n)]; if (!f) return "";
+  const own = new Map(), lib = new Map();
+  const put = (m, k, c) => (m.get(k) || m.set(k, []).get(k)).push(c.line);
+  for (const c of f.calls) {
+    const t = c.target;
+    if (["function", "method", "class"].includes(t.kind)) { const g = gidOf(t.id); if (g) put(own, g, c); }
+    else if (t.kind === "library" && !STD.has(t.package)) put(lib, t.id, c);
+  }
+  const uniq = (a) => [...new Set(a)];
+  // what the code alone does not say: found in the objects of the started app, or seen in a run
+  const more = (OUTI[n.id] || []).filter((l) => !own.has(l.b) && ["in_memory", "wrapped_by", "observed"].includes(l.kind))
+    .map((l) => linkRow(N[l.b], l.kind === "observed" ? "run" : l.kind === "wrapped_by" ? "decorator · memory" : `${linesOf(uniq(l.lines))} · memory`));
+  const HOW = { passes: "hands it over", returns: "returns it", library_runs: "may run it", registers: "route", depends: "depends on it", overridden_by: "base method", implicit: "implicit", in_memory: "calls it · memory", wrapped_by: "decorated by it" };
+  const callers = (INI[n.id] || []).filter((l) => N[l.a]);
+  const needs = (OUTI[n.id] || []).filter((l) => l.kind === "depends");
+  return block("Depends on", needs.map((l) => linkRow(N[l.b]))) + block("Takes", f.params.map((x) => textRow((x.kind === "*args" ? "*" : x.kind === "**kwargs" ? "**" : "") + x.name, x.annotation || "", x.default ? `= ${x.default}` : "")))
+    + block("Calls", [...[...own].map(([g, l]) => linkRow(N[g], linesOf(uniq(l)))), ...more])
+    + block("Library calls", [...lib].map(([t, l]) => textRow(t, "", linesOf(uniq(l)))))
+    + block(f.is_generator ? "Yields and returns" : "Returns", f.returns.filter((x) => x.value).map((x) => textRow(x.value, "", `line ${x.line}`)))
+    + block("Raises", f.raises.map((x) => textRow(x.value || "re-raise", "", `line ${x.line}`)))
+    + block("Used by", callers.map((l) => linkRow(N[l.a], HOW[l.kind] || "calls it")));
+}
+// what Swagger says about a route: FastAPI's own rules, applied to the code
+const LIMIT = { gt: ">", ge: "≥", lt: "<", le: "≤", multiple_of: "multiple of", min_length: "min length", max_length: "max length", pattern: "pattern", max_digits: "max digits", decimal_places: "decimals" };
+const oneLine = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+// one line per field: name, type = default; its notes below. A model named in a type opens its own panel
+const typeHtml = (type, refs) => (refs || []).filter((id) => API.models[id]).reduce((h, id) => { const nm = API.models[id].name;
+  return h.replace(new RegExp(`(?<![\\w>"])${nm}(?!\\w)`, "g"), `<a data-model="${esc(id)}">${nm}</a>`); }, esc(type));
+const row = (name, type, format = "", notes = [], cls = "") => `<div class="fr ${cls}"><b>${name}</b><span>${type}</span><small>${esc(format)}</small>${notes.filter(Boolean).map((t) => `<div class="nt">${esc(t)}</div>`).join("")}</div>`;
+// where: path, query, json... for what a request carries; a model field shows its default there
+function fieldRow(f, where = f.in) {
+  const lim = [where && f.default != null ? `default ${f.default}` : "", ...Object.entries(f.limits || {}).map(([k, v]) => `${LIMIT[k] || k} ${v}`), f.examples != null ? `example ${oneLine(f.examples)}` : "",
+    f.from && gidOf(f.from) ? `from ${titleOf(N[gidOf(f.from)])}` : "", f.computed ? "computed, in responses only" : f.hidden_out ? "in requests only" : "", f.out_name && f.out_name !== f.name ? `${f.out_name} in responses` : ""].filter(Boolean).join(" · ");
+  return row(`${esc(f.name)}${f.required ? "<i>required</i>" : ""}`, typeHtml(f.type, f.refs), where || (f.default != null ? `= ${f.default}` : ""), [lim, f.description], f.deprecated ? "dep" : "");
+}
+const STATUS = (c) => ({ 2: "#34d399", 3: "#60a5fa", 4: "#fb923c", 5: "#f87171" })[String(c)[0]] || "#a1a1aa";
+function sideRoute(n) {
+  const r = API.routes.find((x) => x.id === n.id), h = r.gid && N[r.gid], d = r.docs, body = d.body;
+  const scheme = (x) => [x.type === "http" ? x.how : x.type === "apiKey" ? `${x.how}${x.key ? `: ${x.key}` : ""}` : x.how, x.tokenUrl && `token URL ${x.tokenUrl}`, x.authorizationUrl && `authorization URL ${x.authorizationUrl}`, x.openIdConnectUrl,
+    x.scopes.length && `scopes ${x.scopes.join(", ")}`, x.description].filter(Boolean).join(" · ");
+  const media = (t) => (t || "").replace("x-www-form-urlencoded", "form").replace(/[\w-]+\//g, "");      // application/json: json
+  const input = d.parameters.map((f) => fieldRow(f)).join("")
+    + (!body ? "" : body.fields ? body.fields.map((f) => fieldRow(f, media(body.media_type))).join("") : row(`body${body.required ? "<i>required</i>" : ""}`, typeHtml(body.type, body.refs), media(body.media_type), [body.description]))
+    + d.security.map((x) => row(esc(x.name), esc(x.type), "security", [scheme(x)])).join("");
+  const output = d.responses.map((x) => row(`<em style="--c:${STATUS(x.status)}">${esc(x.status)}</em>${esc(x.description)}`, x.type ? typeHtml(x.type, x.refs) : "—", media(x.media_type) || "no body")).join("");
+  const marks = [d.deprecated ? "deprecated" : "", r.method !== "WEBSOCKET" && !d.in_schema ? "hidden in Swagger" : "", r.served ? "" : "router not included in an app"].filter(Boolean);
+  const call = (g, note) => row(esc(titleOf(g)), esc(g.file.split("/").pop()), note, [], `go" data-go="${esc(g.id)}`);
+  const calls = [...r.depends_on.map((x) => { const g = x.ids.length === 1 && N[gidOf(x.ids[0])]; return g ? call(g, "depends") : row(esc(x.text), "—", "depends"); }), ...(h ? [call(h, "")] : [])].join("");      // in the order they run
+  return `<div class="rt">${esc(d.summary)}</div>`
+    + (d.description ? `<div class="rd"><div>${esc(d.description).replace(/`([^`\n]+)`/g, "<code>$1</code>")}</div><button class="morebtn" onclick="this.textContent = this.parentNode.classList.toggle('open') ? 'Show less' : 'Show more'">Show more</button></div>` : "")
+    + (marks.length ? `<div class="chips">${marks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : "")
+    + (LIVE.live && r.method !== "WEBSOCKET" ? `${runForm(r)}<div id="runout">${runResult(r)}</div>` : "")
+    + `<div class="io"><section class="iocard"><h4><i></i>Input</h4>${input || `<p class="none">No parameters, no body</p>`}</section>
+      <section class="iocard out"><h4><i></i>Output</h4>${output || `<p class="none">No declared response</p>`}</section>
+      ${calls ? `<section class="iocard calls"><h4><i></i>Calls</h4>${calls}</section>` : ""}</div>`
+    + (d.extra ? `<h3>OpenAPI extra</h3><pre class="code">${esc(typeof d.extra === "string" ? d.extra : JSON.stringify(d.extra, null, 2))}</pre>` : "");
+}
+// a model has its own panel: its fields, the routes that read or return it, its code
+function sideModel(sid) {
+  const m = API.models[sid], uses = (x) => (x?.refs || []).includes(sid) || (x?.fields || []).some((f) => f.refs.includes(sid));
+  const routes = API.routes.map((r) => [r, [uses(r.docs.body) || r.docs.parameters.some(uses) ? "input" : "", r.docs.responses.some(uses) ? "output" : ""].filter(Boolean).join(", ")]).filter(([, u]) => u);
+  const inside = Object.entries(API.models).filter(([id, x]) => id !== sid && x.fields.some((f) => f.refs.includes(sid)));
+  const rows = m.kind === "enum" ? m.values.map((v) => row(esc(oneLine(v)), "")) : m.fields.map((f) => fieldRow(f));
+  return docSection(m.doc) + `<div class="io"><section class="iocard model"><h4><i></i>${m.kind === "enum" ? "Values" : "Fields"}</h4>${rows.join("") || `<p class="none">No fields</p>`}</section></div>`
+    + block("Routes", routes.map(([r, u]) => linkRow(N[r.id], u)))
+    + block("Part of", inside.map(([id, x]) => `<div class="tr go" data-model="${esc(id)}"><span class="who" style="--c:#c084fc"><i></i><code>${esc(x.name)}</code><span class="mod">${esc(x.file)}</span></span><span class="meta"></span></div>`));
+}
+let panel = null, trail = [];     // what the panel shows, and what it showed before a model was opened from it
+async function openModel(sid, back = false) {
+  const m = API.models[sid]; if (!m) return;
+  if (!back) trail.push(panel);
+  const me = panel = { model: sid };
+  $("#side .shead").style.setProperty("--c", "#c084fc");
+  $("#s-title").textContent = m.name; $("#s-sub").textContent = `${m.kind === "enum" ? "Enum" : "Model"} · ${m.file}:${m.line}`;
+  $("#s-back").hidden = !trail.length;
+  $("#s-body").innerHTML = sideModel(sid); $("#s-body").scrollTop = 0;
+  const g = N[gidOf(sid)], code = g ? await codeSection(g) : "";
+  if (panel === me) $("#s-body").insertAdjacentHTML("beforeend", code);
+}
+function sideLibrary(n) {
+  const name = (id) => N[id];
+  return block("Called from", (INI[n.id] || []).map((l) => linkRow(name(l.a), (LIBM[l.a + ">" + n.id] || []).map((m) => `.${m}()`).join(" "))))
+    + block("Functions it can run", (OUTI[n.id] || []).map((l) => linkRow(name(l.b))));
+}
+const closeSide = () => { $("#side").classList.remove("open"); document.body.classList.remove("side-open"); };
+async function openSide(id, back = false) {
+  const n = N[id]; if (!n) return;
+  if (!back) trail = [];
+  const model = n.kind === "class" && API && sidOf(n);      // a model in the graph has the same panel as one opened from a route
+  if (model && API.models[model]) { $("#side").classList.add("open"); document.body.classList.add("side-open"); return openModel(model, true); }
+  const me = panel = { node: id };
+  $("#s-back").hidden = !trail.length;
+  $("#side .shead").style.setProperty("--c", n.entry ? "#f472b6" : colorOf(n));
+  $("#s-title").textContent = titleOf(n);
+  $("#s-sub").textContent = n.kind === "library" ? `${n.package} · library` : `${n.entry ? "Route" : KIND[n.kind][1]} · ${where(n)}`;
+  $("#side").classList.add("open"); document.body.classList.add("side-open");
+  $("#s-body").innerHTML = ""; $("#s-body").scrollTop = 0;
+  if (FN(n)) FACTS ||= await fetch("/api/facts").then((x) => x.json());
+  const code = n.kind === "library" || n.entry ? "" : await codeSection(n);      // a route's code is in its handler
+  if (panel !== me) return;      // something else was opened meanwhile
+  $("#s-body").innerHTML = (n.entry ? sideRoute(n) : n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div id="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) ? sideFunction(n) : "")) + code;
+  markLines(n);
+  const rd = $("#s-body .rd"); if (rd && rd.firstChild.scrollHeight <= rd.firstChild.clientHeight + 1) rd.lastChild.remove();      // nothing more to show
+}
+$("#s-back").onclick = () => { const p = trail.pop(); if (p) p.model ? openModel(p.model, true) : openSide(p.node, true); };
+$("#s-body").addEventListener("input", (e) => { if (e.target.dataset.f && e.target.type !== "file") (FORM[apiRoute] ||= {})[e.target.dataset.f] = e.target.value; });
+$("#s-body").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.closest(".iocard.run")) play(apiRoute); });
+$("#s-body").addEventListener("click", (e) => {
+  const cn = e.target.closest("[data-call]"); if (cn) { PICK[panel.node] = +cn.dataset.call; $("#runfn").innerHTML = runPart(N[panel.node]); return markLines(N[panel.node]); }
+  const md = e.target.closest("[data-model]"); if (md) return openModel(md.dataset.model);
+  const r = e.target.closest("[data-go]"); if (r && N[r.dataset.go]) { if (r.dataset.step) PICK[r.dataset.go] = Math.max(0, stepsOf(r.dataset.go).findIndex((s) => s.id === +r.dataset.step)); lit = true; select(r.dataset.go); pulse(); } });
+$("#s-close").onclick = () => { closeSide(); if (shown) renderFlow(); };
+
+// ------------------------------------------------------------------ running a route
+const FORM = {}, PICK = {};      // what was typed, per route; the call looked at, per function
+const ms = (t) => (t == null ? "" : t >= 1000 ? `${(t / 1000).toFixed(t >= 10000 ? 1 : 2)} s` : t >= 10 ? `${Math.round(t)} ms` : t >= 0.1 ? `${t.toFixed(1)} ms` : "<0.1 ms");
+const deref = (x) => { while (x?.$ref) x = x.$ref.slice(2).split("/").reduce((o, k) => o?.[k.replace(/~1/g, "/").replace(/~0/g, "~")], LIVE.openapi); return x || {}; };
+function sample(schema, depth = 0) {      // a value that fits a schema: its example or default, else an empty one
+  const x = deref(schema);
+  if (x.example !== undefined) return x.example;
+  if (x.examples?.length) return x.examples[0];
+  if (x.default !== undefined) return x.default;
+  if (x.const !== undefined) return x.const;
+  if (x.enum) return x.enum[0];
+  const any = x.anyOf || x.oneOf; if (any) return any.some((y) => y.type === "null") ? null : sample(any[0], depth);
+  if (x.allOf) return Object.assign({}, ...x.allOf.map((y) => sample(y, depth)));
+  if (x.type === "object" || x.properties) return depth > 5 ? {} : Object.fromEntries(Object.entries(x.properties || {}).map(([k, v]) => [k, sample(v, depth + 1)]));
+  if (x.type === "array") return depth > 5 || !x.items ? [] : [sample(x.items, depth + 1)];
+  return { integer: x.minimum ?? 0, number: x.minimum ?? 0, boolean: false, string: "" }[x.type] ?? null;
+}
+// the fields of a request: from the app's OpenAPI, else from what the code says
+function requestOf(r) {
+  const doc = LIVE.openapi?.paths?.[r.full_path], op = doc?.[r.method.toLowerCase()], fields = [];
+  if (!op) {
+    for (const [, name] of r.full_path.matchAll(/{(\w+)(?::\w+)?}/g)) fields.push({ in: "path", name, required: true, schema: {} });
+    for (const f of r.docs.parameters) if (f.in !== "path") fields.push({ in: f.in, name: f.name, required: f.required, schema: {} });
+    if (r.docs.body || !r.handler && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: r.docs.body?.media_type || "application/json", schema: {}, value: "" });
+    return fields;
+  }
+  for (const p of [...(doc.parameters || []), ...(op.parameters || [])].map(deref)) fields.push({ in: p.in, name: p.name, required: p.required, schema: deref(p.schema), value: p.example ?? deref(p.schema).default ?? "" });
+  const auth = new Set((op.security || LIVE.openapi.security || []).flatMap((x) => Object.keys(x)));
+  for (const k of auth) { const x = deref(LIVE.openapi.components?.securitySchemes?.[k]);
+    if (x.type === "apiKey") fields.push({ in: x.in, name: x.name, secret: true, schema: {} });
+    else if (x.type === "http" && x.scheme === "basic") fields.push({ in: "auth", how: "basic", name: "user:password", secret: true, schema: {} });
+    else fields.push({ in: "auth", how: "bearer", name: "token", secret: true, schema: {} }); }
+  const body = deref(op.requestBody), [media, c] = Object.entries(body.content || {})[0] || [];
+  if (media && /form/.test(media)) { const x = deref(c.schema);
+    for (const [k, v] of Object.entries(x.properties || {})) { const f = deref(v), it = deref(f.items), bin = (y) => y.format === "binary" || y.contentMediaType;
+      fields.push({ in: "form", media, name: k, required: (x.required || []).includes(k), schema: f, file: bin(f) || bin(it) || (f.anyOf || []).some(bin), many: bin(it), value: f.default ?? "" }); } }
+  else if (media) { const v = c.example ?? Object.values(c.examples || {})[0]?.value ?? sample(c.schema);
+    fields.push({ in: "body", name: "body", media, required: body.required, schema: {}, value: /json/.test(media) ? JSON.stringify(v, null, 2) : typeof v === "string" ? v : "" }); }
+  return fields;
+}
+const keyOf = (f) => `${f.in}:${f.name}`;
+function runForm(r) {
+  const typed = FORM[r.id] || {};
+  const field = (f) => { const k = esc(keyOf(f)), v = String(typed[keyOf(f)] ?? (typeof f.value === "object" ? JSON.stringify(f.value) : f.value ?? ""));
+    const label = `<label>${esc(f.name)}${f.required ? "<i>required</i>" : ""}<small>${f.in === "auth" ? `authorization, ${f.how}` : f.in === "body" ? esc(f.media.split("/").pop()) : f.in}</small></label>`;
+    if (f.in === "body") return `<div class="rf wide">${label}<textarea data-f="${k}" spellcheck="false" rows="${Math.min(16, Math.max(3, v.split("\n").length))}">${esc(v)}</textarea></div>`;
+    const opts = f.schema.enum || (f.schema.type === "boolean" ? ["true", "false"] : null);
+    return `<div class="rf">${label}${f.file ? `<input type="file" data-f="${k}"${f.many ? " multiple" : ""}>` : opts ? `<select data-f="${k}">${f.required ? "" : "<option></option>"}${opts.map((o) => `<option${String(o) === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+      : `<input data-f="${k}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${esc(f.schema.type || "")}">`}</div>`; };
+  const fields = requestOf(r).map(field).join("");
+  return `<div id="s-runmsg"></div>${fields ? `<div class="io"><section class="iocard run"><h4><i></i>Request</h4>${fields}</section></div>` : ""}`;
+}
+async function buildRequest(r) {
+  const at = (f) => $(`#s-body [data-f="${CSS.escape(keyOf(f))}"]`), q = new URLSearchParams(), headers = [], cookies = [], form = new FormData();
+  let path = r.full_path, body = null, media = null;
+  for (const f of requestOf(r)) {
+    const el = at(f), v = el.value;
+    if (f.required && !v && f.in !== "body" && !(f.schema.type === "string" && f.in !== "path")) throw new Error(`${f.name} is required`);
+    if (f.in === "path") path = path.replace(new RegExp(`{${f.name}(:\\w+)?}`), () => v);
+    else if (f.in === "body") { if (/json/.test(f.media) && v.trim()) try { JSON.parse(v); } catch (e) { throw new Error(`The body is not valid JSON: ${e.message}`); } body = v; media = f.media; }
+    else if (f.in === "form") { media = f.media; for (const x of f.file ? el.files : v === "" && !f.required ? [] : [v]) form.append(f.name, x); }
+    else if (v === "" && !f.required) continue;
+    else if (f.in === "query") (f.schema.type === "array" || (f.schema.anyOf || []).some((x) => x.type === "array") ? v.split(",").map((x) => x.trim()) : [v]).forEach((x) => q.append(f.name, x));
+    else if (f.in === "header") headers.push([f.name, v]);
+    else if (f.in === "cookie") cookies.push(`${f.name}=${v}`);
+    else if (f.in === "auth") headers.push(["authorization", f.how === "basic" ? `Basic ${btoa(v)}` : `Bearer ${v}`]);
+  }
+  if (cookies.length) headers.push(["cookie", cookies.join("; ")]);
+  if (media && body === null) { const x = new Response(/multipart/.test(media) ? form : new URLSearchParams(form)); media = x.headers.get("content-type"); body = new Uint8Array(await x.arrayBuffer()); }
+  if (body === "") body = null;
+  if (body !== null) headers.push(["content-type", media]);
+  const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body || new Uint8Array();
+  let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { route: r.id, method: r.method, path, query: q.toString(), headers, body: btoa(bin) };
+}
+const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then((x) => { if (!x.ok) throw new Error(`The app answered ${x.status} to the dashboard`); return x.json(); });
+const playButtons = () => document.querySelectorAll("#tree [data-run]").forEach((b) => { const busy = RUN?.route === b.dataset.run && !RUN.done; b.classList.toggle("busy", busy); b.title = busy ? "Stop" : "Run"; });
+// the play button of a route: stop it, run it, or first open its panel when something has to be filled in
+async function play(id) {
+  if (RUN?.route === id && !RUN.done) return stopRun();
+  const r = API.routes.find((x) => x.id === id), open = panel?.node === id && $("#side").classList.contains("open");
+  if (!open) {
+    lit = false; document.body.classList.add("side-open"); apiRoute = id; select(id); lit = true; light();
+    await openSide(id);
+    const first = requestOf(r).find((f) => f.required && !FORM[id]?.[keyOf(f)] && (f.in === "body" || f.value === "" || f.value == null));
+    if (first) return $(`#s-body [data-f="${CSS.escape(keyOf(first))}"]`).focus();
+  }
+  startRun(r);
+}
+const stopRun = () => post("/api/cancel", { id: RUN.id });
+async function startRun(r) {
+  let req; $("#s-runmsg").textContent = "";
+  try { req = await buildRequest(r); } catch (e) { $("#s-runmsg").textContent = e.message; return; }
+  const me = RUN = { route: r.id, steps: [], nodes: new Map(), links: new Set(), open: new Set(), response: null, done: false, no: 0, top: 0, past: 0 };
+  for (const k in PICK) delete PICK[k];
+  showRun();
+  try {
+    me.id = (await post("/api/run", req)).id;
+    for (let since = 0; !me.done && RUN === me;) {
+      const x = await fetch(`/api/run?id=${me.id}&since=${since}`).then((y) => y.json());
+      if (RUN !== me) return;
+      since += x.events.length; x.events.forEach((e) => take(me, e)); me.done = x.done; me.dropped = x.dropped;
+      if (x.events.length || x.done) showRun();
+      if (!x.done) await new Promise((ok) => setTimeout(ok, 120));
+    }
+  } catch (e) { me.done = true; me.response = { error: { text: `Connection with the app lost: ${e.message}`, trace: "" }, headers: [], body: "" }; showRun(); }
+}
+let FNAT = null;
+function nodeOf(step) {          // a recorded function -> its node; its first line can be a decorator's
+  if (!FNAT) { FNAT = {}; for (const n of G.nodes) if (FN(n)) (FNAT[`${n.file}:${n.name.replace(/@\d+$/, "")}`] ||= []).push(n); for (const k in FNAT) FNAT[k].sort((a, b) => a.line - b.line); }
+  return (FNAT[`${step.file}:${step.name}`] || []).find((n) => n.line >= step.line)?.id;
+}
+function linkFor(a, b) {         // how the graph goes from a to b: a link, or two through a library; null when it has none
+  if ((OUTI[a] || []).some((l) => l.b === b)) return [[a, b]];
+  const lib = (OUTI[a] || []).find((l) => N[l.b]?.kind === "library" && (OUTI[l.b] || []).some((x) => x.b === b));
+  return lib ? [[a, lib.b], [lib.b, b]] : null;
+}
+// The number of a step: one more than everything that had to finish before it. Steps that overlap get the same number.
+// top: the highest number inside a step; past: the highest number among the calls a step has finished
+const callerOf = (run, s) => (s.parent == null ? run : run.steps[s.parent]);
+function rise(run, s) {          // tell the callers how far this step went
+  for (let up; s !== run; s = up) { up = callerOf(run, s); up.top = Math.max(up.top, s.top); if (s.over || s.gave) up.past = Math.max(up.past, s.top); }
+}
+function numbers(all) {          // of a node that ran several times: 8, or 3·9, or 3·9+
+  const no = [...new Set(all.map((s) => s.no))].sort((a, b) => a - b);
+  return no.slice(0, 2).join("·") + (no.length > 2 ? "+" : "");
+}
+function take(run, e) {
+  if (e.t === "response") return void (run.response = e);
+  if (e.t === "net") {
+    const s = run.steps[e.id]; if (!s) return;
+    const at = e.port ? `${e.host}:${e.port}` : e.host; (s.net ||= new Set()).add(at);
+    if (s.node) ((NET[s.node] ||= {})[e.line] ||= new Set()).add(at);
+    return;
+  }
+  if (e.t === "start") {
+    const s = run.steps[e.id] = { ...e, node: nodeOf(e), depth: e.parent == null ? 0 : run.steps[e.parent].depth + 1 };
+    const up = callerOf(run, s); s.no = s.top = Math.max(up.no, up.past) + 1; s.past = 0; rise(run, s);
+    if (!s.node) return;
+    const above = []; for (let p = e.parent; p != null; p = run.steps[p].parent) if (run.steps[p].node && run.steps[p].node !== s.node) above.push(run.steps[p].node);
+    above.push(run.route);
+    const ran = run.steps.slice(0, e.id).reverse().map((x) => x?.node).filter((x) => x && x !== s.node);      // a background task: started by a function that ran before
+    let way = null; for (const a of [...above, ...ran]) if ((way = linkFor(a, s.node))) break;      // a middleware or a wrapper can stand in between
+    if (!way && above[0]) {      // a call the code did not show: the run proves it, and the library it went through
+      const seen = (a, b) => { const l = { a, b, kind: "observed", sure: true, line: 0, args: [], text: "" };
+        if ((OUTI[a] || []).some((x) => x.b === b)) return [a, b];
+        a === run.route ? (OUTI[a] ||= []).unshift(l) : (OUTI[a] ||= []).push(l); (INI[b] ||= []).push(l); return [a, b]; };
+      if (e.via && above[0] !== run.route) {
+        const box = `lib:${above[0]}:run:${e.via.package}`;
+        N[box] ||= { id: box, kind: "library", name: e.via.name, package: e.via.package, full_name: e.via.name };
+        way = [seen(above[0], box), seen(box, s.node)];
+      } else way = [seen(above[0], s.node)];
+    }
+    for (const [a, b] of way || []) { run.links.add(a + ">" + b); run.open.add(a); if (run.route === apiRoute) opened.add(a); if (N[b].kind === "library") run.nodes.set(b, { state: "ran" }); }
+  }
+  if (e.t === "end") Object.assign(run.steps[e.id], { ms: e.ms, value: e.value, error: e.error, lines: e.lines, items: e.items, over: true });
+  if (e.t === "yield") run.steps[e.id].gave = true;
+  if (e.t === "end" || e.t === "yield") rise(run, run.steps[e.id]);
+  const id = run.steps[e.id]?.node; if (!id) return;
+  const mine = run.steps.filter((s) => s.node === id), busy = mine.some((s) => !s.over);
+  run.nodes.set(id, { no: numbers(mine), state: busy ? "now" : mine.some((s) => s.error) ? "bad" : "ran", text: busy ? "running" : (mine.length > 1 ? `${mine.length} × · ` : "") + ms(Math.max(...mine.map((s) => s.ms))) });
+}
+function showRun() {
+  playButtons();
+  const r = RUN.route; if (RUN.response) RUN.nodes.set(r, { state: RUN.response.error || RUN.response.status >= 400 ? "bad" : "ran", text: `${RUN.response.status ?? "error"} · ${ms(RUN.response.ms)}` }); else RUN.nodes.set(r, { state: "now", text: "running" });
+  if (apiRoute === r && current) { renderFlow(false); drawAt(motion ? motion.pos : shown.pos); }
+  if (panel?.node === r && $("#runout")) { $("#runout").innerHTML = runResult(API.routes.find((x) => x.id === r)); }
+  else if (panel?.node && $("#runfn")) { $("#runfn").innerHTML = runPart(N[panel.node]); markLines(N[panel.node]); }
+}
+const pretty = (t, kind) => { if (/json/.test(kind || "")) try { return JSON.stringify(JSON.parse(t), null, 2); } catch { } return t; };
+function runResult(r) {
+  if (RUN?.route !== r.id) return "";
+  const x = RUN.response, steps = RUN.steps.filter(Boolean), kind = x?.headers.find(([k]) => k.toLowerCase() === "content-type")?.[1];
+  const step = (s) => row(`<span class="ind" style="width:${Math.min(s.depth, 8) * 10}px"></span>${esc(s.name)}()<i class="n">${s.no}</i>`, esc(s.file.split("/").pop()), s.over ? ms(s.ms) : "running", [s.net && `External · ${[...s.net].join(" · ")}`, s.error], `st ${s.error ? "bad " : ""}${s.node ? `go" data-step="${s.id}" data-go="${esc(s.node)}` : ""}`);
+  return `<div class="io">${x ? `<section class="iocard ${x.error ? "err" : "out"}"><h4><i></i>Response<span class="sp">${ms(x.ms)}</span></h4>${x.status ? row(`<em style="--c:${STATUS(x.status)}">${x.status}</em>`, esc((kind || "no body").split(";")[0]), x.size ? `${x.size.toLocaleString()} B` : "") : ""}
+      ${x.body ? `<pre class="val">${esc(pretty(x.body, kind))}</pre>` : ""}${x.error ? `<pre class="val err">${esc(x.error.text)}</pre>` : ""}</section>` : ""}
+    ${steps.length ? `<section class="iocard calls"><h4><i></i>Steps<span class="sp">${steps.length}${RUN.dropped ? ` of ${steps.length + RUN.dropped}` : ""}</span></h4>${steps.slice(0, 300).map(step).join("")}</section>` : ""}</div>`;
+}
+const stepsOf = (id) => (RUN?.route === apiRoute ? RUN.steps.filter((s) => s?.node === id) : []);
+const NET = {};                  // function -> line -> the addresses it sent something to, from every run since the page was opened
+function netCard(n) {
+  const at = Object.entries(NET[n.id] || {}); if (!at.length) return "";
+  return `<div class="io"><section class="iocard ext"><h4><i></i>External<span class="sp">${at.length}</span></h4>${at.map(([l, to]) => row(`line ${l}`, [...to].map(esc).join("<br>"))).join("")}</section></div>`;
+}
+const runPart = (n) => netCard(n) + runSteps(n);
+function runSteps(n) {           // what a function received and gave back in the last run
+  const all = stepsOf(n.id); if (!all.length) return "";
+  const i = Math.min(PICK[n.id] ?? 0, all.length - 1), s = all[i], val = (name, v, err) => `<div class="vl">${esc(name)}</div><pre class="val${err ? " err" : ""}">${err ? esc(v) : highlightPy(v).replace(/<\/span>\n?<span class="l">/g, "</span>\n<span class=\"l\">")}</pre>`;
+  return `<div class="io"><section class="iocard run"><h4><i></i>Last run<span class="sp">${s.over ? ms(s.ms) : "running"}</span></h4>${all.length > 1 ? `<div class="calln">${all.slice(0, 60).map((_, k) => `<button data-call="${k}" class="${k === i ? "on" : ""}">${k + 1}</button>`).join("")}</div>` : ""}</section>
+    <section class="iocard"><h4><i></i>Received</h4>${s.args.map((a) => val(a.name, a.value)).join("") || `<p class="none">No arguments</p>`}</section>
+    ${s.over ? `<section class="iocard ${s.error ? "err" : "out"}"><h4><i></i>${s.error ? "Raised" : s.value === undefined ? "Yielded" : "Returned"}</h4>${s.error ? `<pre class="val err">${esc(s.error)}</pre>` : s.value === undefined ? `<p class="none">${s.items} item${s.items === 1 ? "" : "s"}</p>` : `<pre class="val">${esc(s.value)}</pre>`}</section>` : ""}</div>`;
+}
+function markLines(n) {          // the lines that ran, in the code of the panel
+  const s = stepsOf(n.id)[PICK[n.id] ?? 0], hit = new Set(s?.lines || []), net = NET[n.id] || {};
+  document.querySelectorAll("#s-body pre.code .l").forEach((el, i) => { const to = net[n.line + i]; el.classList.toggle("hit", hit.has(n.line + i)); el.classList.toggle("net", !!to); if (to) el.dataset.net = [...to].join(" · "); });
+}
+
+// ------------------------------------------------------------------ navigation
+await loadApi();
+renderFlow();
+</script>
+</body>
+</html>

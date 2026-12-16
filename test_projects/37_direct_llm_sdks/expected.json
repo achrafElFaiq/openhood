@@ -1,0 +1,175 @@
+{
+  "title": "Support desk assistant using the OpenAI and Anthropic SDKs directly",
+  "category": "external services",
+  "covers": [
+    "OpenAI sync, async and streaming",
+    "Anthropic messages.create, messages.stream and count_tokens",
+    "client created at module level or in a function",
+    "local object with a create() method"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "app.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "anthropic"
+  ],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/replies",
+      "handler": "app/api/replies.py:create_reply",
+      "dependencies": [],
+      "runs": [
+        "app/llm/gpt.py:draft"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/replies/category",
+      "handler": "app/api/replies.py:categorize",
+      "dependencies": [],
+      "runs": [
+        "app/llm/gpt.py:is_flagged",
+        "app/llm/gpt.py:classify",
+        "app/llm/prompts.py:build_messages",
+        "app/llm/usage.py:UsageLog.create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/replies/stream",
+      "handler": "app/api/replies.py:stream_reply",
+      "dependencies": [],
+      "runs": [
+        "app/api/sse.py:as_events",
+        "app/llm/gpt.py:draft_tokens",
+        "app/llm/prompts.py:build_messages"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/replies/usage",
+      "handler": "app/api/replies.py:usage_total",
+      "dependencies": [],
+      "runs": [
+        "app/llm/usage.py:UsageLog.total"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/threads/summary",
+      "handler": "app/api/threads.py:thread_summary",
+      "dependencies": [],
+      "runs": [
+        "app/llm/claude.py:summarize",
+        "app/llm/claude.py:get_client",
+        "app/llm/claude.py:_as_turns",
+        "app/llm/prompts.py:transcript",
+        "app/llm/claude.py:first_text"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/threads/summary/stream",
+      "handler": "app/api/threads.py:thread_summary_stream",
+      "dependencies": [],
+      "runs": [
+        "app/api/sse.py:as_events",
+        "app/llm/claude.py:stream_summary",
+        "app/llm/claude.py:_as_turns",
+        "app/llm/prompts.py:transcript"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/threads/size",
+      "handler": "app/api/threads.py:thread_size",
+      "dependencies": [],
+      "runs": [
+        "app/llm/claude.py:prompt_size",
+        "app/llm/claude.py:get_client",
+        "app/llm/claude.py:_as_turns",
+        "app/llm/prompts.py:transcript"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/threads/preview",
+      "handler": "app/api/threads.py:thread_preview",
+      "dependencies": [],
+      "runs": [
+        "app/llm/prompts.py:transcript"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "app/llm/gpt.py:is_flagged",
+      "service": "llm",
+      "library": "openai",
+      "call": "client.moderations.create"
+    },
+    {
+      "function": "app/llm/gpt.py:classify",
+      "service": "llm",
+      "library": "openai",
+      "call": "quick.chat.completions.create"
+    },
+    {
+      "function": "app/llm/gpt.py:draft",
+      "service": "llm",
+      "library": "openai",
+      "call": "aclient.responses.create"
+    },
+    {
+      "function": "app/llm/gpt.py:draft_tokens",
+      "service": "llm",
+      "library": "openai",
+      "call": "aclient.chat.completions.create"
+    },
+    {
+      "function": "app/llm/claude.py:summarize",
+      "service": "llm",
+      "library": "anthropic",
+      "call": "get_client().messages.create"
+    },
+    {
+      "function": "app/llm/claude.py:prompt_size",
+      "service": "llm",
+      "library": "anthropic",
+      "call": "get_client().messages.count_tokens"
+    },
+    {
+      "function": "app/llm/claude.py:stream_summary",
+      "service": "llm",
+      "library": "anthropic",
+      "call": "async_client.messages.stream"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "app/llm/gpt.py:classify",
+      "call": "client.with_options",
+      "why": "copies the client with other options, sends nothing"
+    },
+    {
+      "function": "app/llm/gpt.py:classify",
+      "call": "usage.completions.create",
+      "why": "project dataclass that appends to a list"
+    },
+    {
+      "function": "app/llm/claude.py:get_client",
+      "call": "Anthropic",
+      "why": "only creates the client"
+    },
+    {
+      "function": "app/llm/prompts.py:build_messages",
+      "call": "messages.append",
+      "why": "list"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

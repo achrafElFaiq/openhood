@@ -1,24 +1,45 @@
-# codebase-analyser
+# swapi
 
-Graph of a Python codebase: every object written in the code and the relations between them, without running it.
+Swagger for FastAPI that shows your code run: every route, the functions it calls, and each step of a request.
 
-## Run
+## In an app
+
+```python
+from fastapi import FastAPI
+from swapi import swapi
+
+app = FastAPI()
+swapi(app)      # dashboard on http://127.0.0.1:8770 while the app runs
+```
+
+Python 3.12 or later. Options: `port`, `host`, `root` (the project's folder, found from the file that calls it), `enabled`.
+`SWAPI=0` in the environment turns it off. It is also off under pytest. If the port is taken, the next free one is used.
+
+- **Run** sends a real request through the app: middleware, dependencies, database and paid APIs included.
+- The graph shows the path while it runs. Each function shows what it received, what it returned or raised, its time and the lines that ran.
+- Only the project's own functions are recorded, and only during a run started from the dashboard. The last 20 runs stay in memory.
+- Values named like a password, a token or a key are hidden. Other values are shown as they are: keep the dashboard on your machine.
+- Not covered yet: running a WebSocket route.
+
+## Without starting the app
 
 ```bash
 uv venv --python 3.12 && uv pip install -e .
-.venv/bin/python -m analyser /path/to/repo            # analyse + open the interface on http://127.0.0.1:8770
-.venv/bin/python -m analyser /path/to/repo --run "python main.py" --run "uvicorn app.api:app" --run pytest
-.venv/bin/python -m analyser /path/to/repo --no-serve --out graph.json
+.venv/bin/python -m swapi /path/to/repo            # analyse + open the interface on http://127.0.0.1:8770
+.venv/bin/python -m swapi /path/to/repo --no-serve --out graph.json
 ```
 
-The repository's own interpreter (`.venv`, `venv` or `env` inside it, or `--python`) is used to follow imports
-into its installed libraries. Nothing from the repository is imported or executed.
+The project must contain a FastAPI app with routes. The repository's own interpreter (`.venv`, `venv` or `env` inside it, or `--python`)
+is used to follow imports into its installed libraries. In this mode nothing from the repository is imported or executed.
 
 ## How
 
 - **Extraction**: Python's `ast` reads every `.py` file (virtual environments, `node_modules`, hidden folders skipped).
 - **Resolution**: [Jedi](https://github.com/davidhalter/jedi) (MIT) resolves every name the code refers to:
   imports, assignments, `self.` attributes, return types, across files and into the libraries.
+
+- **Routes**: apps and routers are found at module level, inside functions such as `create_app()`, on `self`, and when passed to
+  another function. Apps in test files are ignored.
 
 ## Output (`graph.json`)
 
@@ -31,7 +52,6 @@ into its installed libraries. Nothing from the repository is imported or execute
 
 ## Interface
 
-- **Explorer**: folders → modules → classes / functions / variables; Libraries tab grouped by package; search.
-- **Focus graph**: the selected object in the centre, incoming relations on the left, outgoing on the right.
-- **Details**: definition, docstring, every relation with its call sites and arguments, source code.
-- **Standard library** toggle hides / shows objects from Python's standard library.
+- **Overview**: routes, lines, functions and files, then every route with its handler and dependencies.
+- **API**: a route and everything it runs, step by step. Click a function to see what it does and its code. Click the route for its Swagger information: parameters, request body, responses, models, security.
+- **Inventory**: every function, class and variable with its facts and its code. Test files are hidden until the Tests filter is on.

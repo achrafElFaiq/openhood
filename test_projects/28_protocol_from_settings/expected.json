@@ -1,0 +1,113 @@
+{
+  "title": "Translation API whose engine and store are chosen from settings",
+  "category": "call_paths",
+  "covers": [
+    "typing.Protocol without inheritance",
+    "implementation chosen with match on a setting",
+    "class chosen from a dict",
+    "same method name in unrelated classes",
+    "settings behind lru_cache"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "lingua.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/translations",
+      "handler": "lingua/main.py:translate",
+      "dependencies": [
+        "lingua/config.py:get_settings",
+        "lingua/main.py:get_translator",
+        "lingua/main.py:get_store"
+      ],
+      "runs": [
+        "lingua/translators/__init__.py:build_translator",
+        "lingua/translators/deepl.py:DeeplTranslator.__init__",
+        "lingua/translators/deepl.py:DeeplTranslator.translate",
+        "lingua/translators/llm.py:LlmTranslator.__init__",
+        "lingua/translators/llm.py:LlmTranslator.translate",
+        "lingua/translators/llm.py:LlmTranslator._messages",
+        "lingua/translators/glossary.py:GlossaryTranslator.translate",
+        "lingua/storage/__init__.py:open_store",
+        "lingua/storage/memory.py:MemoryStore.__init__",
+        "lingua/storage/s3.py:S3Store.__init__",
+        "lingua/storage/memory.py:MemoryStore.load",
+        "lingua/storage/s3.py:S3Store.load",
+        "lingua/storage/memory.py:MemoryStore.save",
+        "lingua/storage/s3.py:S3Store.save",
+        "lingua/service.py:TranslationService.__init__",
+        "lingua/service.py:TranslationService.run",
+        "lingua/service.py:cache_key"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/translations/{target}/{digest}",
+      "handler": "lingua/main.py:read_translation",
+      "dependencies": [
+        "lingua/config.py:get_settings",
+        "lingua/main.py:get_store"
+      ],
+      "runs": [
+        "lingua/storage/__init__.py:open_store",
+        "lingua/storage/memory.py:MemoryStore.__init__",
+        "lingua/storage/s3.py:S3Store.__init__",
+        "lingua/storage/memory.py:MemoryStore.load",
+        "lingua/storage/s3.py:S3Store.load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/engine",
+      "handler": "lingua/main.py:current_engine",
+      "dependencies": [
+        "lingua/config.py:get_settings"
+      ],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "lingua/translators/deepl.py:DeeplTranslator.translate",
+      "service": "http",
+      "library": "httpx",
+      "call": "http.post"
+    },
+    {
+      "function": "lingua/translators/llm.py:LlmTranslator.translate",
+      "service": "llm",
+      "library": "openai",
+      "call": "self._client.chat.completions.create"
+    },
+    {
+      "function": "lingua/storage/s3.py:S3Store.save",
+      "service": "storage",
+      "library": "boto3",
+      "call": "self._s3.put_object"
+    },
+    {
+      "function": "lingua/storage/s3.py:S3Store.load",
+      "service": "storage",
+      "library": "boto3",
+      "call": "self._s3.get_object"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "lingua/storage/memory.py:MemoryStore.load",
+      "call": "self._objects.get",
+      "why": "dict"
+    },
+    {
+      "function": "lingua/translators/glossary.py:GlossaryTranslator.translate",
+      "call": "WORDS.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

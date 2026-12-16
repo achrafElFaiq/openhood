@@ -1,0 +1,158 @@
+{
+  "title": "Product search whose objects are built at startup",
+  "category": "call_paths",
+  "covers": [
+    "lifespan context manager",
+    "objects kept on app.state",
+    "state yielded by lifespan and read from request.state",
+    "handler reading request.app.state",
+    "dependency returning an app.state object",
+    "on_event startup and shutdown",
+    "two apps in one project"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "search.main:app",
+    "search.backoffice:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "redis"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/search",
+      "handler": "search/main.py:search",
+      "dependencies": [
+        "search/main.py:get_engine"
+      ],
+      "runs": [
+        "search/engine.py:SearchEngine.search",
+        "search/cache.py:ResultCache.get",
+        "search/cache.py:ResultCache.put",
+        "search/index.py:InvertedIndex.query",
+        "search/index.py:tokenize"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/products/{sku}",
+      "handler": "search/main.py:product",
+      "dependencies": [],
+      "runs": [
+        "search/index.py:InvertedIndex.lookup",
+        "search/prices.py:PriceClient.current",
+        "search/prices.py:PriceClient._amount"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/stats",
+      "handler": "search/main.py:stats",
+      "dependencies": [],
+      "runs": [
+        "search/index.py:InvertedIndex.stats"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/synonyms/{word}",
+      "handler": "search/backoffice.py:set_synonym",
+      "dependencies": [],
+      "runs": [
+        "search/backoffice.py:SynonymTable.add"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/products/{sku}",
+      "handler": "search/backoffice.py:put_product",
+      "dependencies": [],
+      "runs": [
+        "search/index.py:InvertedIndex.add",
+        "search/index.py:tokenize",
+        "search/index.py:InvertedIndex.stats"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/rebuild",
+      "handler": "search/backoffice.py:rebuild",
+      "dependencies": [],
+      "runs": [
+        "search/backoffice.py:fill_index",
+        "search/index.py:load_index",
+        "search/index.py:InvertedIndex.__init__",
+        "search/index.py:InvertedIndex.add",
+        "search/index.py:tokenize"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "search/cache.py:connect",
+      "service": "cache",
+      "library": "redis",
+      "call": "redis.ping"
+    },
+    {
+      "function": "search/cache.py:ResultCache.get",
+      "service": "cache",
+      "library": "redis",
+      "call": "self.redis.get"
+    },
+    {
+      "function": "search/cache.py:ResultCache.put",
+      "service": "cache",
+      "library": "redis",
+      "call": "self.redis.set"
+    },
+    {
+      "function": "search/prices.py:PriceClient.current",
+      "service": "http",
+      "library": "httpx",
+      "call": "self.http.get"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "search/engine.py:SearchEngine.search",
+      "call": "self.index.query",
+      "why": "in-memory index of the project"
+    },
+    {
+      "function": "search/index.py:InvertedIndex.query",
+      "call": "self.postings.get",
+      "why": "dict"
+    },
+    {
+      "function": "search/index.py:InvertedIndex.lookup",
+      "call": "self.products.get",
+      "why": "dict"
+    },
+    {
+      "function": "search/prices.py:PriceClient._amount",
+      "call": "body.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [
+    "search/main.py:lifespan",
+    "search/cache.py:connect",
+    "search/cache.py:ResultCache.__init__",
+    "search/cache.py:ResultCache.close",
+    "search/engine.py:SearchEngine.__init__",
+    "search/engine.py:SearchEngine.close",
+    "search/prices.py:PriceClient.__init__",
+    "search/backoffice.py:prepare",
+    "search/backoffice.py:SynonymTable.__init__",
+    "search/backoffice.py:fill_index",
+    "search/backoffice.py:report",
+    "search/index.py:load_index",
+    "search/index.py:InvertedIndex.__init__",
+    "search/index.py:InvertedIndex.add",
+    "search/index.py:tokenize"
+  ],
+  "middleware": []
+}

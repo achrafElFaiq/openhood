@@ -1,0 +1,164 @@
+{
+  "title": "Resume screening with LangChain chat models and chains",
+  "category": "external services",
+  "covers": [
+    "chains built with the | operator",
+    "invoke, ainvoke, batch and astream",
+    "structured output",
+    "project functions inside chains",
+    "chain with a fake chat model",
+    "chain without any model",
+    "chat model injected with Depends"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "langchain_anthropic"
+  ],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/resumes/summary",
+      "handler": "screening/routes.py:resume_summary",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/cleaning.py:clean",
+        "screening/chains/cleaning.py:strip_tags",
+        "screening/chains/cleaning.py:collapse_spaces",
+        "screening/chains/summary.py:summarize"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/resumes/review",
+      "handler": "screening/routes.py:resume_review",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/summary.py:second_opinion",
+        "screening/models.py:careful_model"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/resumes/prompt",
+      "handler": "screening/routes.py:resume_prompt",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/summary.py:render_prompt"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/scores",
+      "handler": "screening/routes.py:create_score",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/scoring.py:score_one",
+        "screening/chains/scoring.py:clamp"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/scores/batch",
+      "handler": "screening/routes.py:create_scores",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/scoring.py:score_many",
+        "screening/chains/scoring.py:clamp"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/interview",
+      "handler": "screening/routes.py:interview_questions",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/interview.py:stream_questions",
+        "screening/chains/interview.py:find_skills"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/interview/sample",
+      "handler": "screening/routes.py:interview_sample",
+      "dependencies": [],
+      "runs": [
+        "screening/chains/interview.py:sample"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/rejection",
+      "handler": "screening/routes.py:rejection_letter",
+      "dependencies": [
+        "screening/models.py:chat_model"
+      ],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "screening/chains/summary.py:summarize",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "chain.ainvoke"
+    },
+    {
+      "function": "screening/chains/summary.py:second_opinion",
+      "service": "llm",
+      "library": "langchain_anthropic",
+      "call": "careful_model().invoke"
+    },
+    {
+      "function": "screening/chains/scoring.py:score_one",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "score_chain.invoke"
+    },
+    {
+      "function": "screening/chains/scoring.py:score_many",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "score_chain.batch"
+    },
+    {
+      "function": "screening/chains/interview.py:stream_questions",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "questions.astream"
+    },
+    {
+      "function": "screening/routes.py:rejection_letter",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "llm.ainvoke"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "screening/chains/summary.py:render_prompt",
+      "call": "prompt.invoke",
+      "why": "formats a prompt template"
+    },
+    {
+      "function": "screening/chains/cleaning.py:clean",
+      "call": "cleaner.invoke",
+      "why": "chain made only of two project functions"
+    },
+    {
+      "function": "screening/chains/interview.py:sample",
+      "call": "sample_questions.ainvoke",
+      "why": "the chat model in this chain is a fake with fixed answers"
+    },
+    {
+      "function": "screening/models.py:careful_model",
+      "call": "ChatAnthropic",
+      "why": "only creates the model object"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

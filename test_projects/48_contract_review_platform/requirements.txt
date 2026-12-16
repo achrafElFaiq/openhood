@@ -1,0 +1,13 @@
+fastapi
+pydantic-settings
+openai
+anthropic
+litellm
+langgraph
+tenacity
+sqlalchemy[asyncio]
+asyncpg
+redis
+boto3
+httpx
+python-multipart

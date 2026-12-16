@@ -1,0 +1,64 @@
+{
+  "title": "Public and admin apps of a library in one repository",
+  "category": "app structure",
+  "covers": ["two separate FastAPI apps", "package shared by both apps", "app level dependency on one app only", "app variable not named app"],
+  "outcome": "ok",
+  "apps": ["public_api.main:app", "admin_api.main:admin"],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/books",
+      "handler": "public_api/main.py:search_books",
+      "dependencies": [],
+      "runs": ["library/catalog.py:search"]
+    },
+    {
+      "method": "GET",
+      "path": "/books/{isbn}",
+      "handler": "public_api/main.py:book_details",
+      "dependencies": [],
+      "runs": ["library/catalog.py:describe", "library/isbn.py:lookup"]
+    },
+    {
+      "method": "POST",
+      "path": "/books/{isbn}/loans",
+      "handler": "public_api/main.py:borrow_book",
+      "dependencies": [],
+      "runs": ["library/loans.py:LoanDesk.borrow", "library/loans.py:LoanDesk.available"]
+    },
+    {
+      "method": "PUT",
+      "path": "/inventory/{isbn}",
+      "handler": "admin_api/main.py:add_to_inventory",
+      "dependencies": ["admin_api/auth.py:require_admin"],
+      "runs": ["admin_api/auth.py:matches", "library/catalog.py:register", "library/isbn.py:lookup"]
+    },
+    {
+      "method": "DELETE",
+      "path": "/inventory/{isbn}",
+      "handler": "admin_api/main.py:withdraw",
+      "dependencies": ["admin_api/auth.py:require_admin"],
+      "runs": ["admin_api/auth.py:matches", "library/catalog.py:remove"]
+    },
+    {
+      "method": "GET",
+      "path": "/loans",
+      "handler": "admin_api/main.py:all_loans",
+      "dependencies": ["admin_api/auth.py:require_admin"],
+      "runs": ["admin_api/auth.py:matches"]
+    }
+  ],
+  "external": [
+    {"function": "library/isbn.py:lookup", "service": "http", "library": "httpx", "call": "client.get"}
+  ],
+  "local_lookalikes": [
+    {"function": "library/catalog.py:describe", "call": "BOOKS.get", "why": "dict"},
+    {"function": "library/catalog.py:register", "call": "details.get", "why": "dict"},
+    {"function": "library/loans.py:LoanDesk.available", "call": "BOOKS.get", "why": "dict"},
+    {"function": "admin_api/auth.py:matches", "call": "os.environ.get", "why": "environment variable"}
+  ],
+  "startup": [],
+  "middleware": []
+}

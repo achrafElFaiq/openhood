@@ -1,0 +1,7 @@
+services:
+  public:
+    build: .
+    command: uvicorn public_api.main:app --host 0.0.0.0 --port 8000
+  admin:
+    build: .
+    command: uvicorn admin_api.main:admin --host 0.0.0.0 --port 9000

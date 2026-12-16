@@ -1,0 +1,132 @@
+{
+  "title": "Auction API with websockets next to HTTP routes",
+  "category": "routers",
+  "covers": [
+    "websocket on the app",
+    "websocket on a router with a prefix",
+    "websocket and GET on the same path",
+    "Depends in a websocket",
+    "service shared by HTTP and websocket",
+    "lifespan"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "auction.app:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "motor"
+  ],
+  "routes": [
+    {
+      "method": "WEBSOCKET",
+      "path": "/ws/lots/{lot_id}",
+      "handler": "auction/app.py:bidding",
+      "dependencies": [],
+      "runs": [
+        "auction/bids.py:place_bid",
+        "auction/bids.py:check_amount",
+        "auction/storage.py:highest",
+        "auction/storage.py:insert",
+        "auction/connections.py:ConnectionManager.broadcast",
+        "auction/connections.py:ConnectionManager.connect",
+        "auction/connections.py:ConnectionManager.disconnect"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/lots/{lot_id}/best",
+      "handler": "auction/http.py:best_bid",
+      "dependencies": [],
+      "runs": [
+        "auction/storage.py:highest"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/lots/{lot_id}/watchers",
+      "handler": "auction/http.py:watchers",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/lots/{lot_id}/bids",
+      "handler": "auction/http.py:bid_over_http",
+      "dependencies": [],
+      "runs": [
+        "auction/bids.py:place_bid",
+        "auction/bids.py:check_amount",
+        "auction/storage.py:highest",
+        "auction/storage.py:insert",
+        "auction/connections.py:ConnectionManager.broadcast"
+      ]
+    },
+    {
+      "method": "WEBSOCKET",
+      "path": "/support/chat",
+      "handler": "auction/support.py:support_chat",
+      "dependencies": [
+        "auction/support.py:ws_user"
+      ],
+      "runs": [
+        "auction/support.py:suggest"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/support/chat",
+      "handler": "auction/support.py:chat_help",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "auction/storage.py:ensure_indexes",
+      "service": "database",
+      "library": "motor",
+      "call": "bids.create_index"
+    },
+    {
+      "function": "auction/storage.py:highest",
+      "service": "database",
+      "library": "motor",
+      "call": "bids.find_one"
+    },
+    {
+      "function": "auction/storage.py:insert",
+      "service": "database",
+      "library": "motor",
+      "call": "bids.insert_one"
+    },
+    {
+      "function": "auction/support.py:suggest",
+      "service": "llm",
+      "library": "litellm",
+      "call": "acompletion"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "auction/app.py:bidding",
+      "call": "manager.connect",
+      "why": "in-memory connection registry"
+    },
+    {
+      "function": "auction/http.py:watchers",
+      "call": "manager.rooms.get",
+      "why": "dict"
+    },
+    {
+      "function": "auction/support.py:ws_user",
+      "call": "TOKENS.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [
+    "auction/app.py:lifespan",
+    "auction/storage.py:ensure_indexes"
+  ],
+  "middleware": []
+}

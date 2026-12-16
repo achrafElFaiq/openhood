@@ -1,0 +1,213 @@
+{
+  "title": "Document archive built on dependency chains",
+  "category": "call_paths",
+  "covers": [
+    "Depends inside Depends",
+    "class dependency with empty Depends()",
+    "callable instance as dependency",
+    "bound method as dependency",
+    "closure returned by a dependency factory",
+    "yield dependency",
+    "Annotated aliases imported through a package",
+    "app, router, include_router and route level dependencies",
+    "Security with scopes",
+    "path parameter resolved by a dependency"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "archive.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "psycopg",
+    "jwt"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/ping",
+      "handler": "archive/main.py:ping",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/documents/",
+      "handler": "archive/routers/documents.py:list_documents",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id",
+        "archive/deps/auth.py:verify_api_key",
+        "archive/deps/database.py:dsn",
+        "archive/deps/database.py:get_connection",
+        "archive/deps/auth.py:current_user",
+        "archive/deps/paging.py:Paging.__init__"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id",
+        "archive/deps/auth.py:decode",
+        "archive/deps/auth.py:load_user",
+        "archive/deps/paging.py:Paging.offset",
+        "archive/deps/paging.py:SortOrder.sql"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/documents/{document_id}",
+      "handler": "archive/routers/documents.py:read_document",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id",
+        "archive/deps/auth.py:verify_api_key",
+        "archive/deps/database.py:dsn",
+        "archive/deps/database.py:get_connection",
+        "archive/deps/auth.py:current_user",
+        "archive/routers/documents.py:fetch_document"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id",
+        "archive/deps/auth.py:decode",
+        "archive/deps/auth.py:load_user"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/documents/{document_id}",
+      "handler": "archive/routers/documents.py:delete_document",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id",
+        "archive/deps/auth.py:verify_api_key",
+        "archive/deps/database.py:dsn",
+        "archive/deps/database.py:get_connection",
+        "archive/deps/auth.py:current_user",
+        "archive/routers/documents.py:fetch_document",
+        "archive/deps/auth.py:require_scope.check"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id",
+        "archive/deps/auth.py:decode",
+        "archive/deps/auth.py:load_user"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/documents/{document_id}/copies",
+      "handler": "archive/routers/documents.py:copy_document",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id",
+        "archive/deps/auth.py:verify_api_key",
+        "archive/deps/database.py:dsn",
+        "archive/deps/database.py:get_connection",
+        "archive/deps/auth.py:current_user",
+        "archive/routers/documents.py:fetch_document",
+        "archive/quota.py:QuotaBook.reserve"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id",
+        "archive/deps/auth.py:decode",
+        "archive/deps/auth.py:load_user"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/quota/reset",
+      "handler": "archive/routers/admin.py:reset_quota",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id",
+        "archive/deps/limits.py:RateLimiter.__call__",
+        "archive/deps/auth.py:admin_user",
+        "archive/deps/database.py:dsn",
+        "archive/deps/database.py:get_connection",
+        "archive/deps/auth.py:current_user"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id",
+        "archive/deps/limits.py:RateLimiter._recent",
+        "archive/deps/auth.py:User.is_admin",
+        "archive/deps/auth.py:decode",
+        "archive/deps/auth.py:load_user",
+        "archive/quota.py:QuotaBook.reset"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/quota",
+      "handler": "archive/routers/admin.py:show_quota",
+      "dependencies": [
+        "archive/deps/tracing.py:trace_id",
+        "archive/deps/limits.py:RateLimiter.__call__",
+        "archive/deps/auth.py:admin_user",
+        "archive/deps/database.py:dsn",
+        "archive/deps/database.py:get_connection",
+        "archive/deps/auth.py:current_user",
+        "archive/deps/paging.py:Paging.__init__"
+      ],
+      "runs": [
+        "archive/deps/tracing.py:_new_id",
+        "archive/deps/limits.py:RateLimiter._recent",
+        "archive/deps/auth.py:User.is_admin",
+        "archive/deps/auth.py:decode",
+        "archive/deps/auth.py:load_user",
+        "archive/deps/paging.py:Paging.offset"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "archive/deps/database.py:get_connection",
+      "service": "database",
+      "library": "psycopg",
+      "call": "psycopg.connect"
+    },
+    {
+      "function": "archive/deps/auth.py:load_user",
+      "service": "database",
+      "library": "psycopg",
+      "call": "connection.execute"
+    },
+    {
+      "function": "archive/routers/documents.py:fetch_document",
+      "service": "database",
+      "library": "psycopg",
+      "call": "connection.execute"
+    },
+    {
+      "function": "archive/routers/documents.py:list_documents",
+      "service": "database",
+      "library": "psycopg",
+      "call": "connection.execute"
+    },
+    {
+      "function": "archive/routers/documents.py:delete_document",
+      "service": "database",
+      "library": "psycopg",
+      "call": "connection.execute"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "archive/deps/tracing.py:trace_id",
+      "call": "request.headers.get",
+      "why": "headers of the incoming request"
+    },
+    {
+      "function": "archive/deps/auth.py:current_user",
+      "call": "claims.get",
+      "why": "dict"
+    },
+    {
+      "function": "archive/deps/auth.py:decode",
+      "call": "jwt.decode",
+      "why": "local signature check with a shared secret"
+    },
+    {
+      "function": "archive/quota.py:QuotaBook.reserve",
+      "call": "self.used.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

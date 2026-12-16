@@ -1,0 +1,195 @@
+{
+  "title": "Video platform with Redis cache, Celery jobs and Kafka events",
+  "category": "external services",
+  "covers": [
+    "caching decorator whose wrapper reads and writes Redis",
+    "pipeline commands buffered until execute",
+    "rate limit dependency on a router",
+    "delay and chain apply_async",
+    "task run eagerly with apply",
+    "Kafka producer started in lifespan",
+    "standalone consumer"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "app.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "redis",
+    "celery",
+    "aiokafka"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/videos/{video_id}",
+      "handler": "app/routes/videos.py:watch",
+      "dependencies": [
+        "app/limits.py:rate_limit"
+      ],
+      "runs": [
+        "app/cache.py:cache_key",
+        "app/cache.py:count_hit",
+        "app/cache.py:queue_hit",
+        "app/cache.py:cached.decorator.wrapper",
+        "app/catalog.py:load_video",
+        "app/events.py:publish",
+        "app/events.py:encode"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/videos/{video_id}/title",
+      "handler": "app/routes/videos.py:suggested_title",
+      "dependencies": [
+        "app/limits.py:rate_limit"
+      ],
+      "runs": [
+        "app/cache.py:cache_key",
+        "app/cache.py:count_hit",
+        "app/cache.py:queue_hit",
+        "app/worker/tasks.py:make_title"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/videos/cache",
+      "handler": "app/routes/videos.py:clear_cache",
+      "dependencies": [
+        "app/limits.py:rate_limit"
+      ],
+      "runs": [
+        "app/cache.py:cache_key",
+        "app/cache.py:count_hit",
+        "app/cache.py:queue_hit",
+        "app/cache.py:forget"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/jobs/transcode/{video_id}",
+      "handler": "app/routes/jobs.py:start_transcode",
+      "dependencies": [],
+      "runs": [
+        "app/worker/tasks.py:transcode",
+        "app/worker/tasks.py:output_path"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/jobs/publish/{video_id}",
+      "handler": "app/routes/jobs.py:start_publication",
+      "dependencies": [],
+      "runs": [
+        "app/routes/jobs.py:publication",
+        "app/worker/tasks.py:transcode",
+        "app/worker/tasks.py:output_path",
+        "app/worker/tasks.py:purge_cdn"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/jobs/{job_id}",
+      "handler": "app/routes/jobs.py:job_result",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "app/cache.py:cached.decorator.wrapper",
+      "service": "cache",
+      "library": "redis",
+      "call": "redis.get"
+    },
+    {
+      "function": "app/cache.py:count_hit",
+      "service": "cache",
+      "library": "redis",
+      "call": "pipe.execute"
+    },
+    {
+      "function": "app/cache.py:forget",
+      "service": "cache",
+      "library": "redis",
+      "call": "redis.scan_iter"
+    },
+    {
+      "function": "app/events.py:start",
+      "service": "queue",
+      "library": "aiokafka",
+      "call": "_producer.start"
+    },
+    {
+      "function": "app/events.py:publish",
+      "service": "queue",
+      "library": "aiokafka",
+      "call": "_producer.send_and_wait"
+    },
+    {
+      "function": "app/views_consumer.py:handle",
+      "service": "cache",
+      "library": "redis",
+      "call": "redis.hincrby"
+    },
+    {
+      "function": "app/views_consumer.py:main",
+      "service": "queue",
+      "library": "aiokafka",
+      "call": "consumer.start"
+    },
+    {
+      "function": "app/worker/tasks.py:purge_cdn",
+      "service": "http",
+      "library": "httpx",
+      "call": "httpx.post"
+    },
+    {
+      "function": "app/routes/jobs.py:start_transcode",
+      "service": "queue",
+      "library": "celery",
+      "call": "transcode.delay"
+    },
+    {
+      "function": "app/routes/jobs.py:start_publication",
+      "service": "queue",
+      "library": "celery",
+      "call": "publication(video_id).apply_async"
+    },
+    {
+      "function": "app/routes/jobs.py:job_result",
+      "service": "queue",
+      "library": "celery",
+      "call": "celery_app.AsyncResult(job_id).get"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "app/cache.py:queue_hit",
+      "call": "pipe.incr",
+      "why": "buffered in the pipeline until execute"
+    },
+    {
+      "function": "app/catalog.py:load_video",
+      "call": "VIDEOS.get",
+      "why": "dict"
+    },
+    {
+      "function": "app/routes/videos.py:suggested_title",
+      "call": "make_title.apply",
+      "why": "runs the task in this process, without the broker"
+    },
+    {
+      "function": "app/routes/jobs.py:publication",
+      "call": "transcode.s",
+      "why": "creates a task signature, sends nothing"
+    }
+  ],
+  "startup": [
+    "app/main.py:lifespan",
+    "app/events.py:start",
+    "app/events.py:stop"
+  ],
+  "middleware": []
+}

@@ -1,0 +1,140 @@
+{
+  "title": "Billing API serving one router under /v1 and /v2",
+  "category": "routers",
+  "covers": [
+    "same router included twice under two prefixes",
+    "dependencies on one of the two includes only",
+    "Annotated dependency alias",
+    "background task"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "billing.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/v1/invoices",
+      "handler": "billing/routers/invoices.py:list_invoices",
+      "dependencies": [
+        "billing/store.py:get_store"
+      ],
+      "runs": [
+        "billing/store.py:InvoiceStore.all"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/invoices",
+      "handler": "billing/routers/invoices.py:create_invoice",
+      "dependencies": [
+        "billing/store.py:get_store"
+      ],
+      "runs": [
+        "billing/tax.py:add_tax",
+        "billing/tax.py:fetch_rate",
+        "billing/store.py:InvoiceStore.next_id",
+        "billing/store.py:InvoiceStore.save",
+        "billing/mailer.py:send_invoice",
+        "billing/mailer.py:render"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/invoices/{invoice_id}",
+      "handler": "billing/routers/invoices.py:read_invoice",
+      "dependencies": [
+        "billing/store.py:get_store"
+      ],
+      "runs": [
+        "billing/store.py:InvoiceStore.get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v2/invoices",
+      "handler": "billing/routers/invoices.py:list_invoices",
+      "dependencies": [
+        "billing/store.py:get_store",
+        "billing/security.py:require_api_key"
+      ],
+      "runs": [
+        "billing/store.py:InvoiceStore.all"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v2/invoices",
+      "handler": "billing/routers/invoices.py:create_invoice",
+      "dependencies": [
+        "billing/store.py:get_store",
+        "billing/security.py:require_api_key"
+      ],
+      "runs": [
+        "billing/tax.py:add_tax",
+        "billing/tax.py:fetch_rate",
+        "billing/store.py:InvoiceStore.next_id",
+        "billing/store.py:InvoiceStore.save",
+        "billing/mailer.py:send_invoice",
+        "billing/mailer.py:render"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v2/invoices/{invoice_id}",
+      "handler": "billing/routers/invoices.py:read_invoice",
+      "dependencies": [
+        "billing/store.py:get_store",
+        "billing/security.py:require_api_key"
+      ],
+      "runs": [
+        "billing/store.py:InvoiceStore.get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v2/quotes/preview",
+      "handler": "billing/routers/quotes.py:preview_quote",
+      "dependencies": [],
+      "runs": [
+        "billing/tax.py:add_tax",
+        "billing/tax.py:fetch_rate"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "billing/tax.py:fetch_rate",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.get"
+    },
+    {
+      "function": "billing/mailer.py:send_invoice",
+      "service": "email",
+      "library": "smtplib",
+      "call": "smtp.send_message"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "billing/store.py:InvoiceStore.get",
+      "call": "self.rows.get",
+      "why": "dict"
+    },
+    {
+      "function": "billing/routers/invoices.py:read_invoice",
+      "call": "store.get",
+      "why": "in-memory store"
+    },
+    {
+      "function": "billing/tax.py:add_tax",
+      "call": "_rates.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

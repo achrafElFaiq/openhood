@@ -1,0 +1,203 @@
+{
+  "title": "Trip planner calling partners through many HTTP clients",
+  "category": "external services",
+  "covers": [
+    "wrapper class around httpx with subclasses",
+    "overridden get calling super",
+    "httpx module functions, Client and stream",
+    "requests.Session get and send",
+    "aiohttp",
+    "urllib",
+    "prepared requests and URL building without sending",
+    "gather, run_in_threadpool and to_thread"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "travel.app:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/trips/options",
+      "handler": "travel/routers/trips.py:trip_options",
+      "dependencies": [
+        "travel/dependencies.py:get_flights"
+      ],
+      "runs": [
+        "travel/clients/base.py:ApiClient.__init__",
+        "travel/clients/flights.py:FlightsClient.search",
+        "travel/clients/base.py:ApiClient.get",
+        "travel/clients/base.py:ApiClient._request",
+        "travel/clients/base.py:ApiClient._decode",
+        "travel/clients/hotels.py:search"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/trips/flights/{offer_id}/hold",
+      "handler": "travel/routers/trips.py:hold_flight",
+      "dependencies": [
+        "travel/dependencies.py:get_flights"
+      ],
+      "runs": [
+        "travel/clients/base.py:ApiClient.__init__",
+        "travel/clients/flights.py:FlightsClient.hold",
+        "travel/clients/base.py:ApiClient.post",
+        "travel/clients/base.py:ApiClient._request",
+        "travel/clients/base.py:ApiClient._decode"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/trips/hotels/{hotel_id}",
+      "handler": "travel/routers/trips.py:book_hotel",
+      "dependencies": [],
+      "runs": [
+        "travel/clients/hotels.py:book",
+        "travel/clients/hotels.py:booking_request"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/info/weather",
+      "handler": "travel/routers/info.py:compare_weather",
+      "dependencies": [],
+      "runs": [
+        "travel/clients/weather.py:forecast",
+        "travel/clients/weather.py:forecasts",
+        "travel/clients/weather.py:parse_forecast"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/info/weather/link",
+      "handler": "travel/routers/info.py:weather_link",
+      "dependencies": [],
+      "runs": [
+        "travel/clients/weather.py:forecast_link"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/info/radar/{city}",
+      "handler": "travel/routers/info.py:radar",
+      "dependencies": [],
+      "runs": [
+        "travel/clients/weather.py:radar_image"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/info/cities/{city}",
+      "handler": "travel/routers/info.py:describe_city",
+      "dependencies": [],
+      "runs": [
+        "travel/clients/geocoding.py:locate",
+        "travel/clients/geocoding.py:country_of",
+        "travel/clients/geocoding.py:_lookup_request"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/info/stations/{station}",
+      "handler": "travel/routers/info.py:departures",
+      "dependencies": [
+        "travel/dependencies.py:get_trains"
+      ],
+      "runs": [
+        "travel/clients/base.py:ApiClient.__init__",
+        "travel/clients/trains.py:TrainsClient.timetable",
+        "travel/clients/trains.py:TrainsClient.get",
+        "travel/clients/base.py:ApiClient.get",
+        "travel/clients/base.py:ApiClient._request",
+        "travel/clients/base.py:ApiClient._decode"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "travel/clients/base.py:ApiClient._request",
+      "service": "http",
+      "library": "httpx",
+      "call": "self._http.request"
+    },
+    {
+      "function": "travel/clients/hotels.py:search",
+      "service": "http",
+      "library": "requests",
+      "call": "session.get"
+    },
+    {
+      "function": "travel/clients/hotels.py:book",
+      "service": "http",
+      "library": "requests",
+      "call": "session.send"
+    },
+    {
+      "function": "travel/clients/weather.py:forecast",
+      "service": "http",
+      "library": "httpx",
+      "call": "httpx.get"
+    },
+    {
+      "function": "travel/clients/weather.py:forecasts",
+      "service": "http",
+      "library": "httpx",
+      "call": "http.get"
+    },
+    {
+      "function": "travel/clients/weather.py:radar_image",
+      "service": "http",
+      "library": "httpx",
+      "call": "http.stream"
+    },
+    {
+      "function": "travel/clients/geocoding.py:locate",
+      "service": "http",
+      "library": "aiohttp",
+      "call": "session.get"
+    },
+    {
+      "function": "travel/clients/geocoding.py:country_of",
+      "service": "http",
+      "library": "urllib",
+      "call": "urlopen"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "travel/clients/base.py:ApiClient.__init__",
+      "call": "httpx.AsyncClient",
+      "why": "only creates the client"
+    },
+    {
+      "function": "travel/clients/base.py:ApiClient._decode",
+      "call": "response.json",
+      "why": "the body is already in memory"
+    },
+    {
+      "function": "travel/clients/weather.py:parse_forecast",
+      "call": "response.json",
+      "why": "the body is already in memory"
+    },
+    {
+      "function": "travel/clients/weather.py:forecast_link",
+      "call": "httpx.URL",
+      "why": "builds an address, sends nothing"
+    },
+    {
+      "function": "travel/clients/hotels.py:booking_request",
+      "call": "session.prepare_request",
+      "why": "prepares the request, sends nothing"
+    },
+    {
+      "function": "travel/clients/geocoding.py:_lookup_request",
+      "call": "Request",
+      "why": "creates the request object, sends nothing"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

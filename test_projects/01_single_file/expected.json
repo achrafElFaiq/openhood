@@ -1,0 +1,59 @@
+{
+  "title": "Bookmarks API in one file",
+  "category": "app structure",
+  "covers": ["app, models, helpers and handlers in main.py", "BackgroundTasks.add_task", "SQLite store"],
+  "outcome": "ok",
+  "apps": ["main:app"],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "handler": "main.py:index",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/bookmarks",
+      "handler": "main.py:list_bookmarks",
+      "dependencies": [],
+      "runs": ["main.py:connect"]
+    },
+    {
+      "method": "POST",
+      "path": "/bookmarks",
+      "handler": "main.py:create_bookmark",
+      "dependencies": [],
+      "runs": ["main.py:connect", "main.py:fill_title", "main.py:download_page", "main.py:extract_title"]
+    },
+    {
+      "method": "GET",
+      "path": "/bookmarks/{bookmark_id}",
+      "handler": "main.py:get_bookmark",
+      "dependencies": [],
+      "runs": ["main.py:find_bookmark", "main.py:connect"]
+    },
+    {
+      "method": "DELETE",
+      "path": "/bookmarks/{bookmark_id}",
+      "handler": "main.py:delete_bookmark",
+      "dependencies": [],
+      "runs": ["main.py:find_bookmark", "main.py:connect"]
+    }
+  ],
+  "external": [
+    {"function": "main.py:download_page", "service": "http", "library": "httpx", "call": "httpx.get"}
+  ],
+  "local_lookalikes": [
+    {"function": "main.py:connect", "call": "sqlite3.connect", "why": "SQLite file"},
+    {"function": "main.py:find_bookmark", "call": "conn.execute", "why": "SQLite file"},
+    {"function": "main.py:fill_title", "call": "conn.execute", "why": "SQLite file"},
+    {"function": "main.py:list_bookmarks", "call": "conn.execute", "why": "SQLite file"},
+    {"function": "main.py:create_bookmark", "call": "conn.execute", "why": "SQLite file"},
+    {"function": "main.py:delete_bookmark", "call": "conn.execute", "why": "SQLite file"}
+  ],
+  "startup": [],
+  "middleware": []
+}

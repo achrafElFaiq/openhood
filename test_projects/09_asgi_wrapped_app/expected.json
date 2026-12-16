@@ -1,0 +1,55 @@
+{
+  "title": "Payments app wrapped in an ASGI middleware",
+  "category": "app structure",
+  "covers": ["app = Middleware(app) at module level", "pure ASGI middleware class", "nested send wrapper", "module level httpx client"],
+  "outcome": "ok",
+  "apps": ["payments.asgi:app"],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/live",
+      "handler": "payments/asgi.py:live",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payments",
+      "handler": "payments/routes.py:pay",
+      "dependencies": [],
+      "runs": ["payments/gateway.py:charge", "payments/gateway.py:headers", "payments/correlation.py:current_correlation_id", "payments/ledger.py:Ledger.post"]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payments/{charge_id}",
+      "handler": "payments/routes.py:read_payment",
+      "dependencies": [],
+      "runs": ["payments/ledger.py:Ledger.get"]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/payments/{charge_id}/refund",
+      "handler": "payments/routes.py:refund_payment",
+      "dependencies": [],
+      "runs": ["payments/gateway.py:refund", "payments/gateway.py:headers", "payments/correlation.py:current_correlation_id", "payments/ledger.py:Ledger.get", "payments/ledger.py:Ledger.mark_refunded"]
+    }
+  ],
+  "external": [
+    {"function": "payments/gateway.py:charge", "service": "http", "library": "httpx", "call": "client.post"},
+    {"function": "payments/gateway.py:refund", "service": "http", "library": "httpx", "call": "client.request"}
+  ],
+  "local_lookalikes": [
+    {"function": "payments/routes.py:pay", "call": "ledger.post", "why": "in-memory Ledger"},
+    {"function": "payments/routes.py:read_payment", "call": "ledger.get", "why": "in-memory Ledger"},
+    {"function": "payments/routes.py:refund_payment", "call": "ledger.get", "why": "in-memory Ledger"},
+    {"function": "payments/ledger.py:Ledger.get", "call": "self.entries.get", "why": "dict"},
+    {"function": "payments/correlation.py:current_correlation_id", "call": "correlation_id.get", "why": "ContextVar"},
+    {"function": "payments/correlation.py:CorrelationIdMiddleware.read_header", "call": "dict(scope[\"headers\"]).get", "why": "dict"},
+    {"function": "payments/correlation.py:CorrelationIdMiddleware.__call__.send_with_header", "call": "message.get", "why": "dict"},
+    {"function": "payments/correlation.py:CorrelationIdMiddleware.__call__.send_with_header", "call": "send", "why": "ASGI send callable"}
+  ],
+  "startup": [],
+  "middleware": ["payments/correlation.py:CorrelationIdMiddleware.__call__", "payments/correlation.py:CorrelationIdMiddleware.read_header", "payments/correlation.py:CorrelationIdMiddleware.__call__.send_with_header"]
+}

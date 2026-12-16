@@ -1,0 +1,50 @@
+{
+  "title": "Helpdesk chatbot built by create_app()",
+  "category": "app structure",
+  "covers": ["create_app() called at module level", "factory re-exported by __init__", "route nested in the factory", "lifespan", "objects kept in app.state"],
+  "outcome": "ok",
+  "apps": ["helpdesk.main:app"],
+  "env": {"OPENAI_API_KEY": "test-key"},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "handler": "helpdesk/factory.py:create_app.healthz",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/{conversation_id}",
+      "handler": "helpdesk/api/chat.py:ask",
+      "dependencies": ["helpdesk/api/deps.py:get_assistant", "helpdesk/api/deps.py:get_log"],
+      "runs": ["helpdesk/assistant.py:Assistant.answer", "helpdesk/assistant.py:build_messages", "helpdesk/history.py:ConversationLog.get", "helpdesk/history.py:ConversationLog.append"]
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/{conversation_id}",
+      "handler": "helpdesk/api/history.py:read_history",
+      "dependencies": ["helpdesk/api/deps.py:get_log"],
+      "runs": ["helpdesk/history.py:ConversationLog.get"]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/history/{conversation_id}",
+      "handler": "helpdesk/api/history.py:clear_history",
+      "dependencies": ["helpdesk/api/deps.py:get_log"],
+      "runs": ["helpdesk/history.py:ConversationLog.delete"]
+    }
+  ],
+  "external": [
+    {"function": "helpdesk/assistant.py:Assistant.answer", "service": "llm", "library": "openai", "call": "self.client.chat.completions.create"}
+  ],
+  "local_lookalikes": [
+    {"function": "helpdesk/api/chat.py:ask", "call": "log.get", "why": "in-memory ConversationLog"},
+    {"function": "helpdesk/api/history.py:read_history", "call": "log.get", "why": "in-memory ConversationLog"},
+    {"function": "helpdesk/api/history.py:clear_history", "call": "log.delete", "why": "in-memory ConversationLog"},
+    {"function": "helpdesk/history.py:ConversationLog.get", "call": "self._messages.get", "why": "dict"}
+  ],
+  "startup": ["helpdesk/factory.py:lifespan", "helpdesk/assistant.py:Assistant.__init__", "helpdesk/history.py:ConversationLog.__init__", "helpdesk/assistant.py:Assistant.close"],
+  "middleware": []
+}

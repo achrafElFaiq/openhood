@@ -1,0 +1,77 @@
+{
+  "title": "Bakery shop and kitchen apps with the same health path",
+  "category": "app structure",
+  "covers": [
+    "two apps serving the same method and path",
+    "dataclass used directly as a dependency",
+    "empty Depends() and Depends(Class)",
+    "modules shared by both apps"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "bakery.shop:app",
+    "bakery.kitchen:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "app": "bakery.shop:app",
+      "handler": "bakery/shop.py:health",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/products",
+      "handler": "bakery/shop.py:list_products",
+      "dependencies": [],
+      "runs": [
+        "bakery/paging.py:Page.cut"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/orders",
+      "handler": "bakery/shop.py:order",
+      "dependencies": [],
+      "runs": [
+        "bakery/orders.py:place"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "app": "bakery.kitchen:app",
+      "handler": "bakery/kitchen.py:kitchen_health",
+      "dependencies": [],
+      "runs": [
+        "bakery/ovens.py:all_hot",
+        "bakery/ovens.py:temperature"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/orders",
+      "handler": "bakery/kitchen.py:orders_to_bake",
+      "dependencies": [],
+      "runs": [
+        "bakery/orders.py:waiting",
+        "bakery/paging.py:Page.cut"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "bakery/ovens.py:temperature",
+      "service": "http",
+      "library": "httpx",
+      "call": "httpx.get"
+    }
+  ],
+  "local_lookalikes": [],
+  "startup": [],
+  "middleware": []
+}

@@ -1,0 +1,151 @@
+{
+  "title": "Cinema API made of mounted sub-applications",
+  "category": "routers",
+  "covers": [
+    "FastAPI apps mounted with app.mount",
+    "mount inside a mounted app",
+    "router inside a mounted app",
+    "app dependencies do not reach mounted apps",
+    "static files mount"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "server:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "redis"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "handler": "server.py:home",
+      "dependencies": [
+        "cinema/visits.py:count_visit"
+      ],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/public/movies",
+      "handler": "cinema/public/app.py:movies",
+      "dependencies": [],
+      "runs": [
+        "cinema/catalogue.py:now_showing",
+        "cinema/catalogue.py:_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/public/movies/{movie_id}",
+      "handler": "cinema/public/app.py:movie",
+      "dependencies": [],
+      "runs": [
+        "cinema/catalogue.py:find_movie",
+        "cinema/catalogue.py:_get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/public/screenings/{screening_id}/seats",
+      "handler": "cinema/public/seats.py:free_seats",
+      "dependencies": [],
+      "runs": [
+        "cinema/seating.py:SeatMap.__init__",
+        "cinema/seating.py:SeatMap.free",
+        "cinema/seating.py:SeatMap.all_seats"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/public/screenings/{screening_id}/seats/{seat}",
+      "handler": "cinema/public/seats.py:hold_seat",
+      "dependencies": [],
+      "runs": [
+        "cinema/seating.py:SeatMap.__init__",
+        "cinema/seating.py:SeatMap.hold",
+        "cinema/seating.py:SeatMap.all_seats"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/backoffice/screenings",
+      "handler": "cinema/backoffice/app.py:plan_screening",
+      "dependencies": [
+        "cinema/backoffice/access.py:require_staff"
+      ],
+      "runs": [
+        "cinema/backoffice/planning.py:Planning.add"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/backoffice/screenings/{screening_id}",
+      "handler": "cinema/backoffice/app.py:cancel_screening",
+      "dependencies": [
+        "cinema/backoffice/access.py:require_staff"
+      ],
+      "runs": [
+        "cinema/backoffice/planning.py:Planning.delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/backoffice/reports/revenue",
+      "handler": "cinema/backoffice/reports.py:revenue_report",
+      "dependencies": [],
+      "runs": [
+        "cinema/backoffice/reports.py:revenue",
+        "cinema/catalogue.py:now_showing",
+        "cinema/catalogue.py:_get"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "cinema/catalogue.py:_get",
+      "service": "http",
+      "library": "requests",
+      "call": "requests.get"
+    },
+    {
+      "function": "cinema/seating.py:SeatMap.free",
+      "service": "cache",
+      "library": "redis",
+      "call": "client.smembers"
+    },
+    {
+      "function": "cinema/seating.py:SeatMap.hold",
+      "service": "cache",
+      "library": "redis",
+      "call": "client.sadd"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "cinema/backoffice/access.py:require_staff",
+      "call": "request.headers.get",
+      "why": "request headers mapping"
+    },
+    {
+      "function": "cinema/backoffice/app.py:cancel_screening",
+      "call": "planning.delete",
+      "why": "in-memory list"
+    },
+    {
+      "function": "cinema/backoffice/reports.py:revenue",
+      "call": "movie.get",
+      "why": "dict"
+    },
+    {
+      "function": "cinema/visits.py:count_visit",
+      "call": "visits.update",
+      "why": "Counter"
+    }
+  ],
+  "startup": [],
+  "middleware": [
+    "server.py:add_timing"
+  ]
+}

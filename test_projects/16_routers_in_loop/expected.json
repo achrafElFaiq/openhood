@@ -1,0 +1,117 @@
+{
+  "title": "Gym API including its routers in loops",
+  "category": "routers",
+  "covers": [
+    "include_router in a loop over a list of tuples",
+    "loop over a tuple of modules",
+    "loop over dict items",
+    "prefix built in the loop"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "gym.application:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "pymongo",
+    "jwt"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/members/",
+      "handler": "gym/views/members.py:search_members",
+      "dependencies": [],
+      "runs": [
+        "gym/members.py:search"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/members/",
+      "handler": "gym/views/members.py:register_member",
+      "dependencies": [],
+      "runs": [
+        "gym/members.py:register",
+        "gym/members.py:normalise"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/classes/{day}",
+      "handler": "gym/views/classes.py:classes_of_day",
+      "dependencies": [],
+      "runs": [
+        "gym/timetable.py:on_day"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "handler": "gym/views/health.py:healthz",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/version",
+      "handler": "gym/views/version.py:version",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookings/{class_id}",
+      "handler": "gym/views/bookings.py:book_class",
+      "dependencies": [
+        "gym/auth.py:current_member"
+      ],
+      "runs": [
+        "gym/auth.py:decode",
+        "gym/reservations.py:book",
+        "gym/reservations.py:publish",
+        "gym/timetable.py:find"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "gym/members.py:search",
+      "service": "database",
+      "library": "pymongo",
+      "call": "db.members.find"
+    },
+    {
+      "function": "gym/members.py:register",
+      "service": "database",
+      "library": "pymongo",
+      "call": "db.members.insert_one"
+    },
+    {
+      "function": "gym/views/health.py:healthz",
+      "service": "database",
+      "library": "pymongo",
+      "call": "client.admin.command"
+    },
+    {
+      "function": "gym/reservations.py:publish",
+      "service": "queue",
+      "library": "boto3",
+      "call": "sqs.send_message"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "gym/reservations.py:book",
+      "call": "timetable.find",
+      "why": "module function over a list"
+    },
+    {
+      "function": "gym/auth.py:decode",
+      "call": "jwt.decode",
+      "why": "computed in memory"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

@@ -1,0 +1,147 @@
+{
+  "title": "Support triage with a different call on each branch",
+  "category": "call_paths",
+  "covers": [
+    "early return",
+    "or between two calls",
+    "match / case",
+    "conditional expression",
+    "try / except / else / finally",
+    "for / else with continue",
+    "call in a while condition",
+    "walrus in an if",
+    "call in a comprehension with a condition",
+    "handler calling another handler"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "app.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/tickets",
+      "handler": "app/main.py:open_ticket",
+      "dependencies": [],
+      "runs": [
+        "app/models.py:Ticket.is_empty",
+        "app/actions.py:reject",
+        "app/actions.py:count",
+        "app/classify.py:by_keyword",
+        "app/classify.py:by_model",
+        "app/classify.py:fallback",
+        "app/classify.py:normalise",
+        "app/actions.py:open_refund",
+        "app/actions.py:page_engineer",
+        "app/actions.py:_post",
+        "app/knowledge.py:search",
+        "app/knowledge.py:scan",
+        "app/knowledge.py:search_wiki",
+        "app/knowledge.py:explain",
+        "app/actions.py:answer",
+        "app/actions.py:queue_for_human"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/tickets/{ticket_id}/close",
+      "handler": "app/main.py:close_ticket",
+      "dependencies": [],
+      "runs": [
+        "app/actions.py:take",
+        "app/actions.py:reject",
+        "app/actions.py:count",
+        "app/actions.py:page_engineer",
+        "app/actions.py:_post",
+        "app/actions.py:answer"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/tickets/bulk",
+      "handler": "app/main.py:open_many",
+      "dependencies": [],
+      "runs": [
+        "app/main.py:open_ticket",
+        "app/models.py:Ticket.is_empty",
+        "app/actions.py:reject",
+        "app/actions.py:count",
+        "app/classify.py:by_keyword",
+        "app/classify.py:by_model",
+        "app/classify.py:fallback",
+        "app/classify.py:normalise",
+        "app/actions.py:open_refund",
+        "app/actions.py:page_engineer",
+        "app/actions.py:_post",
+        "app/knowledge.py:search",
+        "app/knowledge.py:scan",
+        "app/knowledge.py:search_wiki",
+        "app/knowledge.py:explain",
+        "app/actions.py:answer",
+        "app/actions.py:queue_for_human"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tickets/waiting",
+      "handler": "app/main.py:waiting",
+      "dependencies": [],
+      "runs": [
+        "app/actions.py:describe"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/knowledge",
+      "handler": "app/main.py:browse",
+      "dependencies": [],
+      "runs": [
+        "app/knowledge.py:titles",
+        "app/knowledge.py:scan",
+        "app/knowledge.py:search_wiki",
+        "app/knowledge.py:explain"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "app/classify.py:by_model",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "model.ainvoke"
+    },
+    {
+      "function": "app/knowledge.py:search_wiki",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.get"
+    },
+    {
+      "function": "app/actions.py:_post",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "app/classify.py:by_keyword",
+      "call": "KEYWORDS.get",
+      "why": "dict"
+    },
+    {
+      "function": "app/knowledge.py:search_wiki",
+      "call": "response.json().get",
+      "why": "dict"
+    },
+    {
+      "function": "app/actions.py:take",
+      "call": "WAITING.pop",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

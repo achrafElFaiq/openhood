@@ -1,0 +1,82 @@
+{
+  "title": "Car park API built on a subclass of FastAPI",
+  "category": "app structure",
+  "covers": [
+    "app is an instance of a project subclass of FastAPI",
+    "method of the subclass that registers the routes",
+    "bound method of the app as handler",
+    "route nested in a method of the app",
+    "services held as attributes of the app"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "parking.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/tickets",
+      "handler": "parking/routes/tickets.py:take_ticket",
+      "dependencies": [
+        "parking/routes/tickets.py:occupancy"
+      ],
+      "runs": [
+        "parking/occupancy.py:Occupancy.enter",
+        "parking/occupancy.py:Occupancy.free"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tickets/{number}",
+      "handler": "parking/routes/tickets.py:read_ticket",
+      "dependencies": [
+        "parking/routes/tickets.py:occupancy"
+      ],
+      "runs": [
+        "parking/occupancy.py:Occupancy.get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/places",
+      "handler": "parking/application.py:ParkingAPI.free_places",
+      "dependencies": [],
+      "runs": [
+        "parking/occupancy.py:Occupancy.free"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/gates/{gate}/open",
+      "handler": "parking/application.py:ParkingAPI.register_routes.open_gate",
+      "dependencies": [],
+      "runs": [
+        "parking/gates.py:GateClient.open"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "parking/gates.py:GateClient.open",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "parking/occupancy.py:Occupancy.get",
+      "call": "self.parked.get",
+      "why": "dict"
+    },
+    {
+      "function": "parking/routes/tickets.py:read_ticket",
+      "call": "parked.get",
+      "why": "in-memory Occupancy"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

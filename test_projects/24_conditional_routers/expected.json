@@ -1,0 +1,122 @@
+{
+  "title": "Food delivery API with optional and lazily imported routers",
+  "category": "routers",
+  "covers": [
+    "app factory",
+    "router imported inside a function",
+    "router behind a flag that is on",
+    "router behind a flag that is off",
+    "router from try/except ImportError",
+    "route under a false condition",
+    "router defined and never included",
+    "service imported inside a handler"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "asgi:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "meilisearch",
+    "twilio",
+    "redis"
+  ],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "handler": "delivery/routers/orders.py:create_order",
+      "dependencies": [],
+      "runs": [
+        "delivery/kitchen.py:Kitchen.queue"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/orders/{order_id}",
+      "handler": "delivery/routers/orders.py:get_order",
+      "dependencies": [],
+      "runs": [
+        "delivery/kitchen.py:Kitchen.get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/orders/{order_id}/notify",
+      "handler": "delivery/routers/orders.py:notify_customer",
+      "dependencies": [],
+      "runs": [
+        "delivery/sms.py:send"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/restaurants/search",
+      "handler": "delivery/routers/search.py:search_restaurants",
+      "dependencies": [],
+      "runs": [
+        "delivery/routers/search.py:run_query"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tracking/{courier_id}",
+      "handler": "delivery/routers/tracking.py:track",
+      "dependencies": [],
+      "runs": [
+        "delivery/geo.py:courier_position",
+        "delivery/geo.py:distance_km"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "delivery/sms.py:send",
+      "service": "other",
+      "library": "twilio",
+      "call": "client.messages.create"
+    },
+    {
+      "function": "delivery/routers/search.py:run_query",
+      "service": "database",
+      "library": "meilisearch",
+      "call": "index.search"
+    },
+    {
+      "function": "delivery/geo.py:courier_position",
+      "service": "cache",
+      "library": "redis",
+      "call": "positions.hgetall"
+    },
+    {
+      "function": "delivery/routers/coupons.py:check_coupon",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.get"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "delivery/kitchen.py:Kitchen.get",
+      "call": "self.orders.get",
+      "why": "dict"
+    },
+    {
+      "function": "delivery/routers/orders.py:create_order",
+      "call": "kitchen.queue",
+      "why": "in-memory orders"
+    },
+    {
+      "function": "delivery/routers/orders.py:get_order",
+      "call": "kitchen.get",
+      "why": "in-memory orders"
+    },
+    {
+      "function": "delivery/routers/loyalty.py:points",
+      "call": "POINTS.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

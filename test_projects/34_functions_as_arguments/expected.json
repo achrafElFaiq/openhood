@@ -1,0 +1,143 @@
+{
+  "title": "Holiday rentals API passing functions around",
+  "category": "call_paths",
+  "covers": [
+    "function given to sorted, filter and map",
+    "lambda calling a project function",
+    "functools.partial given to a helper",
+    "bound method as callback",
+    "default callback argument",
+    "list of hooks holding a lambda",
+    "closure built by compose() at module level",
+    "functools.reduce over functions",
+    "decorator with a wrapper",
+    "functools.partial as a route handler"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "rentals.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/listings/popular",
+      "handler": "rentals/main.py:popular",
+      "dependencies": [],
+      "runs": [
+        "rentals/ranking.py:is_visible",
+        "rentals/ranking.py:popularity",
+        "rentals/ranking.py:weight"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/listings/nearby",
+      "handler": "rentals/main.py:nearby",
+      "dependencies": [],
+      "runs": [
+        "rentals/ranking.py:distance"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/listings",
+      "handler": "rentals/main.py:create_listing",
+      "dependencies": [],
+      "runs": [
+        "rentals/timing.py:timed.wrapper",
+        "rentals/catalogue.py:add",
+        "rentals/catalogue.py:next_id",
+        "rentals/hooks.py:index_city",
+        "rentals/hooks.py:publish",
+        "rentals/text.py:compose.run",
+        "rentals/text.py:strip_spaces",
+        "rentals/text.py:capitalise",
+        "rentals/text.py:shorten"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/listings/{listing_id}/reviews",
+      "handler": "rentals/main.py:reviews",
+      "dependencies": [],
+      "runs": [
+        "rentals/retry.py:with_retry",
+        "rentals/retry.py:ignore",
+        "rentals/sources.py:fetch_reviews"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/imports/{supplier}",
+      "handler": "rentals/main.py:import_listings",
+      "dependencies": [],
+      "runs": [
+        "rentals/retry.py:with_retry",
+        "rentals/sources.py:SupplierClient.__init__",
+        "rentals/sources.py:SupplierClient.listings",
+        "rentals/sources.py:SupplierClient.report",
+        "rentals/catalogue.py:upsert"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/paris",
+      "handler": "rentals/main.py:listings_in",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/lisbon",
+      "handler": "rentals/main.py:listings_in",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "rentals/sources.py:fetch_reviews",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.get"
+    },
+    {
+      "function": "rentals/sources.py:SupplierClient.listings",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.get"
+    },
+    {
+      "function": "rentals/hooks.py:publish",
+      "service": "queue",
+      "library": "boto3",
+      "call": "queue.send_message"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "rentals/ranking.py:is_visible",
+      "call": "listing.get",
+      "why": "dict"
+    },
+    {
+      "function": "rentals/ranking.py:popularity",
+      "call": "listing.get",
+      "why": "dict"
+    },
+    {
+      "function": "rentals/ranking.py:weight",
+      "call": "listing.get",
+      "why": "dict"
+    },
+    {
+      "function": "rentals/hooks.py:drop_city",
+      "call": "by_city.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

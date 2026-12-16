@@ -1,0 +1,193 @@
+{
+  "title": "Board game club that keeps everything in its own process",
+  "category": "external services",
+  "covers": [
+    "in-memory repository with connect and execute",
+    "SQLite in memory with sqlite3 and SQLAlchemy",
+    "project module named requests",
+    "in-process producer calling project functions",
+    "mailbox that is a list",
+    "httpx client with a mock transport",
+    "object shaped like an LLM client",
+    "local joblib model"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "club.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "joblib"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/games",
+      "handler": "club/routes/games.py:list_games",
+      "dependencies": [],
+      "runs": [
+        "club/database.py:query"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/games/{game_id}",
+      "handler": "club/routes/games.py:show_game",
+      "dependencies": [],
+      "runs": [
+        "club/database.py:query",
+        "club/catalog.py:rating",
+        "club/catalog.py:serve_rating"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/loans",
+      "handler": "club/routes/loans.py:create_loan",
+      "dependencies": [
+        "club/routes/loans.py:current_member"
+      ],
+      "runs": [
+        "club/database.py:MemberDatabase.fetch_one",
+        "club/requests.py:post",
+        "club/bus.py:Producer.send",
+        "club/listeners.py:confirm_loan",
+        "club/mailbox.py:Mailbox.send_message",
+        "club/listeners.py:charge_deposit",
+        "club/ledger.py:charge"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/loans/balance",
+      "handler": "club/routes/loans.py:my_balance",
+      "dependencies": [
+        "club/routes/loans.py:current_member"
+      ],
+      "runs": [
+        "club/database.py:MemberDatabase.fetch_one",
+        "club/ledger.py:balance"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/loans/{loan_id}",
+      "handler": "club/routes/loans.py:read_loan",
+      "dependencies": [],
+      "runs": [
+        "club/requests.py:get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/support/questions",
+      "handler": "club/routes/support.py:ask",
+      "dependencies": [],
+      "runs": [
+        "club/assistant.py:reply",
+        "club/assistant.py:Completions.create"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/support/topics",
+      "handler": "club/routes/support.py:classify",
+      "dependencies": [],
+      "runs": [
+        "club/topics.py:predict_topic",
+        "club/topics.py:load_model"
+      ]
+    }
+  ],
+  "external": [],
+  "local_lookalikes": [
+    {
+      "function": "club/main.py:lifespan",
+      "call": "database.members.connect",
+      "why": "project method that sets a flag"
+    },
+    {
+      "function": "club/database.py:MemberDatabase.connect",
+      "call": "self.execute",
+      "why": "project method writing to a dict"
+    },
+    {
+      "function": "club/database.py:MemberDatabase.fetch_one",
+      "call": "self.rows.get",
+      "why": "dict"
+    },
+    {
+      "function": "club/database.py:create_tables",
+      "call": "connection.commit",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "club/database.py:query",
+      "call": "connection.execute",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "club/ledger.py:charge",
+      "call": "session.commit",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "club/ledger.py:balance",
+      "call": "session.scalar",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "club/requests.py:get",
+      "call": "_requests.get",
+      "why": "dict"
+    },
+    {
+      "function": "club/listeners.py:confirm_loan",
+      "call": "smtp.send_message",
+      "why": "project object that appends to a list"
+    },
+    {
+      "function": "club/catalog.py:rating",
+      "call": "client.get",
+      "why": "the mock transport answers in this process"
+    },
+    {
+      "function": "club/assistant.py:reply",
+      "call": "openai.chat.completions.create",
+      "why": "project class using regular expressions"
+    },
+    {
+      "function": "club/topics.py:load_model",
+      "call": "joblib.load",
+      "why": "reads a local file"
+    },
+    {
+      "function": "club/topics.py:predict_topic",
+      "call": "load_model().predict",
+      "why": "model running in this process"
+    },
+    {
+      "function": "club/routes/loans.py:create_loan",
+      "call": "requests.post",
+      "why": "project module named requests"
+    },
+    {
+      "function": "club/routes/loans.py:create_loan",
+      "call": "producer.send",
+      "why": "calls the subscribed project functions"
+    },
+    {
+      "function": "club/routes/loans.py:read_loan",
+      "call": "requests.get",
+      "why": "project module named requests"
+    }
+  ],
+  "startup": [
+    "club/main.py:lifespan",
+    "club/database.py:MemberDatabase.connect",
+    "club/database.py:MemberDatabase.execute",
+    "club/database.py:create_tables",
+    "club/database.py:MemberDatabase.disconnect"
+  ],
+  "middleware": []
+}

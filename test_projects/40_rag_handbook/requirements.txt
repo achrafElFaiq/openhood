@@ -1,0 +1,7 @@
+fastapi
+openai
+qdrant-client
+cohere
+langchain-core
+langchain-openai
+langchain-text-splitters

@@ -1,0 +1,119 @@
+{
+  "title": "Wallet API with middleware and exception handlers",
+  "category": "call_paths",
+  "covers": [
+    "BaseHTTPMiddleware subclass",
+    "pure ASGI middleware class",
+    "@app.middleware function",
+    "Middleware(...) given to FastAPI()",
+    "exception handler by decorator, by add_exception_handler and by exception_handlers=",
+    "exception caught by the handler of its base class",
+    "function shared by a middleware and a handler"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "wallet.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "PUT",
+      "path": "/accounts/{account_id}",
+      "handler": "wallet/accounts.py:open_account",
+      "dependencies": [],
+      "runs": [
+        "wallet/store.py:open_account"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{account_id}",
+      "handler": "wallet/accounts.py:read_account",
+      "dependencies": [],
+      "runs": [
+        "wallet/store.py:balance_of",
+        "wallet/errors.py:account_missing",
+        "wallet/errors.py:body"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/accounts/{account_id}/deposits",
+      "handler": "wallet/accounts.py:deposit",
+      "dependencies": [],
+      "runs": [
+        "wallet/store.py:check_open",
+        "wallet/store.py:change",
+        "wallet/errors.py:wallet_error",
+        "wallet/errors.py:body"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/transfers",
+      "handler": "wallet/transfers.py:transfer",
+      "dependencies": [],
+      "runs": [
+        "wallet/store.py:check_open",
+        "wallet/store.py:balance_of",
+        "wallet/store.py:change",
+        "wallet/transfers.py:ensure_funds",
+        "wallet/audit.py:send",
+        "wallet/audit.py:mask",
+        "wallet/errors.py:InsufficientFunds.__init__",
+        "wallet/errors.py:InsufficientFunds.missing",
+        "wallet/main.py:not_enough_money",
+        "wallet/errors.py:wallet_error",
+        "wallet/errors.py:account_missing",
+        "wallet/errors.py:body"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "wallet/audit.py:send",
+      "service": "http",
+      "library": "requests",
+      "call": "requests.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "wallet/store.py:balance_of",
+      "call": "db.execute",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "wallet/store.py:check_open",
+      "call": "db.execute",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "wallet/store.py:change",
+      "call": "db.execute",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "wallet/store.py:open_account",
+      "call": "db.execute",
+      "why": "SQLite in memory"
+    },
+    {
+      "function": "wallet/middleware.py:SecurityHeaders.__call__.send_with_headers",
+      "call": "send",
+      "why": "ASGI send callable"
+    }
+  ],
+  "startup": [],
+  "middleware": [
+    "wallet/main.py:timing",
+    "wallet/main.py:elapsed",
+    "wallet/middleware.py:RequestLog.dispatch",
+    "wallet/middleware.py:RequestLog._label",
+    "wallet/audit.py:send",
+    "wallet/middleware.py:SecurityHeaders.__call__",
+    "wallet/middleware.py:SecurityHeaders.__call__.send_with_headers",
+    "wallet/middleware.py:SecurityHeaders._headers"
+  ]
+}

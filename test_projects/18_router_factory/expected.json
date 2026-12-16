@@ -1,0 +1,150 @@
+{
+  "title": "Vet clinic API with one router factory for every entity",
+  "category": "routers",
+  "covers": [
+    "router built by a function, called once per entity",
+    "handlers nested in the factory",
+    "prefix from the factory argument",
+    "route declared only when an argument allows it",
+    "closure over a different repository class per call"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "app.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "psycopg"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/owners/",
+      "handler": "app/crud.py:crud_router.list_items",
+      "dependencies": [],
+      "runs": [
+        "app/repositories/sqlite.py:SqliteRepository.list",
+        "app/repositories/sqlite.py:SqliteRepository.connect"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/owners/{item_id}",
+      "handler": "app/crud.py:crud_router.get_item",
+      "dependencies": [],
+      "runs": [
+        "app/crud.py:_or_404",
+        "app/repositories/sqlite.py:SqliteRepository.get",
+        "app/repositories/sqlite.py:SqliteRepository.connect"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/owners/",
+      "handler": "app/crud.py:crud_router.create_item",
+      "dependencies": [],
+      "runs": [
+        "app/repositories/base.py:Repository.create",
+        "app/repositories/sqlite.py:SqliteRepository.insert",
+        "app/repositories/sqlite.py:SqliteRepository.connect"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/pets/",
+      "handler": "app/crud.py:crud_router.list_items",
+      "dependencies": [],
+      "runs": [
+        "app/repositories/postgres.py:PostgresRepository.list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/pets/{item_id}",
+      "handler": "app/crud.py:crud_router.get_item",
+      "dependencies": [],
+      "runs": [
+        "app/crud.py:_or_404",
+        "app/repositories/postgres.py:PostgresRepository.get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/pets/",
+      "handler": "app/crud.py:crud_router.create_item",
+      "dependencies": [],
+      "runs": [
+        "app/repositories/base.py:Repository.create",
+        "app/repositories/postgres.py:PostgresRepository.insert"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/reference/vaccines/",
+      "handler": "app/crud.py:crud_router.list_items",
+      "dependencies": [],
+      "runs": [
+        "app/repositories/memory.py:MemoryRepository.list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/reference/vaccines/{item_id}",
+      "handler": "app/crud.py:crud_router.get_item",
+      "dependencies": [],
+      "runs": [
+        "app/crud.py:_or_404",
+        "app/repositories/memory.py:MemoryRepository.get"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "app/repositories/postgres.py:PostgresRepository.list",
+      "service": "database",
+      "library": "psycopg",
+      "call": "conn.execute"
+    },
+    {
+      "function": "app/repositories/postgres.py:PostgresRepository.get",
+      "service": "database",
+      "library": "psycopg",
+      "call": "conn.execute"
+    },
+    {
+      "function": "app/repositories/postgres.py:PostgresRepository.insert",
+      "service": "database",
+      "library": "psycopg",
+      "call": "conn.execute"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "app/repositories/sqlite.py:SqliteRepository.list",
+      "call": "conn.execute",
+      "why": "SQLite"
+    },
+    {
+      "function": "app/repositories/sqlite.py:SqliteRepository.get",
+      "call": "conn.execute",
+      "why": "SQLite"
+    },
+    {
+      "function": "app/repositories/sqlite.py:SqliteRepository.insert",
+      "call": "conn.execute",
+      "why": "SQLite"
+    },
+    {
+      "function": "app/repositories/sqlite.py:SqliteRepository.connect",
+      "call": "sqlite3.connect",
+      "why": "SQLite"
+    },
+    {
+      "function": "app/repositories/memory.py:MemoryRepository.get",
+      "call": "self.rows.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

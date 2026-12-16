@@ -1,0 +1,110 @@
+{
+  "title": "Shipping API with an abstract carrier and several implementations",
+  "category": "call_paths",
+  "covers": [
+    "abstract base class",
+    "template method calling overridden methods",
+    "intermediate base class",
+    "super() calls",
+    "inherited __init__",
+    "classmethod and staticmethod",
+    "concrete class used directly by one route",
+    "implementation that the factory never returns"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "shipping.app:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/carriers/{code}/quote",
+      "handler": "shipping/app.py:quote",
+      "dependencies": [],
+      "runs": [
+        "shipping/carriers/__init__.py:get_carrier",
+        "shipping/carriers/pickup.py:StorePickup.__init__",
+        "shipping/carriers/remote.py:RemoteCarrier.__init__",
+        "shipping/carriers/express.py:ExpressCarrier.__init__",
+        "shipping/carriers/pickup.py:StorePickup.quote",
+        "shipping/carriers/postal.py:PostalCarrier.quote",
+        "shipping/carriers/express.py:ExpressCarrier.quote",
+        "shipping/carriers/remote.py:RemoteCarrier._call"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/carriers/{code}/shipments",
+      "handler": "shipping/app.py:create_shipment",
+      "dependencies": [],
+      "runs": [
+        "shipping/carriers/__init__.py:get_carrier",
+        "shipping/carriers/pickup.py:StorePickup.__init__",
+        "shipping/carriers/remote.py:RemoteCarrier.__init__",
+        "shipping/carriers/express.py:ExpressCarrier.__init__",
+        "shipping/carriers/pickup.py:StorePickup.quote",
+        "shipping/carriers/postal.py:PostalCarrier.quote",
+        "shipping/carriers/express.py:ExpressCarrier.quote",
+        "shipping/carriers/remote.py:RemoteCarrier._call",
+        "shipping/carriers/base.py:Carrier.ship",
+        "shipping/carriers/base.py:Carrier.validate",
+        "shipping/carriers/base.py:Carrier.after_booking",
+        "shipping/carriers/express.py:ExpressCarrier.validate",
+        "shipping/carriers/express.py:ExpressCarrier._served",
+        "shipping/carriers/express.py:ExpressCarrier.after_booking",
+        "shipping/carriers/postal.py:PostalCarrier.book",
+        "shipping/carriers/express.py:ExpressCarrier.book",
+        "shipping/carriers/pickup.py:StorePickup.book"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/pickups",
+      "handler": "shipping/app.py:create_pickup",
+      "dependencies": [],
+      "runs": [
+        "shipping/carriers/pickup.py:StorePickup.__init__",
+        "shipping/carriers/base.py:Carrier.ship",
+        "shipping/carriers/base.py:Carrier.validate",
+        "shipping/carriers/pickup.py:StorePickup.quote",
+        "shipping/carriers/pickup.py:StorePickup.book",
+        "shipping/carriers/base.py:Carrier.after_booking"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/pickups/hours",
+      "handler": "shipping/app.py:pickup_hours",
+      "dependencies": [],
+      "runs": [
+        "shipping/carriers/pickup.py:StorePickup.opening_hours",
+        "shipping/carriers/pickup.py:StorePickup._hours"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "shipping/carriers/remote.py:RemoteCarrier._call",
+      "service": "http",
+      "library": "requests",
+      "call": "self.session.post"
+    },
+    {
+      "function": "shipping/carriers/express.py:ExpressCarrier.after_booking",
+      "service": "http",
+      "library": "requests",
+      "call": "self.session.put"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "shipping/carriers/postal.py:PostalCarrier.quote",
+      "call": "self.rates.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

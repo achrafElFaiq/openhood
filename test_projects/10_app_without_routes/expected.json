@@ -1,0 +1,16 @@
+{
+  "title": "Hotel booking skeleton without endpoints",
+  "category": "app structure",
+  "covers": ["FastAPI app with no route", "included router that is empty", "lifespan", "app.middleware called without decorator syntax"],
+  "outcome": "no_routes",
+  "apps": ["booking.main:app"],
+  "env": {},
+  "not_installed": [],
+  "routes": [],
+  "external": [
+    {"function": "booking/db.py:ensure_schema", "service": "database", "library": "sqlalchemy", "call": "connection.execute"}
+  ],
+  "local_lookalikes": [],
+  "startup": ["booking/main.py:lifespan", "booking/db.py:make_engine", "booking/db.py:ensure_schema"],
+  "middleware": ["booking/timing.py:log_duration"]
+}

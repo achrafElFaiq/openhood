@@ -1,0 +1,220 @@
+{
+  "title": "Concert box office with S3, SMTP, Stripe and Twilio",
+  "category": "external services",
+  "covers": [
+    "boto3 client and resource",
+    "presigned URL made locally",
+    "paginator created in one function and iterated in another",
+    "smtplib",
+    "payment SDK and local webhook signature check",
+    "SMS SDK",
+    "folder store with the same methods as the S3 one"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "box_office.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "stripe",
+    "twilio"
+  ],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/orders",
+      "handler": "box_office/api/orders.py:create_order",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/payments.py:start_payment"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/orders/count",
+      "handler": "box_office/api/orders.py:count_orders",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/s3.py:count_tickets",
+        "box_office/infra/s3.py:ticket_pages"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/orders/{order_id}/link",
+      "handler": "box_office/api/orders.py:ticket_link",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/s3.py:ticket_url",
+        "box_office/infra/s3.py:ticket_key"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/orders/{order_id}/ticket.pdf",
+      "handler": "box_office/api/orders.py:download_ticket",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/s3.py:read_ticket",
+        "box_office/infra/s3.py:ticket_key"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/orders/{payment_id}/refund",
+      "handler": "box_office/api/orders.py:refund_order",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/payments.py:refund"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/posters/{name}",
+      "handler": "box_office/api/posters.py:upload_poster",
+      "dependencies": [
+        "box_office/infra/posters.py:S3Posters.__init__"
+      ],
+      "runs": [
+        "box_office/infra/posters.py:S3Posters.put_object"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/posters",
+      "handler": "box_office/api/posters.py:list_posters",
+      "dependencies": [
+        "box_office/infra/posters.py:S3Posters.__init__"
+      ],
+      "runs": [
+        "box_office/infra/posters.py:S3Posters.names"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/posters/drafts/{name}",
+      "handler": "box_office/api/posters.py:upload_draft",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/posters.py:FolderPosters.__init__",
+        "box_office/infra/posters.py:FolderPosters.put_object"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/posters/drafts",
+      "handler": "box_office/api/posters.py:list_drafts",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/posters.py:FolderPosters.__init__",
+        "box_office/infra/posters.py:FolderPosters.names"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks/stripe",
+      "handler": "box_office/api/webhooks.py:stripe_webhook",
+      "dependencies": [],
+      "runs": [
+        "box_office/infra/payments.py:read_event",
+        "box_office/fulfilment.py:fulfil",
+        "box_office/fulfilment.py:render_pdf",
+        "box_office/infra/s3.py:save_ticket",
+        "box_office/infra/s3.py:ticket_key",
+        "box_office/infra/mail.py:compose",
+        "box_office/infra/mail.py:deliver",
+        "box_office/infra/sms.py:notify"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "box_office/infra/s3.py:save_ticket",
+      "service": "storage",
+      "library": "boto3",
+      "call": "s3.put_object"
+    },
+    {
+      "function": "box_office/infra/s3.py:read_ticket",
+      "service": "storage",
+      "library": "boto3",
+      "call": "s3.download_fileobj"
+    },
+    {
+      "function": "box_office/infra/s3.py:count_tickets",
+      "service": "storage",
+      "library": "boto3",
+      "call": "ticket_pages()"
+    },
+    {
+      "function": "box_office/infra/posters.py:S3Posters.put_object",
+      "service": "storage",
+      "library": "boto3",
+      "call": "self.bucket.Object(...).put"
+    },
+    {
+      "function": "box_office/infra/posters.py:S3Posters.names",
+      "service": "storage",
+      "library": "boto3",
+      "call": "self.bucket.objects.filter"
+    },
+    {
+      "function": "box_office/infra/mail.py:deliver",
+      "service": "email",
+      "library": "smtplib",
+      "call": "server.send_message"
+    },
+    {
+      "function": "box_office/infra/payments.py:start_payment",
+      "service": "other",
+      "library": "stripe",
+      "call": "stripe.PaymentIntent.create"
+    },
+    {
+      "function": "box_office/infra/payments.py:refund",
+      "service": "other",
+      "library": "stripe",
+      "call": "stripe.Refund.create"
+    },
+    {
+      "function": "box_office/infra/sms.py:notify",
+      "service": "other",
+      "library": "twilio",
+      "call": "twilio.messages.create"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "box_office/infra/s3.py:ticket_url",
+      "call": "s3.generate_presigned_url",
+      "why": "signs the address locally, sends nothing"
+    },
+    {
+      "function": "box_office/infra/s3.py:ticket_pages",
+      "call": "paginator.paginate",
+      "why": "lazy, the requests are sent when the pages are iterated"
+    },
+    {
+      "function": "box_office/infra/posters.py:S3Posters.__init__",
+      "call": "boto3.resource",
+      "why": "only creates the resource object"
+    },
+    {
+      "function": "box_office/infra/posters.py:FolderPosters.put_object",
+      "call": "write_bytes",
+      "why": "local file"
+    },
+    {
+      "function": "box_office/infra/mail.py:compose",
+      "call": "message.add_attachment",
+      "why": "builds the message in memory"
+    },
+    {
+      "function": "box_office/infra/payments.py:read_event",
+      "call": "stripe.Webhook.construct_event",
+      "why": "checks a signature locally"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

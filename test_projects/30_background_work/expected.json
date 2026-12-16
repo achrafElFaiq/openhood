@@ -1,0 +1,136 @@
+{
+  "title": "Podcast pipeline doing its work in the background",
+  "category": "call_paths",
+  "covers": [
+    "BackgroundTasks.add_task with sync and async functions",
+    "BackgroundTask given to a response",
+    "background task added by a dependency",
+    "asyncio.create_task",
+    "asyncio.gather with a generator and with return_exceptions",
+    "asyncio.TaskGroup",
+    "asyncio.to_thread and run_in_threadpool",
+    "ensure_future and asyncio.wait",
+    "add_done_callback"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "podcasts.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/episodes/{episode_id}/process",
+      "handler": "podcasts/episodes.py:start_processing",
+      "dependencies": [],
+      "runs": [
+        "podcasts/jobs/audio.py:duration",
+        "podcasts/state.py:keep",
+        "podcasts/state.py:forget",
+        "podcasts/jobs/pipeline.py:process",
+        "podcasts/state.py:mark",
+        "podcasts/jobs/audio.py:encode_all",
+        "podcasts/jobs/audio.py:encode",
+        "podcasts/jobs/audio.py:_command",
+        "podcasts/jobs/transcripts.py:describe",
+        "podcasts/jobs/transcripts.py:transcribe",
+        "podcasts/jobs/transcripts.py:chapters",
+        "podcasts/jobs/transcripts.py:keywords",
+        "podcasts/jobs/pipeline.py:on_failure"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/episodes/{episode_id}/status",
+      "handler": "podcasts/episodes.py:status",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/episodes/{episode_id}/publish",
+      "handler": "podcasts/episodes.py:publish",
+      "dependencies": [],
+      "runs": [
+        "podcasts/jobs/notify.py:email_author",
+        "podcasts/jobs/notify.py:compose",
+        "podcasts/episodes.py:write_audit"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/episodes/{episode_id}",
+      "handler": "podcasts/episodes.py:remove",
+      "dependencies": [],
+      "runs": [
+        "podcasts/episodes.py:write_audit"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/feeds/refresh",
+      "handler": "podcasts/feeds.py:refresh_feeds",
+      "dependencies": [
+        "podcasts/feeds.py:schedule_trim"
+      ],
+      "runs": [
+        "podcasts/feeds.py:refresh",
+        "podcasts/feeds.py:fetch_feed",
+        "podcasts/feeds.py:count_items",
+        "podcasts/feeds.py:trim_history"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "podcasts/jobs/transcripts.py:transcribe",
+      "service": "llm",
+      "library": "openai",
+      "call": "client.audio.transcriptions.create"
+    },
+    {
+      "function": "podcasts/jobs/transcripts.py:chapters",
+      "service": "llm",
+      "library": "openai",
+      "call": "client.chat.completions.create"
+    },
+    {
+      "function": "podcasts/jobs/notify.py:email_author",
+      "service": "email",
+      "library": "smtplib",
+      "call": "server.send_message"
+    },
+    {
+      "function": "podcasts/feeds.py:fetch_feed",
+      "service": "http",
+      "library": "aiohttp",
+      "call": "session.get"
+    },
+    {
+      "function": "podcasts/jobs/audio.py:encode",
+      "service": "other",
+      "library": "subprocess",
+      "call": "subprocess.run"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "podcasts/episodes.py:status",
+      "call": "jobs.get",
+      "why": "dict"
+    },
+    {
+      "function": "podcasts/episodes.py:remove",
+      "call": "jobs.pop",
+      "why": "dict"
+    },
+    {
+      "function": "podcasts/feeds.py:trim_history",
+      "call": "last_seen.pop",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

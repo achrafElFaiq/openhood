@@ -1,0 +1,95 @@
+{
+  "title": "Billing webhooks dispatched through registries",
+  "category": "call_paths",
+  "covers": [
+    "@register decorator filling a dict",
+    "stacked and multi-value registration",
+    "assignment into the registry without a decorator",
+    "registration by importing a package",
+    "dict of functions",
+    "dict of tuples holding functions",
+    "sync and async handlers behind one dispatcher",
+    "event module that nothing imports",
+    "flat top-level modules"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/webhooks/payments",
+      "handler": "main.py:receive",
+      "dependencies": [],
+      "runs": [
+        "registry.py:dispatch",
+        "events/invoices.py:on_paid",
+        "events/invoices.py:on_problem",
+        "events/invoices.py:_euros",
+        "ledger.py:record",
+        "events/subscriptions.py:on_change",
+        "events/subscriptions.py:on_deleted"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/webhooks/types",
+      "handler": "main.py:list_types",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/exports/{kind}",
+      "handler": "main.py:export",
+      "dependencies": [],
+      "runs": [
+        "exporters.py:to_csv",
+        "exporters.py:to_json",
+        "exporters.py:_header"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/commands",
+      "handler": "main.py:run_command",
+      "dependencies": [],
+      "runs": [
+        "main.py:credit",
+        "main.py:debit",
+        "main.py:balance"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "events/invoices.py:on_problem",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.post"
+    },
+    {
+      "function": "events/disputes.py:on_dispute",
+      "service": "http",
+      "library": "httpx",
+      "call": "httpx.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "main.py:run_command",
+      "call": "COMMANDS.get",
+      "why": "dict of functions"
+    },
+    {
+      "function": "events/subscriptions.py:on_change",
+      "call": "PLANS.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

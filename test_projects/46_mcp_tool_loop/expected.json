@@ -1,0 +1,185 @@
+{
+  "title": "Operations assistant with MCP tools and a tool-calling loop",
+  "category": "external services",
+  "covers": [
+    "MCP session over HTTP in an async context manager",
+    "MCP server started as a child process",
+    "remote list_tools and call_tool",
+    "tool-calling loop",
+    "registry of local tools with the same method names",
+    "tool of an in-process FastMCP server"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "ops.server:api"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/chat",
+      "handler": "ops/api/chat.py:ask",
+      "dependencies": [],
+      "runs": [
+        "ops/agent.py:answer",
+        "ops/mcp_sessions.py:tickets_session",
+        "ops/remote.py:describe_tools",
+        "ops/remote.py:as_function",
+        "ops/toolbox.py:Toolbox.list_tools",
+        "ops/agent.py:dispatch",
+        "ops/toolbox.py:Toolbox.__contains__",
+        "ops/toolbox.py:Toolbox.call_tool",
+        "ops/toolbox.py:current_time",
+        "ops/toolbox.py:severity",
+        "ops/remote.py:run_remote",
+        "ops/mcp_sessions.py:text_of"
+      ]
+    },
+    {
+      "method": "WEBSOCKET",
+      "path": "/chat/live",
+      "handler": "ops/api/chat.py:live",
+      "dependencies": [],
+      "runs": [
+        "ops/agent.py:answer",
+        "ops/mcp_sessions.py:tickets_session",
+        "ops/remote.py:describe_tools",
+        "ops/remote.py:as_function",
+        "ops/toolbox.py:Toolbox.list_tools",
+        "ops/agent.py:dispatch",
+        "ops/toolbox.py:Toolbox.__contains__",
+        "ops/toolbox.py:Toolbox.call_tool",
+        "ops/toolbox.py:current_time",
+        "ops/toolbox.py:severity",
+        "ops/remote.py:run_remote",
+        "ops/mcp_sessions.py:text_of"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tools/remote",
+      "handler": "ops/api/tools.py:remote_tools",
+      "dependencies": [],
+      "runs": [
+        "ops/mcp_sessions.py:tickets_session",
+        "ops/remote.py:describe_tools",
+        "ops/remote.py:as_function"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/tools/remote/{name}",
+      "handler": "ops/api/tools.py:call_remote",
+      "dependencies": [],
+      "runs": [
+        "ops/mcp_sessions.py:tickets_session",
+        "ops/remote.py:run_remote",
+        "ops/mcp_sessions.py:text_of"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tools/local",
+      "handler": "ops/api/tools.py:local_tools",
+      "dependencies": [],
+      "runs": [
+        "ops/toolbox.py:Toolbox.list_tools"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/tools/local/{name}",
+      "handler": "ops/api/tools.py:call_local",
+      "dependencies": [],
+      "runs": [
+        "ops/toolbox.py:Toolbox.__contains__",
+        "ops/toolbox.py:Toolbox.call_tool",
+        "ops/toolbox.py:current_time",
+        "ops/toolbox.py:severity"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tools/logs",
+      "handler": "ops/api/tools.py:show_log",
+      "dependencies": [],
+      "runs": [
+        "ops/mcp_sessions.py:read_log",
+        "ops/mcp_sessions.py:files_server",
+        "ops/mcp_sessions.py:text_of"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tools/runbooks/{service}",
+      "handler": "ops/api/tools.py:show_runbook",
+      "dependencies": [],
+      "runs": [
+        "ops/runbooks.py:preview",
+        "ops/runbooks.py:runbook"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "ops/mcp_sessions.py:tickets_session",
+      "service": "other",
+      "library": "mcp",
+      "call": "session.initialize"
+    },
+    {
+      "function": "ops/mcp_sessions.py:read_log",
+      "service": "other",
+      "library": "mcp",
+      "call": "session.call_tool"
+    },
+    {
+      "function": "ops/remote.py:describe_tools",
+      "service": "other",
+      "library": "mcp",
+      "call": "session.list_tools"
+    },
+    {
+      "function": "ops/remote.py:run_remote",
+      "service": "other",
+      "library": "mcp",
+      "call": "session.call_tool"
+    },
+    {
+      "function": "ops/agent.py:answer",
+      "service": "llm",
+      "library": "openai",
+      "call": "llm.chat.completions.create"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "ops/toolbox.py:Toolbox.call_tool",
+      "call": "self._tools[name]",
+      "why": "runs a project function found in a dict"
+    },
+    {
+      "function": "ops/agent.py:dispatch",
+      "call": "toolbox.call_tool",
+      "why": "registry of functions in this process"
+    },
+    {
+      "function": "ops/api/tools.py:local_tools",
+      "call": "toolbox.list_tools",
+      "why": "sorts the names of a dict"
+    },
+    {
+      "function": "ops/runbooks.py:preview",
+      "call": "server.call_tool",
+      "why": "the MCP server object lives in this process"
+    },
+    {
+      "function": "ops/runbooks.py:runbook",
+      "call": "STEPS.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

@@ -1,0 +1,116 @@
+{
+  "title": "Assistant API with routers re-exported through packages",
+  "category": "routers",
+  "covers": [
+    "routers re-exported by __init__.py under another name",
+    "one api_router combining them",
+    "api_router re-exported by its parent package",
+    "service functions re-exported by a package",
+    "streaming response"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "src.assistant.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/v1/threads",
+      "handler": "src/assistant/api/v1/endpoints/threads.py:open_thread",
+      "dependencies": [],
+      "runs": [
+        "src/assistant/threads.py:ThreadStore.create"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/threads/{thread_id}",
+      "handler": "src/assistant/api/v1/endpoints/threads.py:close_thread",
+      "dependencies": [],
+      "runs": [
+        "src/assistant/threads.py:ThreadStore.delete"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/threads/{thread_id}/messages",
+      "handler": "src/assistant/api/v1/endpoints/messages.py:history",
+      "dependencies": [],
+      "runs": [
+        "src/assistant/threads.py:ThreadStore.get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/threads/{thread_id}/messages",
+      "handler": "src/assistant/api/v1/endpoints/messages.py:send",
+      "dependencies": [],
+      "runs": [
+        "src/assistant/threads.py:ThreadStore.append",
+        "src/assistant/llm/completion.py:answer",
+        "src/assistant/llm/prompts.py:with_system"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/threads/{thread_id}/messages/stream",
+      "handler": "src/assistant/api/v1/endpoints/messages.py:stream",
+      "dependencies": [],
+      "runs": [
+        "src/assistant/threads.py:ThreadStore.append",
+        "src/assistant/llm/completion.py:stream_answer",
+        "src/assistant/llm/prompts.py:with_system"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/models",
+      "handler": "src/assistant/api/v1/endpoints/models.py:available_models",
+      "dependencies": [],
+      "runs": [
+        "src/assistant/llm/client.py:list_models"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "src/assistant/llm/completion.py:answer",
+      "service": "llm",
+      "library": "openai",
+      "call": "client.chat.completions.create"
+    },
+    {
+      "function": "src/assistant/llm/completion.py:stream_answer",
+      "service": "llm",
+      "library": "openai",
+      "call": "client.chat.completions.create"
+    },
+    {
+      "function": "src/assistant/llm/client.py:list_models",
+      "service": "llm",
+      "library": "openai",
+      "call": "client.models.list"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "src/assistant/threads.py:ThreadStore.get",
+      "call": "cls._threads.get",
+      "why": "dict"
+    },
+    {
+      "function": "src/assistant/api/v1/endpoints/threads.py:close_thread",
+      "call": "ThreadStore.delete",
+      "why": "in-memory store"
+    },
+    {
+      "function": "src/assistant/api/v1/endpoints/messages.py:history",
+      "call": "ThreadStore.get",
+      "why": "in-memory store"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

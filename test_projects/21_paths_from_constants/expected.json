@@ -1,0 +1,145 @@
+{
+  "title": "Travel API with paths built from constants and settings",
+  "category": "routers",
+  "covers": [
+    "prefix from pydantic settings",
+    "prefix and path from f-strings, with escaped braces",
+    "paths from class attributes",
+    "path from an Enum value",
+    "path from os.getenv with a default",
+    "concatenated prefixes",
+    "path from str.replace"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "travel.main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v2/flights",
+      "handler": "travel/routes/flights.py:search_flights",
+      "dependencies": [],
+      "runs": [
+        "travel/services/airlines.py:AirlineClient.search",
+        "travel/services/airlines.py:AirlineClient._get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/flights/{flight_number}",
+      "handler": "travel/routes/flights.py:flight_status",
+      "dependencies": [],
+      "runs": [
+        "travel/services/airlines.py:AirlineClient.status",
+        "travel/services/airlines.py:AirlineClient._get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/flights/{flight_number}/seats/{cabin}",
+      "handler": "travel/routes/flights.py:seats",
+      "dependencies": [],
+      "runs": [
+        "travel/services/airlines.py:AirlineClient.status",
+        "travel/services/airlines.py:AirlineClient._get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/hotels/search",
+      "handler": "travel/routes/hotels.py:search_hotels",
+      "dependencies": [],
+      "runs": [
+        "travel/services/hotels.py:in_city"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/hotels/{hotel_id}",
+      "handler": "travel/routes/hotels.py:hotel",
+      "dependencies": [],
+      "runs": [
+        "travel/services/hotels.py:by_id"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/hotels/{hotel_id}/rooms",
+      "handler": "travel/routes/hotels.py:rooms",
+      "dependencies": [],
+      "runs": [
+        "travel/services/hotels.py:quote",
+        "travel/services/hotels.py:by_id",
+        "travel/services/pricing.py:stay_price"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/partners/bookings/",
+      "handler": "travel/routes/bookings.py:create_booking",
+      "dependencies": [],
+      "runs": [
+        "travel/services/archive.py:archive_booking"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/partners/bookings/{reference}/cancel",
+      "handler": "travel/routes/bookings.py:cancel_booking",
+      "dependencies": [],
+      "runs": [
+        "travel/services/archive.py:archive_booking"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/internal/metrics",
+      "handler": "travel/main.py:metrics",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/healthz",
+      "handler": "travel/main.py:health",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "travel/services/airlines.py:AirlineClient._get",
+      "service": "http",
+      "library": "httpx",
+      "call": "self.http.get"
+    },
+    {
+      "function": "travel/services/archive.py:archive_booking",
+      "service": "storage",
+      "library": "boto3",
+      "call": "s3.put_object"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "travel/services/hotels.py:by_id",
+      "call": "HOTELS.get",
+      "why": "dict"
+    },
+    {
+      "function": "travel/main.py:metrics",
+      "call": "flights.searches.get",
+      "why": "dict"
+    },
+    {
+      "function": "travel/routes/flights.py:seats",
+      "call": "status.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

@@ -1,0 +1,1 @@
+web: uvicorn parcels.web:build_api --factory --host 0.0.0.0 --port $PORT

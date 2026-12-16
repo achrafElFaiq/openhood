@@ -1,0 +1,146 @@
+{
+  "title": "Claims triage with a LangGraph graph of project functions",
+  "category": "external services",
+  "covers": [
+    "graph nodes written in the project",
+    "a node that is an object with __call__",
+    "conditional edge function",
+    "local nodes next to LLM nodes",
+    "prebuilt agent with local tools",
+    "in-memory checkpointer",
+    "drawing the graph as PNG"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "claims.api:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/claims",
+      "handler": "claims/api.py:submit_claim",
+      "dependencies": [],
+      "runs": [
+        "claims/api.py:thread",
+        "claims/nodes.py:load_policy",
+        "claims/policies.py:find_policy",
+        "claims/nodes.py:extract_facts",
+        "claims/nodes.py:check_cover",
+        "claims/nodes.py:next_step",
+        "claims/nodes.py:LetterWriter.__call__",
+        "claims/llm.py:complete",
+        "claims/nodes.py:LetterWriter._sign"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/claims/stream",
+      "handler": "claims/api.py:submit_claim_stream",
+      "dependencies": [],
+      "runs": [
+        "claims/api.py:submit_claim_stream.steps",
+        "claims/api.py:thread",
+        "claims/nodes.py:load_policy",
+        "claims/policies.py:find_policy",
+        "claims/nodes.py:extract_facts",
+        "claims/nodes.py:check_cover",
+        "claims/nodes.py:next_step",
+        "claims/nodes.py:LetterWriter.__call__",
+        "claims/llm.py:complete",
+        "claims/nodes.py:LetterWriter._sign"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/claims/{number}",
+      "handler": "claims/api.py:read_claim",
+      "dependencies": [],
+      "runs": [
+        "claims/api.py:thread"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/graph.mmd",
+      "handler": "claims/api.py:graph_source",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/graph.png",
+      "handler": "claims/api.py:graph_image",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/questions",
+      "handler": "claims/api.py:answer_question",
+      "dependencies": [],
+      "runs": [
+        "claims/assistant.py:ask",
+        "claims/assistant.py:policy_limit",
+        "claims/assistant.py:covered_causes",
+        "claims/policies.py:find_policy"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "claims/llm.py:complete",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "model.ainvoke"
+    },
+    {
+      "function": "claims/nodes.py:extract_facts",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "extractor.ainvoke"
+    },
+    {
+      "function": "claims/assistant.py:ask",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "agent.invoke"
+    },
+    {
+      "function": "claims/api.py:graph_image",
+      "service": "http",
+      "library": "langchain_core",
+      "call": "graph.get_graph().draw_mermaid_png"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "claims/api.py:submit_claim",
+      "call": "graph.ainvoke",
+      "why": "runs the project's own nodes in this process"
+    },
+    {
+      "function": "claims/api.py:submit_claim_stream.steps",
+      "call": "graph.astream",
+      "why": "runs the project's own nodes in this process"
+    },
+    {
+      "function": "claims/api.py:read_claim",
+      "call": "graph.aget_state",
+      "why": "checkpoints are kept in memory"
+    },
+    {
+      "function": "claims/api.py:graph_source",
+      "call": "graph.get_graph().draw_mermaid",
+      "why": "builds a string"
+    },
+    {
+      "function": "claims/policies.py:find_policy",
+      "call": "POLICIES.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

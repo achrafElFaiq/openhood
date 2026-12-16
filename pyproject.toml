@@ -1,19 +1,20 @@
 [project]
-name = "codebase-analyser"
-version = "0.1.0"
-description = "Graph of a Python codebase: every object and the relations between them, without running the code"
-requires-python = ">=3.10"
+name = "swapi"
+version = "0.2.0"
+description = "Swagger for FastAPI that shows your code run: every route, what it calls, and each step of a request"
+readme = "README.md"
+requires-python = ">=3.12"
 dependencies = ["jedi>=0.19"]
 
 [project.scripts]
-codebase-analyser = "analyser.__main__:main"
+swapi = "swapi.__main__:main"
 
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["analyser"]
+packages = ["swapi", "swapi.frameworks"]
 
 [tool.setuptools.package-data]
-analyser = ["static/*.html", "static/fonts/*.woff2"]
+swapi = ["static/*.html", "static/fonts/*.woff2"]

@@ -1,0 +1,66 @@
+{
+  "title": "Clinic API as a package with routers",
+  "category": "app structure",
+  "covers": ["app in app/main.py", "routers in separate files", "router prefix and include_router prefix", "relative imports"],
+  "outcome": "ok",
+  "apps": ["app.main:app"],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "handler": "app/main.py:health",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/patients",
+      "handler": "app/routers/patients.py:list_patients",
+      "dependencies": ["app/database.py:get_db"],
+      "runs": ["app/database.py:get_engine", "app/services/records.py:all_patients", "app/services/records.py:serialize"]
+    },
+    {
+      "method": "POST",
+      "path": "/patients",
+      "handler": "app/routers/patients.py:create_patient",
+      "dependencies": ["app/database.py:get_db"],
+      "runs": ["app/database.py:get_engine", "app/services/records.py:add_patient", "app/services/records.py:serialize"]
+    },
+    {
+      "method": "GET",
+      "path": "/patients/{patient_id}",
+      "handler": "app/routers/patients.py:read_patient",
+      "dependencies": ["app/database.py:get_db"],
+      "runs": ["app/database.py:get_engine", "app/services/records.py:get_patient", "app/services/records.py:serialize"]
+    },
+    {
+      "method": "POST",
+      "path": "/appointments/",
+      "handler": "app/routers/appointments.py:book_appointment",
+      "dependencies": ["app/database.py:get_db"],
+      "runs": ["app/database.py:get_engine", "app/services/scheduling.py:book", "app/services/scheduling.py:is_open", "app/services/scheduling.py:slot_is_free", "app/services/records.py:get_patient", "app/services/records.py:serialize"]
+    },
+    {
+      "method": "DELETE",
+      "path": "/appointments/{appointment_id}",
+      "handler": "app/routers/appointments.py:cancel_appointment",
+      "dependencies": ["app/database.py:get_db"],
+      "runs": ["app/database.py:get_engine", "app/services/scheduling.py:cancel"]
+    }
+  ],
+  "external": [
+    {"function": "app/services/records.py:all_patients", "service": "database", "library": "sqlalchemy", "call": "db.scalars"},
+    {"function": "app/services/records.py:get_patient", "service": "database", "library": "sqlalchemy", "call": "db.get"},
+    {"function": "app/services/records.py:add_patient", "service": "database", "library": "sqlalchemy", "call": "db.commit"},
+    {"function": "app/services/scheduling.py:slot_is_free", "service": "database", "library": "sqlalchemy", "call": "db.execute"},
+    {"function": "app/services/scheduling.py:book", "service": "database", "library": "sqlalchemy", "call": "db.commit"},
+    {"function": "app/services/scheduling.py:cancel", "service": "database", "library": "sqlalchemy", "call": "db.execute"}
+  ],
+  "local_lookalikes": [
+    {"function": "app/services/scheduling.py:is_open", "call": "OPENING_HOURS.get", "why": "dict"}
+  ],
+  "startup": [],
+  "middleware": []
+}

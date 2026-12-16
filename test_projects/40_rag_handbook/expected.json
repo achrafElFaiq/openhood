@@ -1,0 +1,172 @@
+{
+  "title": "Employee handbook RAG backend",
+  "category": "external services",
+  "covers": [
+    "embeddings",
+    "vector database behind a class",
+    "reranking API",
+    "LLM answer",
+    "background ingestion",
+    "in-memory vector store that embeds through a remote API",
+    "service class as dependency"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "handbook.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "qdrant_client",
+    "cohere"
+  ],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/documents",
+      "handler": "handbook/routes/documents.py:upload_document",
+      "dependencies": [
+        "handbook/answers.py:get_index"
+      ],
+      "runs": [
+        "handbook/ingest.py:ingest",
+        "handbook/chunking.py:split",
+        "handbook/embeddings.py:embed_texts",
+        "handbook/index.py:HandbookIndex.add",
+        "handbook/index.py:HandbookIndex._point"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/documents/chunks",
+      "handler": "handbook/routes/documents.py:preview_chunks",
+      "dependencies": [],
+      "runs": [
+        "handbook/chunking.py:split"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/answers",
+      "handler": "handbook/routes/questions.py:ask",
+      "dependencies": [
+        "handbook/answers.py:AnswerService.__init__",
+        "handbook/answers.py:get_index"
+      ],
+      "runs": [
+        "handbook/answers.py:AnswerService.answer",
+        "handbook/answers.py:AnswerService.retrieve",
+        "handbook/embeddings.py:embed_query",
+        "handbook/embeddings.py:embed_texts",
+        "handbook/index.py:HandbookIndex.search",
+        "handbook/ranking.py:drop_duplicates",
+        "handbook/ranking.py:rerank"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/passages",
+      "handler": "handbook/routes/questions.py:passages",
+      "dependencies": [
+        "handbook/answers.py:AnswerService.__init__",
+        "handbook/answers.py:get_index"
+      ],
+      "runs": [
+        "handbook/answers.py:AnswerService.retrieve",
+        "handbook/embeddings.py:embed_query",
+        "handbook/embeddings.py:embed_texts",
+        "handbook/index.py:HandbookIndex.search",
+        "handbook/ranking.py:drop_duplicates",
+        "handbook/ranking.py:rerank"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/faq",
+      "handler": "handbook/routes/questions.py:faq_search",
+      "dependencies": [],
+      "runs": [
+        "handbook/faq.py:FaqIndex.closest",
+        "handbook/faq.py:FaqIndex.load"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "handbook/index.py:HandbookIndex.ensure_collection",
+      "service": "database",
+      "library": "qdrant_client",
+      "call": "self.client.collection_exists"
+    },
+    {
+      "function": "handbook/index.py:HandbookIndex.add",
+      "service": "database",
+      "library": "qdrant_client",
+      "call": "self.client.upsert"
+    },
+    {
+      "function": "handbook/index.py:HandbookIndex.search",
+      "service": "database",
+      "library": "qdrant_client",
+      "call": "self.client.query_points"
+    },
+    {
+      "function": "handbook/embeddings.py:embed_texts",
+      "service": "llm",
+      "library": "openai",
+      "call": "_openai.embeddings.create"
+    },
+    {
+      "function": "handbook/ranking.py:rerank",
+      "service": "llm",
+      "library": "cohere",
+      "call": "co.rerank"
+    },
+    {
+      "function": "handbook/answers.py:AnswerService.answer",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "self.llm.ainvoke"
+    },
+    {
+      "function": "handbook/faq.py:FaqIndex.load",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "self.store.add_texts"
+    },
+    {
+      "function": "handbook/faq.py:FaqIndex.closest",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "self.store.similarity_search"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "handbook/index.py:connect",
+      "call": "AsyncQdrantClient",
+      "why": "only creates the client"
+    },
+    {
+      "function": "handbook/chunking.py:split",
+      "call": "splitter.split_text",
+      "why": "text splitting in memory"
+    },
+    {
+      "function": "handbook/ranking.py:drop_duplicates",
+      "call": "seen.add",
+      "why": "set"
+    },
+    {
+      "function": "handbook/routes/documents.py:upload_document",
+      "call": "file.read",
+      "why": "reads the uploaded file already received"
+    }
+  ],
+  "startup": [
+    "handbook/main.py:lifespan",
+    "handbook/index.py:connect",
+    "handbook/index.py:HandbookIndex.__init__",
+    "handbook/index.py:HandbookIndex.ensure_collection"
+  ],
+  "middleware": []
+}

@@ -1,0 +1,126 @@
+{
+  "title": "Bank API with custom decorators around handlers",
+  "category": "routers",
+  "covers": [
+    "functools.wraps decorator",
+    "decorator with arguments",
+    "class-based decorator",
+    "decorator returning the function unchanged",
+    "several route decorators on one function",
+    "decorator on a service function",
+    "app re-exported by the package"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "bank.web:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "aiokafka"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/accounts/{iban}",
+      "handler": "bank/accounts.py:account",
+      "dependencies": [],
+      "runs": [
+        "bank/decorators.py:timed.wrapper",
+        "bank/ledger.py:Ledger.balance"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/accounts/{iban}",
+      "handler": "bank/accounts.py:account",
+      "dependencies": [],
+      "runs": [
+        "bank/decorators.py:timed.wrapper",
+        "bank/ledger.py:Ledger.balance"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{iban}/overdraft",
+      "handler": "bank/accounts.py:overdraft",
+      "dependencies": [],
+      "runs": [
+        "bank/ledger.py:Ledger.balance"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/transfers",
+      "handler": "bank/transfers.py:transfer_money",
+      "dependencies": [],
+      "runs": [
+        "bank/decorators.py:audited.decorator.inner",
+        "bank/audit.py:record",
+        "bank/audit.py:encode",
+        "bank/transfers.py:check_funds",
+        "bank/ledger.py:Ledger.balance",
+        "bank/ledger.py:Ledger.post",
+        "bank/network.py:settle",
+        "bank/decorators.py:retry.__call__.attempt"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/transfers/{key}",
+      "handler": "bank/transfers.py:transfer_money",
+      "dependencies": [],
+      "runs": [
+        "bank/decorators.py:audited.decorator.inner",
+        "bank/audit.py:record",
+        "bank/audit.py:encode",
+        "bank/transfers.py:check_funds",
+        "bank/ledger.py:Ledger.balance",
+        "bank/ledger.py:Ledger.post",
+        "bank/network.py:settle",
+        "bank/decorators.py:retry.__call__.attempt"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/transfers/simulate",
+      "handler": "bank/transfers.py:simulate",
+      "dependencies": [],
+      "runs": [
+        "bank/decorators.py:audited.decorator.inner",
+        "bank/audit.py:record",
+        "bank/audit.py:encode",
+        "bank/decorators.py:retry.__call__.attempt",
+        "bank/transfers.py:check_funds",
+        "bank/ledger.py:Ledger.balance"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "bank/audit.py:record",
+      "service": "queue",
+      "library": "aiokafka",
+      "call": "producer.send_and_wait"
+    },
+    {
+      "function": "bank/network.py:settle",
+      "service": "http",
+      "library": "httpx",
+      "call": "http.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "bank/ledger.py:Ledger.balance",
+      "call": "self.balances.get",
+      "why": "dict"
+    },
+    {
+      "function": "bank/transfers.py:transfer_money",
+      "call": "ledger.post",
+      "why": "in-memory ledger"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

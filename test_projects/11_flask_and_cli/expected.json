@@ -1,0 +1,21 @@
+{
+  "title": "Flask shop with a small command line tool",
+  "category": "app structure",
+  "covers": ["Flask application factory and blueprint", "@app.get and @app.route that are not FastAPI", "project class with get and post decorators"],
+  "outcome": "no_app",
+  "apps": [],
+  "env": {},
+  "not_installed": ["flask"],
+  "routes": [],
+  "external": [
+    {"function": "shop/stock.py:supplier_price", "service": "http", "library": "requests", "call": "requests.get"}
+  ],
+  "local_lookalikes": [
+    {"function": "shop/stock.py:Stock.get", "call": "self.items.get", "why": "dict"},
+    {"function": "shop/products.py:show_product", "call": "stock.get", "why": "in-memory Stock"},
+    {"function": "shop/products.py:update_product", "call": "stock.put", "why": "in-memory Stock"},
+    {"function": "tools/commands.py:CommandApp.run", "call": "self.commands.get", "why": "dict"}
+  ],
+  "startup": [],
+  "middleware": []
+}

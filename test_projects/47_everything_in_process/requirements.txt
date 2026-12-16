@@ -1,0 +1,5 @@
+fastapi
+httpx
+sqlalchemy
+joblib
+scikit-learn

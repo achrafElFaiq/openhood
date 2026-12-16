@@ -1,0 +1,45 @@
+{
+  "title": "Parcel tracking served with uvicorn --factory",
+  "category": "app structure",
+  "covers": ["factory never called in the project", "import fastapi without from", "route nested in a helper of the factory", "service object kept in app.state, untyped in the handler"],
+  "outcome": "ok",
+  "apps": ["parcels.web:build_api()"],
+  "env": {},
+  "not_installed": ["redis"],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/ping",
+      "handler": "parcels/web.py:_add_system_routes.ping",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/parcels/{number}",
+      "handler": "parcels/tracking.py:track",
+      "dependencies": ["parcels/tracking.py:parcel_cache"],
+      "runs": ["parcels/tracking.py:current_status", "parcels/cache.py:LabelCache.load", "parcels/cache.py:LabelCache.save", "parcels/carriers.py:fetch_status", "parcels/carriers.py:carrier_url", "parcels/carriers.py:normalise"]
+    },
+    {
+      "method": "POST",
+      "path": "/parcels/{number}/refresh",
+      "handler": "parcels/tracking.py:refresh",
+      "dependencies": ["parcels/tracking.py:parcel_cache"],
+      "runs": ["parcels/tracking.py:current_status", "parcels/cache.py:LabelCache.forget", "parcels/cache.py:LabelCache.load", "parcels/cache.py:LabelCache.save", "parcels/carriers.py:fetch_status", "parcels/carriers.py:carrier_url", "parcels/carriers.py:normalise"]
+    }
+  ],
+  "external": [
+    {"function": "parcels/cache.py:LabelCache.load", "service": "cache", "library": "redis", "call": "self.client.get"},
+    {"function": "parcels/cache.py:LabelCache.save", "service": "cache", "library": "redis", "call": "self.client.setex"},
+    {"function": "parcels/cache.py:LabelCache.forget", "service": "cache", "library": "redis", "call": "self.client.delete"},
+    {"function": "parcels/carriers.py:fetch_status", "service": "http", "library": "requests", "call": "requests.get"}
+  ],
+  "local_lookalikes": [
+    {"function": "parcels/carriers.py:carrier_url", "call": "CARRIERS.get", "why": "dict"},
+    {"function": "parcels/carriers.py:normalise", "call": "payload.get", "why": "dict"},
+    {"function": "parcels/cache.py:LabelCache.from_env", "call": "os.environ.get", "why": "environment variable"}
+  ],
+  "startup": [],
+  "middleware": []
+}

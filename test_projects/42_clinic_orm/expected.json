@@ -1,0 +1,180 @@
+{
+  "title": "Clinic on SQLAlchemy ORM with a session dependency",
+  "category": "external services",
+  "covers": [
+    "sync Session from a generator dependency",
+    "get, scalars, scalar, execute, commit, refresh",
+    "legacy query built in one function and run in another",
+    "add without commit",
+    "sessionmaker.begin committing on exit",
+    "dependency that queries"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "clinic.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "psycopg2"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/patients",
+      "handler": "clinic/routers/patients.py:list_patients",
+      "dependencies": [
+        "clinic/database.py:get_db"
+      ],
+      "runs": [
+        "clinic/crud.py:patients_named"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/patients",
+      "handler": "clinic/routers/patients.py:create_patient",
+      "dependencies": [
+        "clinic/database.py:get_db"
+      ],
+      "runs": [
+        "clinic/crud.py:create_patient",
+        "clinic/services/audit.py:record"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/patients/{patient_id}",
+      "handler": "clinic/routers/patients.py:read_patient",
+      "dependencies": [
+        "clinic/database.py:get_db",
+        "clinic/routers/patients.py:current_patient"
+      ],
+      "runs": [
+        "clinic/crud.py:get_patient"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/patients/{patient_id}/history",
+      "handler": "clinic/routers/patients.py:read_history",
+      "dependencies": [
+        "clinic/database.py:get_db"
+      ],
+      "runs": [
+        "clinic/crud.py:get_history"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/patients/{patient_id}",
+      "handler": "clinic/routers/patients.py:update_patient",
+      "dependencies": [
+        "clinic/database.py:get_db",
+        "clinic/routers/patients.py:current_patient"
+      ],
+      "runs": [
+        "clinic/crud.py:get_patient",
+        "clinic/crud.py:apply_changes"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/appointments",
+      "handler": "clinic/routers/appointments.py:book",
+      "dependencies": [
+        "clinic/database.py:get_db",
+        "clinic/routers/appointments.py:get_scheduler"
+      ],
+      "runs": [
+        "clinic/services/scheduling.py:Scheduler.__init__",
+        "clinic/services/scheduling.py:Scheduler.book",
+        "clinic/services/scheduling.py:Scheduler.is_free",
+        "clinic/services/scheduling.py:Scheduler._stage"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/appointments/{appointment_id}",
+      "handler": "clinic/routers/appointments.py:cancel",
+      "dependencies": [
+        "clinic/database.py:get_db"
+      ],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "clinic/crud.py:get_patient",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "db.get"
+    },
+    {
+      "function": "clinic/crud.py:get_history",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "db.scalars"
+    },
+    {
+      "function": "clinic/crud.py:create_patient",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "db.commit"
+    },
+    {
+      "function": "clinic/routers/patients.py:list_patients",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "crud.patients_named(...).limit(...).all"
+    },
+    {
+      "function": "clinic/routers/patients.py:update_patient",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "db.commit"
+    },
+    {
+      "function": "clinic/services/scheduling.py:Scheduler.is_free",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self.db.scalar"
+    },
+    {
+      "function": "clinic/services/scheduling.py:Scheduler.book",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self.db.commit"
+    },
+    {
+      "function": "clinic/services/audit.py:record",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "SessionLocal.begin"
+    },
+    {
+      "function": "clinic/routers/appointments.py:cancel",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "db.execute"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "clinic/database.py:get_db",
+      "call": "SessionLocal",
+      "why": "a session connects only when it is first used"
+    },
+    {
+      "function": "clinic/crud.py:patients_named",
+      "call": "db.query",
+      "why": "builds a query, runs nothing"
+    },
+    {
+      "function": "clinic/services/scheduling.py:Scheduler._stage",
+      "call": "self.db.add",
+      "why": "keeps the object in the session until the commit"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

@@ -1,0 +1,49 @@
+{
+  "title": "Fleet tracker in a src/ layout",
+  "category": "app structure",
+  "covers": ["package under src/", "absolute imports of the package name", "functions re-exported by __init__", "dependency declared with Annotated alias", "lru_cache on a dependency"],
+  "outcome": "ok",
+  "apps": ["fleet_tracker.main:app"],
+  "env": {"PYTHONPATH": "src"},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/distance",
+      "handler": "src/fleet_tracker/main.py:distance",
+      "dependencies": [],
+      "runs": ["src/fleet_tracker/core/geo.py:distance_km", "src/fleet_tracker/core/geo.py:haversine"]
+    },
+    {
+      "method": "POST",
+      "path": "/trucks/{truck}/position",
+      "handler": "src/fleet_tracker/api/trucks.py:report_position",
+      "dependencies": ["src/fleet_tracker/api/dependencies.py:position_service"],
+      "runs": ["src/fleet_tracker/core/positions.py:PositionService.__init__", "src/fleet_tracker/infra/archive.py:TripArchive.__init__", "src/fleet_tracker/core/positions.py:PositionService.record", "src/fleet_tracker/core/geo.py:distance_km", "src/fleet_tracker/core/geo.py:haversine", "src/fleet_tracker/infra/events.py:publish"]
+    },
+    {
+      "method": "GET",
+      "path": "/trucks/{truck}/position",
+      "handler": "src/fleet_tracker/api/trucks.py:last_position",
+      "dependencies": ["src/fleet_tracker/api/dependencies.py:position_service"],
+      "runs": ["src/fleet_tracker/core/positions.py:PositionService.__init__", "src/fleet_tracker/infra/archive.py:TripArchive.__init__", "src/fleet_tracker/core/positions.py:PositionService.where_is"]
+    },
+    {
+      "method": "GET",
+      "path": "/trucks/{truck}/trips/{day}",
+      "handler": "src/fleet_tracker/api/trucks.py:download_trip",
+      "dependencies": ["src/fleet_tracker/api/dependencies.py:position_service"],
+      "runs": ["src/fleet_tracker/core/positions.py:PositionService.__init__", "src/fleet_tracker/infra/archive.py:TripArchive.__init__", "src/fleet_tracker/core/positions.py:PositionService.trip", "src/fleet_tracker/infra/archive.py:TripArchive.read", "src/fleet_tracker/infra/archive.py:TripArchive.key"]
+    }
+  ],
+  "external": [
+    {"function": "src/fleet_tracker/infra/archive.py:TripArchive.read", "service": "storage", "library": "boto3", "call": "s3.get_object"},
+    {"function": "src/fleet_tracker/infra/events.py:publish", "service": "queue", "library": "boto3", "call": "sqs.send_message"}
+  ],
+  "local_lookalikes": [
+    {"function": "src/fleet_tracker/core/positions.py:PositionService.record", "call": "self.last.get", "why": "dict"},
+    {"function": "src/fleet_tracker/core/positions.py:PositionService.where_is", "call": "self.last.get", "why": "dict"}
+  ],
+  "startup": [],
+  "middleware": []
+}

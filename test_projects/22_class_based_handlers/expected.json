@@ -1,0 +1,149 @@
+{
+  "title": "Helpdesk API with methods as handlers",
+  "category": "routers",
+  "covers": [
+    "bound methods registered with add_api_route in the class",
+    "router held on the instance and created in a base class",
+    "prefix from a class attribute",
+    "decorator called as a function on a method",
+    "static method as handler",
+    "callable instance in Depends",
+    "service injected through __init__"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "helpdesk.server:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "elasticsearch"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/tickets",
+      "handler": "helpdesk/controllers/tickets.py:TicketController.index",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/controllers/base.py:Controller.paginate",
+        "helpdesk/services/tickets.py:TicketService.list_open"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/tickets",
+      "handler": "helpdesk/controllers/tickets.py:TicketController.create",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/services/tickets.py:TicketService.open"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tickets/{ticket_id}/summary",
+      "handler": "helpdesk/controllers/tickets.py:TicketController.summary",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/controllers/tickets.py:TicketController._existing",
+        "helpdesk/services/tickets.py:TicketService.get",
+        "helpdesk/services/tickets.py:TicketService.summarize",
+        "helpdesk/services/summaries.py:Summarizer.run"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/tickets/{ticket_id}",
+      "handler": "helpdesk/controllers/tickets.py:TicketController.close",
+      "dependencies": [
+        "helpdesk/roles.py:RequireRole.__call__"
+      ],
+      "runs": [
+        "helpdesk/controllers/tickets.py:TicketController._existing",
+        "helpdesk/services/tickets.py:TicketService.get"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/kb/articles/search",
+      "handler": "helpdesk/controllers/articles.py:ArticleController.search",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/controllers/base.py:Controller.paginate",
+        "helpdesk/services/search.py:ArticleIndex.search"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/kb/articles/{slug}",
+      "handler": "helpdesk/controllers/articles.py:ArticleController.read",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/services/search.py:ArticleIndex.fetch"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/stats/open",
+      "handler": "helpdesk/services/stats.py:StatsService.open_count",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/services/tickets.py:TicketService.list_open"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/stats/by-team",
+      "handler": "helpdesk/services/stats.py:StatsService.by_team",
+      "dependencies": [],
+      "runs": [
+        "helpdesk/services/tickets.py:TicketService.list_open"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/about",
+      "handler": "helpdesk/services/stats.py:StatsService.about",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "helpdesk/services/summaries.py:Summarizer.run",
+      "service": "llm",
+      "library": "langchain_openai",
+      "call": "self.chain.ainvoke"
+    },
+    {
+      "function": "helpdesk/services/search.py:ArticleIndex.search",
+      "service": "database",
+      "library": "elasticsearch",
+      "call": "self.client.search"
+    },
+    {
+      "function": "helpdesk/services/search.py:ArticleIndex.fetch",
+      "service": "database",
+      "library": "elasticsearch",
+      "call": "self.client.get"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "helpdesk/services/tickets.py:TicketService.get",
+      "call": "self.tickets.get",
+      "why": "dict"
+    },
+    {
+      "function": "helpdesk/controllers/tickets.py:TicketController._existing",
+      "call": "self.service.get",
+      "why": "in-memory service"
+    },
+    {
+      "function": "helpdesk/controllers/tickets.py:TicketController.create",
+      "call": "self.service.open",
+      "why": "in-memory service"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

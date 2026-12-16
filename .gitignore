@@ -3,3 +3,5 @@ __pycache__/
 graphs/
 *.pyc
 .DS_Store
+build/
+*.egg-info/

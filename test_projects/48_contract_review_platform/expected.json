@@ -1,0 +1,388 @@
+{
+  "title": "Contract review backend combining several services",
+  "category": "external services",
+  "covers": [
+    "app factory",
+    "clients in settings and in a container as cached properties",
+    "retries with tenacity",
+    "fallback between LLM providers",
+    "LangGraph flow of bound methods",
+    "S3 call handed to a thread",
+    "cache in a dependency",
+    "commit in the session dependency",
+    "middleware writing to Redis",
+    "background job"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "contracts.main:create_app()"
+  ],
+  "env": {
+    "LITELLM_LOCAL_MODEL_COST_MAP": "True"
+  },
+  "not_installed": [
+    "anthropic",
+    "redis",
+    "greenlet"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health/live",
+      "handler": "contracts/api/health.py:live",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/health/ready",
+      "handler": "contracts/api/health.py:ready",
+      "dependencies": [
+        "contracts/dependencies.py:get_container",
+        "contracts/dependencies.py:get_session"
+      ],
+      "runs": [
+        "contracts/container.py:Container.sessions",
+        "contracts/container.py:Container.redis"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/contracts",
+      "handler": "contracts/api/contracts.py:upload_contract",
+      "dependencies": [
+        "contracts/dependencies.py:get_container",
+        "contracts/dependencies.py:get_contracts",
+        "contracts/dependencies.py:get_session",
+        "contracts/dependencies.py:require_client"
+      ],
+      "runs": [
+        "contracts/container.py:Container.sessions",
+        "contracts/container.py:Container.redis",
+        "contracts/db/repository.py:ContractRepository.__init__",
+        "contracts/container.py:Container.documents",
+        "contracts/config.py:Settings.s3",
+        "contracts/integrations/documents.py:DocumentStore.__init__",
+        "contracts/integrations/documents.py:DocumentStore.save",
+        "contracts/db/repository.py:ContractRepository.add",
+        "contracts/db/repository.py:ContractRepository.save",
+        "contracts/review/jobs.py:review_contract",
+        "contracts/db/repository.py:ContractRepository.get",
+        "contracts/container.py:Container.flow",
+        "contracts/container.py:Container.http",
+        "contracts/integrations/registry.py:CompanyRegistry.__init__",
+        "contracts/review/flow.py:ReviewFlow.__init__",
+        "contracts/review/flow.py:ReviewFlow._build",
+        "contracts/review/flow.py:ReviewFlow.run",
+        "contracts/review/flow.py:ReviewFlow.load",
+        "contracts/review/flow.py:ReviewFlow.find_party",
+        "contracts/review/flow.py:ReviewFlow.has_party",
+        "contracts/review/flow.py:ReviewFlow.check_party",
+        "contracts/integrations/registry.py:CompanyRegistry.status",
+        "contracts/review/flow.py:ReviewFlow.write_review",
+        "contracts/container.py:Container.gateway",
+        "contracts/config.py:Settings.openai",
+        "contracts/config.py:Settings.anthropic",
+        "contracts/llm/providers.py:OpenAIProvider.__init__",
+        "contracts/llm/providers.py:AnthropicProvider.__init__",
+        "contracts/llm/gateway.py:LLMGateway.__init__",
+        "contracts/llm/gateway.py:LLMGateway.complete",
+        "contracts/llm/providers.py:OpenAIProvider.complete",
+        "contracts/llm/providers.py:AnthropicProvider.complete",
+        "contracts/llm/providers.py:LiteLLMProvider.complete",
+        "contracts/llm/providers.py:as_messages",
+        "contracts/llm/resilience.py:is_transient",
+        "contracts/integrations/documents.py:DocumentStore.text",
+        "contracts/integrations/documents.py:DocumentStore._read",
+        "contracts/container.py:Container.notifier",
+        "contracts/integrations/notifier.py:Notifier.__init__",
+        "contracts/integrations/notifier.py:Notifier.send"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/contracts",
+      "handler": "contracts/api/contracts.py:list_contracts",
+      "dependencies": [
+        "contracts/dependencies.py:get_container",
+        "contracts/dependencies.py:get_contracts",
+        "contracts/dependencies.py:get_session",
+        "contracts/dependencies.py:require_client"
+      ],
+      "runs": [
+        "contracts/container.py:Container.sessions",
+        "contracts/container.py:Container.redis",
+        "contracts/db/repository.py:ContractRepository.__init__",
+        "contracts/db/repository.py:ContractRepository.latest",
+        "contracts/db/repository.py:ContractRepository._unpack"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/contracts/{contract_id}",
+      "handler": "contracts/api/contracts.py:read_contract",
+      "dependencies": [
+        "contracts/dependencies.py:get_container",
+        "contracts/dependencies.py:get_contracts",
+        "contracts/dependencies.py:get_session",
+        "contracts/dependencies.py:require_client"
+      ],
+      "runs": [
+        "contracts/container.py:Container.sessions",
+        "contracts/container.py:Container.redis",
+        "contracts/db/repository.py:ContractRepository.__init__",
+        "contracts/db/repository.py:ContractRepository.get",
+        "contracts/container.py:Container.documents",
+        "contracts/config.py:Settings.s3",
+        "contracts/integrations/documents.py:DocumentStore.__init__",
+        "contracts/integrations/documents.py:DocumentStore.link"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/contracts/{contract_id}/questions",
+      "handler": "contracts/api/questions.py:ask",
+      "dependencies": [
+        "contracts/api/questions.py:answer_cache",
+        "contracts/api/questions.py:build_prompt",
+        "contracts/dependencies.py:get_container",
+        "contracts/dependencies.py:get_contracts",
+        "contracts/dependencies.py:get_session",
+        "contracts/dependencies.py:require_client"
+      ],
+      "runs": [
+        "contracts/container.py:Container.sessions",
+        "contracts/container.py:Container.redis",
+        "contracts/db/repository.py:ContractRepository.__init__",
+        "contracts/db/repository.py:ContractRepository.get",
+        "contracts/container.py:Container.documents",
+        "contracts/config.py:Settings.s3",
+        "contracts/integrations/documents.py:DocumentStore.__init__",
+        "contracts/integrations/documents.py:DocumentStore.text",
+        "contracts/integrations/documents.py:DocumentStore._read",
+        "contracts/integrations/answer_cache.py:AnswerCache.__init__",
+        "contracts/integrations/answer_cache.py:AnswerCache.get",
+        "contracts/integrations/answer_cache.py:AnswerCache._key",
+        "contracts/integrations/answer_cache.py:AnswerCache.put",
+        "contracts/container.py:Container.gateway",
+        "contracts/config.py:Settings.openai",
+        "contracts/config.py:Settings.anthropic",
+        "contracts/llm/providers.py:OpenAIProvider.__init__",
+        "contracts/llm/providers.py:AnthropicProvider.__init__",
+        "contracts/llm/gateway.py:LLMGateway.__init__",
+        "contracts/llm/gateway.py:LLMGateway.complete",
+        "contracts/llm/providers.py:OpenAIProvider.complete",
+        "contracts/llm/providers.py:AnthropicProvider.complete",
+        "contracts/llm/providers.py:LiteLLMProvider.complete",
+        "contracts/llm/providers.py:as_messages",
+        "contracts/llm/resilience.py:is_transient"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/v1/contracts/{contract_id}/questions/stream",
+      "handler": "contracts/api/questions.py:ask_stream",
+      "dependencies": [
+        "contracts/api/questions.py:build_prompt",
+        "contracts/dependencies.py:get_container",
+        "contracts/dependencies.py:get_contracts",
+        "contracts/dependencies.py:get_session",
+        "contracts/dependencies.py:require_client"
+      ],
+      "runs": [
+        "contracts/container.py:Container.sessions",
+        "contracts/container.py:Container.redis",
+        "contracts/db/repository.py:ContractRepository.__init__",
+        "contracts/db/repository.py:ContractRepository.get",
+        "contracts/container.py:Container.documents",
+        "contracts/config.py:Settings.s3",
+        "contracts/integrations/documents.py:DocumentStore.__init__",
+        "contracts/integrations/documents.py:DocumentStore.text",
+        "contracts/integrations/documents.py:DocumentStore._read",
+        "contracts/container.py:Container.gateway",
+        "contracts/config.py:Settings.openai",
+        "contracts/config.py:Settings.anthropic",
+        "contracts/llm/providers.py:OpenAIProvider.__init__",
+        "contracts/llm/providers.py:AnthropicProvider.__init__",
+        "contracts/llm/gateway.py:LLMGateway.__init__",
+        "contracts/llm/gateway.py:LLMGateway.stream",
+        "contracts/llm/providers.py:OpenAIProvider.stream",
+        "contracts/llm/providers.py:as_messages"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "contracts/main.py:lifespan",
+      "service": "cache",
+      "library": "redis",
+      "call": "app.state.container.redis.ping"
+    },
+    {
+      "function": "contracts/middleware.py:UsageMiddleware.dispatch",
+      "service": "cache",
+      "library": "redis",
+      "call": "request.app.state.container.redis.incr"
+    },
+    {
+      "function": "contracts/dependencies.py:get_session",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "session.commit"
+    },
+    {
+      "function": "contracts/dependencies.py:require_client",
+      "service": "cache",
+      "library": "redis",
+      "call": "container.redis.get"
+    },
+    {
+      "function": "contracts/dependencies.py:require_client",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "session.scalar"
+    },
+    {
+      "function": "contracts/db/repository.py:ContractRepository.get",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self.session.get"
+    },
+    {
+      "function": "contracts/db/repository.py:ContractRepository.latest",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self.session.execute"
+    },
+    {
+      "function": "contracts/db/repository.py:ContractRepository.save",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self.session.commit"
+    },
+    {
+      "function": "contracts/llm/providers.py:OpenAIProvider.complete",
+      "service": "llm",
+      "library": "openai",
+      "call": "self.client.chat.completions.create"
+    },
+    {
+      "function": "contracts/llm/providers.py:OpenAIProvider.stream",
+      "service": "llm",
+      "library": "openai",
+      "call": "self.client.chat.completions.create"
+    },
+    {
+      "function": "contracts/llm/providers.py:AnthropicProvider.complete",
+      "service": "llm",
+      "library": "anthropic",
+      "call": "self.client.messages.create"
+    },
+    {
+      "function": "contracts/llm/providers.py:LiteLLMProvider.complete",
+      "service": "llm",
+      "library": "litellm",
+      "call": "litellm.acompletion"
+    },
+    {
+      "function": "contracts/integrations/documents.py:DocumentStore.save",
+      "service": "storage",
+      "library": "boto3",
+      "call": "self.client.put_object"
+    },
+    {
+      "function": "contracts/integrations/documents.py:DocumentStore._read",
+      "service": "storage",
+      "library": "boto3",
+      "call": "self.client.get_object"
+    },
+    {
+      "function": "contracts/integrations/registry.py:CompanyRegistry.status",
+      "service": "http",
+      "library": "httpx",
+      "call": "self.http.get"
+    },
+    {
+      "function": "contracts/integrations/notifier.py:Notifier.send",
+      "service": "http",
+      "library": "httpx",
+      "call": "self.http.post"
+    },
+    {
+      "function": "contracts/integrations/answer_cache.py:AnswerCache.get",
+      "service": "cache",
+      "library": "redis",
+      "call": "self.redis.get"
+    },
+    {
+      "function": "contracts/integrations/answer_cache.py:AnswerCache.put",
+      "service": "cache",
+      "library": "redis",
+      "call": "self.redis.setex"
+    },
+    {
+      "function": "contracts/review/jobs.py:review_contract",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "session.commit"
+    },
+    {
+      "function": "contracts/api/health.py:ready",
+      "service": "cache",
+      "library": "redis",
+      "call": "container.redis.ping"
+    },
+    {
+      "function": "contracts/api/health.py:ready",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "session.execute"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "contracts/middleware.py:add_request_id",
+      "call": "request.headers.get",
+      "why": "reads a request header"
+    },
+    {
+      "function": "contracts/db/repository.py:ContractRepository.add",
+      "call": "self.session.add",
+      "why": "keeps the object in the session until the commit"
+    },
+    {
+      "function": "contracts/db/repository.py:ContractRepository._unpack",
+      "call": "result.scalars",
+      "why": "rows are already received, the result is buffered"
+    },
+    {
+      "function": "contracts/integrations/documents.py:DocumentStore.link",
+      "call": "self.client.generate_presigned_url",
+      "why": "signs the address locally, sends nothing"
+    },
+    {
+      "function": "contracts/integrations/registry.py:CompanyRegistry.status",
+      "call": "response.json().get",
+      "why": "dict"
+    },
+    {
+      "function": "contracts/review/flow.py:ReviewFlow.run",
+      "call": "self.graph.ainvoke",
+      "why": "runs the project's own nodes in this process"
+    },
+    {
+      "function": "contracts/container.py:Container.http",
+      "call": "httpx.AsyncClient",
+      "why": "only creates the client"
+    }
+  ],
+  "startup": [
+    "contracts/main.py:lifespan",
+    "contracts/container.py:Container.redis"
+  ],
+  "middleware": [
+    "contracts/middleware.py:UsageMiddleware.dispatch",
+    "contracts/container.py:Container.redis",
+    "contracts/middleware.py:add_request_id"
+  ]
+}

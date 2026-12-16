@@ -1,0 +1,142 @@
+{
+  "title": "Warehouse API with routers nested three levels deep",
+  "category": "routers",
+  "covers": [
+    "routers nested three levels deep",
+    "prefix on the router and on include_router",
+    "path parameters inside prefixes",
+    "router-level dependencies inherited by nested routers",
+    "empty route path"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "main:app"
+  ],
+  "env": {},
+  "not_installed": [],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "handler": "main.py:health",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites",
+      "handler": "warehouse/api/sites.py:list_sites",
+      "dependencies": [
+        "warehouse/auth.py:read_badge",
+        "warehouse/auth.py:require_operator"
+      ],
+      "runs": [
+        "warehouse/auth.py:find_operator",
+        "warehouse/services/layout.py:Layout.sites"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites/{site_id}",
+      "handler": "warehouse/api/sites.py:get_site",
+      "dependencies": [
+        "warehouse/auth.py:read_badge",
+        "warehouse/auth.py:require_operator"
+      ],
+      "runs": [
+        "warehouse/auth.py:find_operator",
+        "warehouse/services/layout.py:Layout.site"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites/{site_id}/zones/",
+      "handler": "warehouse/api/zones.py:list_zones",
+      "dependencies": [
+        "warehouse/auth.py:read_badge",
+        "warehouse/auth.py:require_operator"
+      ],
+      "runs": [
+        "warehouse/auth.py:find_operator",
+        "warehouse/services/layout.py:Layout.zones",
+        "warehouse/services/layout.py:Layout.site"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/sites/{site_id}/zones/{zone_id}/bins/{bin_id}",
+      "handler": "warehouse/api/bins.py:read_bin",
+      "dependencies": [
+        "warehouse/auth.py:read_badge",
+        "warehouse/auth.py:require_operator",
+        "warehouse/services/stock.py:get_stock"
+      ],
+      "runs": [
+        "warehouse/auth.py:find_operator",
+        "warehouse/services/stock.py:StockService.__init__",
+        "warehouse/services/stock.py:StockService.contents"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/sites/{site_id}/zones/{zone_id}/bins/{bin_id}/moves",
+      "handler": "warehouse/api/bins.py:create_move",
+      "dependencies": [
+        "warehouse/auth.py:read_badge",
+        "warehouse/auth.py:require_operator",
+        "warehouse/auth.py:require_supervisor",
+        "warehouse/services/stock.py:get_stock"
+      ],
+      "runs": [
+        "warehouse/auth.py:find_operator",
+        "warehouse/services/stock.py:StockService.__init__",
+        "warehouse/services/stock.py:StockService.move",
+        "warehouse/services/stock.py:StockService.contents",
+        "warehouse/services/stock.py:StockService._check_available"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/carriers/{carrier}/pickups",
+      "handler": "warehouse/api/carriers.py:next_pickups",
+      "dependencies": [],
+      "runs": [
+        "warehouse/services/shipping.py:pickups"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "warehouse/services/stock.py:StockService.contents",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "conn.execute"
+    },
+    {
+      "function": "warehouse/services/stock.py:StockService.move",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "conn.execute"
+    },
+    {
+      "function": "warehouse/services/shipping.py:pickups",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.get"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "warehouse/auth.py:find_operator",
+      "call": "OPERATORS.get",
+      "why": "dict"
+    },
+    {
+      "function": "warehouse/services/layout.py:Layout.site",
+      "call": "self._sites.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

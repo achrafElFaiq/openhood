@@ -1,0 +1,4 @@
+fastapi
+openai
+anthropic
+pydantic-settings

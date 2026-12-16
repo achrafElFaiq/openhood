@@ -1,0 +1,135 @@
+{
+  "title": "Call center API streaming answers, exports and recordings",
+  "category": "call_paths",
+  "covers": [
+    "StreamingResponse over async and sync generators",
+    "generator consuming another generator",
+    "yield from",
+    "nested async generator",
+    "generator expression as a body",
+    "@contextmanager and @asynccontextmanager",
+    "__enter__ / __exit__",
+    "__aiter__ / __anext__",
+    "app held in a variable that is not called app"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "callcenter.api:api"
+  ],
+  "env": {},
+  "not_installed": [
+    "pymysql"
+  ],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/assistant",
+      "handler": "callcenter/api.py:ask",
+      "dependencies": [],
+      "runs": [
+        "callcenter/assistant.py:answer",
+        "callcenter/assistant.py:as_events",
+        "callcenter/assistant.py:build_messages",
+        "callcenter/assistant.py:event",
+        "callcenter/tracing.py:async_span",
+        "callcenter/tracing.py:span",
+        "callcenter/tracing.py:emit"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/exports/calls.csv",
+      "handler": "callcenter/api.py:export_calls",
+      "dependencies": [],
+      "runs": [
+        "callcenter/tracing.py:span",
+        "callcenter/tracing.py:emit",
+        "callcenter/exports.py:read_calls",
+        "callcenter/exports.py:csv_lines",
+        "callcenter/exports.py:header",
+        "callcenter/exports.py:to_line",
+        "callcenter/database.py:Cursor.__init__",
+        "callcenter/database.py:Cursor.__enter__",
+        "callcenter/database.py:Cursor.__exit__"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/recordings/{call_id}",
+      "handler": "callcenter/api.py:recording",
+      "dependencies": [],
+      "runs": [
+        "callcenter/tracing.py:Timer.__init__",
+        "callcenter/tracing.py:Timer.__enter__",
+        "callcenter/tracing.py:Timer.__exit__",
+        "callcenter/tracing.py:Timer.text",
+        "callcenter/tracing.py:emit",
+        "callcenter/recordings.py:probe",
+        "callcenter/recordings.py:client",
+        "callcenter/recordings.py:path",
+        "callcenter/recordings.py:audio_chunks"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/queue/live",
+      "handler": "callcenter/api.py:live_queue",
+      "dependencies": [],
+      "runs": [
+        "callcenter/api.py:live_queue.lines",
+        "callcenter/live.py:QueueTicker.__init__",
+        "callcenter/live.py:QueueTicker.__aiter__",
+        "callcenter/live.py:QueueTicker.__anext__",
+        "callcenter/live.py:QueueTicker.size"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/queue/history",
+      "handler": "callcenter/api.py:queue_history",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "callcenter/assistant.py:answer",
+      "service": "llm",
+      "library": "litellm",
+      "call": "acompletion"
+    },
+    {
+      "function": "callcenter/database.py:Cursor.__enter__",
+      "service": "database",
+      "library": "pymysql",
+      "call": "pymysql.connect"
+    },
+    {
+      "function": "callcenter/exports.py:read_calls",
+      "service": "database",
+      "library": "pymysql",
+      "call": "cursor.execute"
+    },
+    {
+      "function": "callcenter/recordings.py:probe",
+      "service": "http",
+      "library": "httpx",
+      "call": "http.head"
+    },
+    {
+      "function": "callcenter/recordings.py:audio_chunks",
+      "service": "http",
+      "library": "httpx",
+      "call": "http.stream"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "callcenter/recordings.py:probe",
+      "call": "response.headers.get",
+      "why": "headers of a response already received"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

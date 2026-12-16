@@ -1,0 +1,197 @@
+{
+  "title": "Clinic API in three layers with constructor injection",
+  "category": "call_paths",
+  "covers": [
+    "handler to service to repository",
+    "constructor injection built in Depends functions",
+    "service holding another service",
+    "private and static methods",
+    "repository method that no route reaches"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "clinic.main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "asyncpg",
+    "greenlet"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "handler": "clinic/main.py:health",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/patients",
+      "handler": "clinic/api/patients.py:create_patient",
+      "dependencies": [
+        "clinic/db.py:get_session",
+        "clinic/api/deps.py:get_patient_service",
+        "clinic/api/deps.py:get_sms"
+      ],
+      "runs": [
+        "clinic/integrations/sms.py:SmsGateway.__init__",
+        "clinic/services/patients.py:PatientService.__init__",
+        "clinic/repositories/patients.py:PatientRepository.__init__",
+        "clinic/services/patients.py:PatientService.register",
+        "clinic/services/patients.py:PatientService._normalise",
+        "clinic/repositories/patients.py:PatientRepository.add",
+        "clinic/integrations/sms.py:SmsGateway.welcome",
+        "clinic/integrations/sms.py:SmsGateway._send",
+        "clinic/models.py:Patient.as_dict"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/patients/{patient_id}",
+      "handler": "clinic/api/patients.py:read_patient",
+      "dependencies": [
+        "clinic/db.py:get_session",
+        "clinic/api/deps.py:get_patient_service",
+        "clinic/api/deps.py:get_sms"
+      ],
+      "runs": [
+        "clinic/integrations/sms.py:SmsGateway.__init__",
+        "clinic/services/patients.py:PatientService.__init__",
+        "clinic/repositories/patients.py:PatientRepository.__init__",
+        "clinic/services/patients.py:PatientService.find",
+        "clinic/repositories/patients.py:PatientRepository.get",
+        "clinic/errors.py:PatientNotFound.__init__",
+        "clinic/models.py:Patient.as_dict"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/appointments",
+      "handler": "clinic/api/appointments.py:day_agenda",
+      "dependencies": [
+        "clinic/db.py:get_session",
+        "clinic/api/deps.py:get_patient_service",
+        "clinic/api/deps.py:get_sms",
+        "clinic/api/deps.py:get_appointment_service"
+      ],
+      "runs": [
+        "clinic/integrations/sms.py:SmsGateway.__init__",
+        "clinic/services/patients.py:PatientService.__init__",
+        "clinic/repositories/patients.py:PatientRepository.__init__",
+        "clinic/services/appointments.py:AppointmentService.__init__",
+        "clinic/repositories/appointments.py:AppointmentRepository.__init__",
+        "clinic/services/appointments.py:AppointmentService.agenda",
+        "clinic/repositories/appointments.py:AppointmentRepository.for_day",
+        "clinic/models.py:Appointment.as_dict"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/appointments",
+      "handler": "clinic/api/appointments.py:book_appointment",
+      "dependencies": [
+        "clinic/db.py:get_session",
+        "clinic/api/deps.py:get_patient_service",
+        "clinic/api/deps.py:get_sms",
+        "clinic/api/deps.py:get_appointment_service"
+      ],
+      "runs": [
+        "clinic/integrations/sms.py:SmsGateway.__init__",
+        "clinic/services/patients.py:PatientService.__init__",
+        "clinic/repositories/patients.py:PatientRepository.__init__",
+        "clinic/services/appointments.py:AppointmentService.__init__",
+        "clinic/repositories/appointments.py:AppointmentRepository.__init__",
+        "clinic/services/appointments.py:AppointmentService.book",
+        "clinic/services/appointments.py:AppointmentService._ensure_free",
+        "clinic/services/patients.py:PatientService.find",
+        "clinic/repositories/patients.py:PatientRepository.get",
+        "clinic/errors.py:PatientNotFound.__init__",
+        "clinic/repositories/appointments.py:AppointmentRepository.at",
+        "clinic/repositories/appointments.py:AppointmentRepository.add",
+        "clinic/integrations/sms.py:SmsGateway.confirm",
+        "clinic/integrations/sms.py:SmsGateway._send",
+        "clinic/models.py:Appointment.as_dict"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/appointments/{appointment_id}",
+      "handler": "clinic/api/appointments.py:cancel_appointment",
+      "dependencies": [
+        "clinic/db.py:get_session",
+        "clinic/api/deps.py:get_patient_service",
+        "clinic/api/deps.py:get_sms",
+        "clinic/api/deps.py:get_appointment_service"
+      ],
+      "runs": [
+        "clinic/integrations/sms.py:SmsGateway.__init__",
+        "clinic/services/patients.py:PatientService.__init__",
+        "clinic/repositories/patients.py:PatientRepository.__init__",
+        "clinic/services/appointments.py:AppointmentService.__init__",
+        "clinic/repositories/appointments.py:AppointmentRepository.__init__",
+        "clinic/services/appointments.py:AppointmentService.cancel",
+        "clinic/repositories/appointments.py:AppointmentRepository.remove"
+      ]
+    }
+  ],
+  "external": [
+    {
+      "function": "clinic/repositories/patients.py:PatientRepository.get",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.get"
+    },
+    {
+      "function": "clinic/repositories/patients.py:PatientRepository.add",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.commit"
+    },
+    {
+      "function": "clinic/repositories/appointments.py:AppointmentRepository.for_day",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.scalars"
+    },
+    {
+      "function": "clinic/repositories/appointments.py:AppointmentRepository.at",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.scalar"
+    },
+    {
+      "function": "clinic/repositories/appointments.py:AppointmentRepository.add",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.commit"
+    },
+    {
+      "function": "clinic/repositories/appointments.py:AppointmentRepository.remove",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.execute"
+    },
+    {
+      "function": "clinic/repositories/appointments.py:AppointmentRepository.for_patient",
+      "service": "database",
+      "library": "sqlalchemy",
+      "call": "self._session.scalars"
+    },
+    {
+      "function": "clinic/integrations/sms.py:SmsGateway._send",
+      "service": "http",
+      "library": "httpx",
+      "call": "client.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "clinic/services/appointments.py:AppointmentService.agenda",
+      "call": "by_hour.get",
+      "why": "dict"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}

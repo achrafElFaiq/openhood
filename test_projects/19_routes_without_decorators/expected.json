@@ -1,0 +1,182 @@
+{
+  "title": "Weather station API declaring routes by function call",
+  "category": "routers",
+  "covers": [
+    "add_api_route on the app and on a router",
+    "add_api_route without methods (GET)",
+    "endpoint given as a keyword",
+    "api_route with several methods",
+    "add_api_websocket_route",
+    "add_route with a Starlette handler"
+  ],
+  "outcome": "ok",
+  "apps": [
+    "main:app"
+  ],
+  "env": {},
+  "not_installed": [
+    "influxdb_client"
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/readings",
+      "handler": "station/readings.py:latest",
+      "dependencies": [],
+      "runs": [
+        "station/influx.py:query"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/readings",
+      "handler": "station/readings.py:ingest",
+      "dependencies": [],
+      "runs": [
+        "station/influx.py:store",
+        "station/alerts.py:raise_if_extreme"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/readings/{sensor}/average",
+      "handler": "station/readings.py:average",
+      "dependencies": [],
+      "runs": [
+        "station/influx.py:query",
+        "station/readings.py:mean"
+      ]
+    },
+    {
+      "method": "WEBSOCKET",
+      "path": "/api/live/{sensor}",
+      "handler": "station/live.py:follow",
+      "dependencies": [],
+      "runs": [
+        "station/readings.py:average",
+        "station/readings.py:mean",
+        "station/influx.py:query"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/devices/{serial}",
+      "handler": "station/devices.py:show",
+      "dependencies": [
+        "station/registry.py:registry"
+      ],
+      "runs": [
+        "station/registry.py:Registry.get"
+      ]
+    },
+    {
+      "method": "HEAD",
+      "path": "/api/devices/{serial}",
+      "handler": "station/devices.py:show",
+      "dependencies": [
+        "station/registry.py:registry"
+      ],
+      "runs": [
+        "station/registry.py:Registry.get"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/devices/{serial}/config",
+      "handler": "station/devices.py:configure",
+      "dependencies": [
+        "station/registry.py:registry"
+      ],
+      "runs": [
+        "station/registry.py:Registry.put",
+        "station/registry.py:Registry.push",
+        "station/registry.py:Registry.get"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/devices/{serial}/config",
+      "handler": "station/devices.py:configure",
+      "dependencies": [
+        "station/registry.py:registry"
+      ],
+      "runs": [
+        "station/registry.py:Registry.put",
+        "station/registry.py:Registry.push",
+        "station/registry.py:Registry.get"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/alerts/{alert_id}",
+      "handler": "station/alerts.py:acknowledge",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/alerts/{alert_id}",
+      "handler": "station/alerts.py:acknowledge",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/alerts",
+      "handler": "station/alerts.py:list_alerts",
+      "dependencies": [],
+      "runs": []
+    },
+    {
+      "method": "GET",
+      "path": "/ping",
+      "handler": "station/alerts.py:ping",
+      "dependencies": [],
+      "runs": []
+    }
+  ],
+  "external": [
+    {
+      "function": "station/influx.py:query",
+      "service": "database",
+      "library": "influxdb_client",
+      "call": "client.query_api().query"
+    },
+    {
+      "function": "station/influx.py:store",
+      "service": "database",
+      "library": "influxdb_client",
+      "call": "client.write_api().write"
+    },
+    {
+      "function": "station/registry.py:Registry.push",
+      "service": "http",
+      "library": "aiohttp",
+      "call": "session.post"
+    }
+  ],
+  "local_lookalikes": [
+    {
+      "function": "station/registry.py:Registry.get",
+      "call": "self._devices.get",
+      "why": "dict"
+    },
+    {
+      "function": "station/devices.py:configure",
+      "call": "devices.put",
+      "why": "in-memory registry"
+    },
+    {
+      "function": "station/devices.py:show",
+      "call": "devices.get",
+      "why": "in-memory registry"
+    },
+    {
+      "function": "station/readings.py:ingest",
+      "call": "os.environ.get",
+      "why": "environment variable"
+    }
+  ],
+  "startup": [],
+  "middleware": []
+}
