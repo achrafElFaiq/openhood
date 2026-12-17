@@ -91,6 +91,15 @@ def _handler(site: Site, host: str):
                 return self._json({"live": bool(site.live), "openapi": site.live.openapi() if site.live else None})
             if u.path == "/api/run" and site.live and (found := site.live.events(q.get("id", ""), int(q.get("since", 0)))):
                 return self._json(found)
+            if u.path == "/api/runs" and site.live and site.live.store:
+                n = {k: int(q[k]) for k in ("before", "after", "route") if q.get(k, "").isdigit()}
+                return self._json(site.live.store.list(only=q.get("only", ""), **n))
+            if u.path == "/api/saved" and site.live and site.live.store and q.get("id", "").isdigit() and (found := site.live.store.one(int(q["id"]))):
+                return self._json(found)
+            if u.path == "/api/functions" and site.live and site.live.store:
+                return self._json(site.live.store.functions(int(q["route"]) if q.get("route", "").isdigit() else 0))
+            if u.path == "/api/function" and site.live and site.live.store and q.get("id", "").isdigit() and (found := site.live.store.function(int(q["id"]), int(q["route"]) if q.get("route", "").isdigit() else 0)):
+                return self._json(found)
             self._send(b"not found", "text/plain", 404)
 
         def do_POST(self):

@@ -19,6 +19,7 @@ from asyncio import selector_events
 
 NAMES: dict[str, str] = {}                                       # address -> the name it was looked up with
 _here = threading.local()
+SERVING: set[int] = set()                                        # the app's own ports: an answer to its visitor is not a call
 _note = None                                                     # (host, port, connection) -> None, set by the recorder
 _ready = False
 
@@ -52,7 +53,7 @@ def _seen(addr, ends=None) -> None:
 
 
 def _sends(ends) -> None:
-    if ends:
+    if ends and not (isinstance(ends[0], tuple) and ends[0][1] in SERVING):
         _seen(ends[1], ends)
 
 

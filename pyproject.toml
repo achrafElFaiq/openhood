@@ -17,4 +17,4 @@ build-backend = "setuptools.build_meta"
 packages = ["swapi", "swapi.frameworks"]
 
 [tool.setuptools.package-data]
-swapi = ["static/*.html", "static/fonts/*.woff2"]
+swapi = ["*.sql", "static/*.html", "static/fonts/*.woff2"]

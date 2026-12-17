@@ -12,8 +12,13 @@ app = FastAPI()
 swapi(app)      # dashboard on http://127.0.0.1:8770 while the app runs
 ```
 
-Python 3.12 or later. Options: `port`, `host`, `root` (the project's folder, found from the file that calls it), `enabled`.
+Python 3.12 or later. Options: `port`, `host`, `root` (the project's folder, found from the file that calls it), `enabled`, `save`.
 `SWAPI=0` in the environment turns it off. It is also off under pytest. If the port is taken, the next free one is used.
+
+Every call of one of the project's routes, from the dashboard or from any client, is saved as a run: input, output, errors, external calls, functions,
+and what it showed for the first time. Runs are kept in a SQLite file of the user's own folder (`SWAPI_DATA` changes it), never in the project. Its path is at the
+bottom of the Runs page. Real values are saved; those of secret names (`password`, `api_key`, ...) and recognisable keys are replaced by `•••`, but a secret
+written as plain text cannot be recognised. `swapi(app, save=False)` saves nothing. The tables are in `swapi/store.sql`.
 
 - **Run** sends a real request through the app: middleware, dependencies, database and paid APIs included.
 - The graph shows the path while it runs. Each function shows what it received, what it returned or raised, its time and the lines that ran.

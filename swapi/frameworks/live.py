@@ -6,6 +6,8 @@ import functools
 import inspect
 from pathlib import Path
 
+from ..label import of_type
+
 
 def _walk(routes, prefix: str = ""):
     """(route, full path) of every route, inside mounted apps too."""
@@ -86,3 +88,39 @@ def actual(app, root: Path, api: dict, model: dict) -> dict:
             out.append({**x, "full_path": path, "served": True})
     out.sort(key=lambda r: (r["full_path"], r["method"]))
     return {**api, "routes": out, "sub_dependencies": sub}
+
+
+def _read_names(d) -> set[str]:
+    """The headers and cookies a route asks for, its dependencies included."""
+    names = {(getattr(f, "alias", None) or f.name).lower().replace("_", "-") for k in ("header_params", "cookie_params") for f in getattr(d, k, None) or []}
+    for x in getattr(d, "dependencies", None) or []:
+        if any(c.__module__.startswith("fastapi.security") for c in type(x.call).__mro__):      # HTTPBearer, APIKeyHeader...
+            names |= {"authorization", str(getattr(getattr(x.call, "model", None), "name", "") or "authorization").lower().replace("_", "-")}
+        names |= _read_names(x)
+    return names
+
+
+def _query(d) -> set[str]:
+    """The names a route reads after the ?, its dependencies included."""
+    return {getattr(f, "alias", None) or f.name for f in getattr(d, "query_params", None) or []}.union(*(_query(x) for x in getattr(d, "dependencies", None) or []))
+
+
+def _about(r, path: str) -> dict:
+    """What the code says a route receives and returns."""
+    d = getattr(r, "dependant", None)
+    body = getattr(d, "body_params", None) or []
+    for x in getattr(d, "dependencies", None) or []:
+        body = [*body, *(getattr(x, "body_params", None) or [])]
+    info = getattr(body[0], "field_info", None) if len(body) == 1 else None
+    return {"socket": not getattr(r, "methods", None), "in_path": "{" in path, "headers": _read_names(d), "query": _query(d), "input": of_type(getattr(info, "annotation", None)),
+            "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
+
+
+def served(app, api: dict) -> dict[int, list[tuple[str, str, dict]]]:
+    """The function object behind a route -> [(method, full path, what the code says about it)], for the routes of the map."""
+    own, out = {(r["method"], r["full_path"]) for r in api["routes"]}, {}
+    for r, path in _walk(app.routes):
+        for method in getattr(r, "methods", None) or ["WEBSOCKET"]:
+            if (method, path) in own:
+                out.setdefault(id(r.endpoint), []).append((method, path, _about(r, path)))
+    return out

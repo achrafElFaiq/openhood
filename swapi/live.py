@@ -11,6 +11,7 @@ import base64
 import inspect
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,17 +21,23 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
+from . import network
 from .recorder import Recorder, Run, error_text
+from .show import hide
+from .store import Store
 
 KEPT = 20                                                        # runs kept in memory
-BODY = 200_000                                                   # bytes of a response body shown
+BODY = 200_000                                                   # bytes of a body kept
 
 
-def swapi(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True) -> None:
-    """Serve the dashboard of `app` while it runs. `SWAPI=0` in the environment, or enabled=False, turns it off; so does pytest."""
+def swapi(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True, save: bool = True) -> None:
+    """Serve the dashboard of `app` while it runs, and save each call of its routes on this machine (save=False: only show them).
+    `SWAPI=0` in the environment, or enabled=False, turns everything off; so does pytest."""
     if not enabled or os.environ.get("SWAPI", "1").lower() in ("0", "false", "off", "no") or _testing():
         return
-    live = Live(app, _root(Path(inspect.stack()[1].filename)) if root is None else Path(root).resolve(), host, port)
+    file = Path(inspect.stack()[1].filename).resolve()
+    live = Live(app, _root(file) if root is None else Path(root).resolve(), host, port)
+    live.store = Store(live.root, str(file)) if save else None
     app.add_middleware(_Start, live=live)
 
 
@@ -57,13 +64,15 @@ class _Start:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "lifespan":
             self.live.start(scope.get("state"))                    # servers run without lifespan events
-            return await self.app(scope, receive, send)
+            if scope["type"] not in ("http", "websocket") or "swapi.run" in scope:      # a run of the dashboard is already followed
+                return await self.app(scope, receive, send)
+            return await self.live.watch(Run(), self.app, scope, receive, send)
 
         async def watched(message):
             if message["type"] == "lifespan.startup.complete":
                 self.live.start(scope.get("state"))
             elif message["type"].startswith("lifespan.shutdown"):
-                self.live.stop()
+                await asyncio.to_thread(self.live.stop)
             await send(message)
         await self.app(scope, receive, watched)
 
@@ -71,7 +80,8 @@ class _Start:
 class Live:
     def __init__(self, app, root: Path, host: str, port: int):
         self.app, self.root, self.host, self.port = app, root, host, port
-        self.site = self.httpd = self.loop = self.recorder = None
+        self.site = self.httpd = self.loop = self.recorder = self.store = None
+        self.served: dict | None = None                          # endpoint -> its routes; None until the code is read
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
 
@@ -93,9 +103,11 @@ class Live:
     def stop(self) -> None:
         if self.httpd not in (None, True):
             threading.Thread(target=lambda h=self.httpd: (h.shutdown(), h.server_close()), daemon=True).start()
+        if self.store:
+            self.store.stop()
 
     def _analyse(self) -> None:
-        from .frameworks.live import actual
+        from .frameworks.live import actual, served
         from .memory import settle
         out = Path(tempfile.mkdtemp(prefix="swapi-")) / "map.json"
         try:
@@ -109,8 +121,11 @@ class Live:
                 settle(data["graph"], self.root, self.app, self.state)
             except Exception as e:                                  # the map from the code alone still stands
                 print(f"[swapi] objects of the app not read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            self.served = served(self.app, data["api"])
             self.recorder = Recorder({str(self.root / f["file"]): f["file"] for f in data["model"]["files"]})
             self.site.load(**data)
+            if self.store:
+                self.store.start([f["file"] for f in data["model"]["files"]], {(m, p): about for routes in self.served.values() for m, p, about in routes})
         except Exception as e:
             self.site.failed = f"{type(e).__name__}: {e}"
             print(f"[swapi] analysis failed: {self.site.failed}", file=sys.stderr, flush=True)
@@ -127,7 +142,7 @@ class Live:
     # -------------------------------------------------------------- runs
     def run(self, req: dict) -> str:
         """Send one request through the app and record it. Returns the run's id at once."""
-        rid, run = uuid.uuid4().hex, Run(req.get("route", ""))
+        rid, run = uuid.uuid4().hex, Run(req.get("route", ""), "dashboard")
         while len(self.runs) >= KEPT:
             self.runs.pop(next(iter(self.runs)))
         self.runs[rid] = run, asyncio.run_coroutine_threadsafe(self._call(run, req), self.loop)
@@ -153,7 +168,7 @@ class Live:
         scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1", "method": req["method"], "scheme": "http", "path": path,
                  "raw_path": quote(path, safe="/:@!$&'()*+,;=~-._").encode(), "query_string": query.encode(), "root_path": "", "headers": headers,
                  "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state)}
-        given, sent = False, {"status": None, "headers": [], "body": b"", "size": 0}
+        scope["swapi.run"] = given = False
 
         async def receive():
             nonlocal given
@@ -165,29 +180,87 @@ class Live:
 
         async def send(m):
             if m["type"] == "http.response.start":
-                sent.update(status=m["status"], headers=[(k.decode("latin-1"), v.decode("latin-1")) for k, v in m.get("headers", [])])
                 run.add("status", status=m["status"])
-            elif m["type"] == "http.response.body":
-                chunk = bytes(m.get("body", b""))
-                sent["size"] += len(chunk)
-                sent["body"] += chunk[:max(0, BODY - len(sent["body"]))]
-                if not m.get("more_body"):
-                    over.set()
+            elif m["type"] == "http.response.body" and not m.get("more_body"):
+                over.set()
 
-        error = None
         try:
-            self.recorder.begin(run)
+            await self.watch(run, self.app, scope, receive, send)
+        except BaseException:                                       # told in the run; the server would log it and answer 500
+            pass
+
+    async def watch(self, run: Run, app, scope, receive, send) -> None:
+        """Pass one call to the app unchanged, and keep what goes in, what comes out and what runs between."""
+        if (server := scope.get("server")) and server[1] and run.source == "http":
+            network.SERVING.add(server[1])
+        ask, answer, error = run.request, run.answer, None
+        ask.update(path=scope.get("path", ""), query=scope.get("query_string", b"").decode("latin-1"),
+                   type=next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"content-type"), ""),
+                   names={k.decode("latin-1").lower() for k, _ in scope.get("headers", [])} | {c.split("=")[0].strip().lower().replace("_", "-") for k, v in scope.get("headers", []) if k == b"cookie" for c in v.decode("latin-1").split(";")})
+
+        def keep(side, chunk) -> None:
+            side["size"] += len(chunk)
+            if len(side["body"]) < BODY:
+                side["body"] += bytes(chunk[:BODY - len(side["body"])])
+
+        async def reading():
+            m = await receive()
+            if m["type"] == "http.request":
+                keep(ask, m.get("body", b""))
+            return m
+
+        async def sending(m):
+            if m["type"] == "http.response.start":
+                headers = [(bytes(k).decode("latin-1"), bytes(v).decode("latin-1")) for k, v in m.get("headers", [])]
+                answer.update(status=m["status"], headers=headers, type=next((v for k, v in headers if k.lower() == "content-type"), ""))
+            elif m["type"] == "http.response.body":
+                keep(answer, m.get("body", b""))
+            await send(m)
+
+        follow = self.recorder
+        if follow:
             try:
-                await self.app(scope, receive, send)
-            except asyncio.CancelledError:
-                error = {"text": "Stopped", "trace": ""}
-            except BaseException as e:                              # the server would log it and answer 500
-                error = {"text": error_text(e), "trace": "".join(traceback.format_exception(e))[-20000:]}
-            run.add("response", ms=run.ms(), status=sent["status"], headers=sent["headers"], size=sent["size"], error=error, **_text(sent))
-            self.recorder.end(run)
-        except Exception as e:                                      # the recorder could not start
-            run.add("response", ms=run.ms(), status=None, headers=[], size=0, body="", error={"text": error_text(e), "trace": ""})
+                follow.begin(run)
+            except Exception as e:                                  # no free slot: the call itself is still kept
+                follow = None
+                run.add("status", status=None)
+                print(f"[swapi] functions not followed: {e}", file=sys.stderr, flush=True)
+        try:
+            await app(scope, reading, sending)
+        except asyncio.CancelledError:
+            run.stopped, error = True, {"text": "Stopped", "trace": ""}
+            raise
+        except Exception as e:
+            error = {"text": hide(error_text(e)), "trace": hide("".join(traceback.format_exception(e))[-20000:]) if run.source == "dashboard" else ""}
+            if answer["status"] is None and scope["type"] == "http":      # what the server answers
+                answer["status"] = 500
+            if follow:
+                follow.escaped(run, e)
+            raise
+        finally:
+            run.took = run.ms()
+            if run.source == "dashboard":
+                run.add("response", ms=run.took, status=answer["status"], headers=answer["headers"], size=answer["size"], error=error, **_text(answer))
+            if follow:
+                follow.end(run)
             run.done = True
+            try:
+                self._save(run, scope)
+            except Exception as e:
+                print(f"[swapi] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
+    def _save(self, run: Run, scope) -> None:
+        """Only the calls of the project's own routes. Those made while the code is being read are kept without their functions."""
+        end = scope.get("endpoint")
+        if not self.store or end is None or self.served is None:
+            return
+        method, path = scope.get("method", "WEBSOCKET"), scope.get("path", "")
+        found = [(p, about) for m, p, about in self.served.get(id(end), []) if m == method]
+        if len(found) > 1:                                          # one function behind several routes
+            found = [x for x in found if re.search(re.sub(r"\\{[^{}]*\\}", lambda m: ".+" if ":path" in m[0] else "[^/]+", re.escape(x[0])) + "/?$", path)] or found
+        if found:
+            run.served, run.about = (method, found[0][0]), found[0][1]
+            self.store.put(run)
 
 
 def _text(sent: dict) -> dict:

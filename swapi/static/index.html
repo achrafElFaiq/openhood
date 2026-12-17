@@ -163,6 +163,42 @@
   .aroute .x span.warn { color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); }
   .aroute .go { color: var(--muted); font-size: 18px; text-align: right; }
 
+  /* runs: one row per call of a route */
+  #runs { display: none; position: absolute; inset: 0; overflow: auto; padding: 12px 16px 48px; background: var(--dbg); } body.rv #runs { display: block; } body.rv #overview, body.rv #inventory { display: none; }
+  .rtable { background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .runrow { display: grid; grid-template-columns: 92px minmax(160px, 1.1fr) minmax(110px, 1.1fr) 52px minmax(120px, 1.2fr) minmax(130px, 1fr) minmax(180px, 1.3fr) 72px; gap: 20px; padding: 0 18px; height: 44px; box-sizing: border-box; border-top: 1px solid var(--line); align-items: center; cursor: pointer; }
+  .runrow > div { min-width: 0; } .runrow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .runrow b { font: 500 13px/20px var(--font); } .runrow b.cls { color: #c084fc; font: 500 12.5px/20px var(--mono); } html[data-theme="light"] .runrow b.cls { color: #7e22ce; }
+  .runrow:hover { background: var(--hover); } .runrow.open { background: var(--sel); }
+  .runrow.head { border-top: 0; cursor: default; background: none; height: 40px; } .runrow.head > div { font: 500 12px var(--font); color: var(--muted); }
+  .runrow .two { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+  .runrow .tag { min-width: 44px; box-sizing: border-box; padding: 3px 7px; border-radius: 7px; text-align: center; font: 600 11px/16px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  .runrow .tag { justify-self: start; } .runrow .none { color: var(--muted); opacity: .5; font-weight: 400; } .runrow .num2 { text-align: right; } .runrow.head .num2 { text-align: right; }
+  .runrow .pills { display: flex; gap: 5px; overflow: hidden; } .runrow .pill2 { min-width: 0; box-sizing: border-box; display: inline-flex; gap: 7px; padding: 3px 9px; border-radius: 8px; font: 500 11.5px/16px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .runrow .pill2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .runrow .pill2 i { flex: none; font-style: normal; font-weight: 700; } .runrow .pill2.more { flex: none; color: var(--muted); background: var(--hover); }
+  html[data-theme="light"] .runrow .tag, html[data-theme="light"] .runrow .pill2:not(.more) { color: color-mix(in srgb, var(--c) 58%, #000); }
+  .nrow.two2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .nrow.two2 em { margin-left: 0; }
+  .rd2 { border-top: 1px solid var(--line); padding: 14px 18px 18px; background: var(--dbg); }
+  .xrow { display: flex; height: clamp(440px, 66vh, 760px); } .xg { flex: 1; min-width: 0; } .xside { flex: 0 0 430px; box-sizing: border-box; overflow: auto; padding: 0 16px 18px; border-left: 1px solid var(--line); }
+  .xside header { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: flex-start; margin: 0 -16px; padding: 12px 12px 10px 16px; background: var(--dcard); border-bottom: 1px solid var(--line); } .xside header > div { flex: 1; min-width: 0; } .xside header i { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--c); }
+  .xside h5 { margin: 0; font: 600 14px/20px var(--mono); overflow-wrap: anywhere; } .xside small { color: var(--muted); } .xside header small { font: 12px/16px var(--font); overflow-wrap: anywhere; }
+  @media (max-width: 900px) { .xrow { flex-direction: column; height: auto; } .xg { flex: none; height: 60vh; } .xside { flex: none; border-left: 0; border-top: 1px solid var(--line); } }
+  .xg { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none; background-image: radial-gradient(circle, var(--line2) 1px, transparent 1.2px); background-size: 24px 24px; } .xg.dragging { cursor: grabbing; } .xw { position: relative; transform-origin: 0 0; } .xg.glide .xw { transition: transform .24s ease-out; } @media (prefers-reduced-motion: reduce) { .xg.glide .xw { transition: none; } }
+  .xctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 2px; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: default; }
+  .xw > svg { position: absolute; left: 0; top: 0; } .xw > svg path { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; } .xw > svg .head { fill: color-mix(in srgb, var(--muted) 75%, transparent); stroke: none; }
+  .xw .card.file, .xw .card.libbox { cursor: grab; } .xw .card .num { animation: none; right: -13px; min-width: 26px; height: 26px; margin-top: -13px; padding: 0 6px; font-size: 12.5px; box-shadow: 0 0 0 3px var(--dcard); } .xw .card.pill .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xside .rd2 { padding: 14px 0 0; border: 0; background: none; } .xside .rmenu { gap: 6px; } .xside .rmenu .ichip { height: 28px; padding: 0 10px; font-size: 12px; } .xside .calln { padding: 14px 0 0; } .xside .calln + .rd2 { padding-top: 10px; }
+  .xside .nrow:not(.two2) { grid-template-columns: 92px minmax(0, 1fr); column-gap: 10px; } .xside .nrow:not(.two2) > b { display: none; } .xside .nrow.two2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } .xside .rd2 .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 92px; } .xside .rd2 .iocard pre.val { max-height: none; }
+  .rmenu { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .rmenu .ichip:disabled { opacity: .4; cursor: default; }
+  .rd2 .iocard { background: var(--dcard); } .xside .iocard { background: var(--dbg) !important; } .rd2 .iocard > :first-child { border-top: 0; } .rd2 .iocard pre.val { max-height: 460px; } .rd2 .iocard .none { border-top: 0; }
+  .rd2 .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 110px; } .rd2 .fr.st { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px; } .rd2 .fr small { white-space: nowrap; text-align: right; } .rd2 .fcall { cursor: pointer; } .rd2 .fcall:hover { background: var(--hover); } .rd2 .fcall .ind { display: inline-block; }
+  .nrow { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1.6fr); column-gap: 16px; padding: 9px 16px; border-top: 1px solid var(--line); font: 12.5px/20px var(--font); } .nrow > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nrow b { font: 500 12px/20px var(--mono); } .nrow > span { color: var(--c); font-weight: 500; } .nrow em { font-style: normal; color: var(--muted); margin-left: 6px; } .nrow.in { border-top: 0; padding-top: 2px; padding-bottom: 4px; } html[data-theme="light"] .nrow > span { color: color-mix(in srgb, var(--c) 62%, #000); }
+  .jk { color: #60a5fa; } .js { color: #34d399; } .jn { color: #fb923c; } html[data-theme="light"] .jk { color: #1d4ed8; } html[data-theme="light"] .js { color: #047857; } html[data-theme="light"] .jn { color: #c2410c; }
+  .rmore { display: block; margin: 14px auto 0; } .rfile { margin: 14px 4px 0; font: 11.5px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  select.isearch { margin-left: auto; width: auto; max-width: 320px; }
+  @media (max-width: 900px) { .runrow { grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr); } .runrow.head { display: none; } }
+
   /* inventory */
   #inventory { display: none; position: absolute; inset: 0; overflow: auto; padding: 12px 16px 48px; background: var(--dbg); }
   body.inv #inventory { display: block; } body.inv #overview { display: none; }
@@ -329,7 +365,7 @@
 </head>
 <body>
 <header id="topbar">
-  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="inventory">Inventory</button></nav>
+  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="runs">Runs</button><button data-view="inventory">Inventory</button></nav>
   <div id="depthctl" class="exonly">
     <span class="dpill"><span class="lbl">Depth</span><button data-step="down:-1" title="Fewer levels">−</button><output id="downv">1</output><button data-step="down:1" title="More levels">+</button></span>
   </div>
@@ -360,6 +396,7 @@
   </div>
   <div id="overview"></div>
   <div id="inventory"></div>
+  <div id="runs"></div>
 </main>
 
 <aside id="side"><div class="shead"><button class="btn icon back" id="s-back" title="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="dot"></span><div><h2 id="s-title"></h2><div class="sub" id="s-sub"></div></div><button class="btn icon close" id="s-close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sbody" id="s-body"></div></aside>
@@ -863,7 +900,7 @@ async function loadApi() {
   }
 }
 async function showApi() {
-  document.body.classList.remove("inv", "api");
+  document.body.classList.remove("inv", "api", "rv");
   await loadApi();
   apiMode = true;
   openRoute(apiRoute || API.routes[0].id);
@@ -891,12 +928,14 @@ function renderRoutes() {
 }
 $("#topbar .tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-view]"); if (!b) return;
+  document.body.classList.remove("rv");
+  if (b.dataset.view === "runs") return showRuns();
   b.dataset.view === "overview" ? showOverview() : b.dataset.view === "inventory" ? showInventory() : showApi();
 });
 
 function select(id) {
   if (!N[id]) return;
-  current = id; document.body.classList.remove("inv", "api");
+  current = id; document.body.classList.remove("inv", "api", "rv");
   if (N[id].entry) { if (apiRoute !== id || !lit) opened.clear(); apiRoute = id; if (RUN?.route === id) RUN.open.forEach((x) => opened.add(x)); renderTree(); }
   else { bring(id); opened.add(id); }            // its callees are shown too
   if (document.body.classList.contains("side-open")) openSide(id);      // the open panel follows the selection
@@ -1262,6 +1301,223 @@ function markLines(n) {          // the lines that ran, in the code of the panel
   const s = stepsOf(n.id)[PICK[n.id] ?? 0], hit = new Set(s?.lines || []), net = NET[n.id] || {};
   document.querySelectorAll("#s-body pre.code .l").forEach((el, i) => { const to = net[n.line + i]; el.classList.toggle("hit", hit.has(n.line + i)); el.classList.toggle("net", !!to); if (to) el.dataset.net = [...to].join(" · "); });
 }
+
+// ------------------------------------------------------------------ runs: every call of a route, saved
+const LOG = { runs: [], only: "", route: 0, open: new Set(), full: {}, calls: new Set(), tab: {}, total: 0, routes: [], more: false, timer: 0 };
+const at2 = (us) => { const d = new Date(us / 1000), t = d.toLocaleTimeString([], { hour12: false }); return d.toDateString() === new Date().toDateString() ? [t, "Today"] : [t, d.toLocaleDateString([], { day: "numeric", month: "short" })]; };
+const place = (x) => (x.port ? `${x.host}:${x.port}` : x.host), shortErr = (x) => x.exception.split(".").pop() + (x.code ? ` ${x.code}` : "");
+const spot = (f) => f.place.replace(/<[^>]*>/g, "");
+const logUrl = (more) => `/api/runs?only=${LOG.only}&route=${LOG.route}${more}`;
+async function showRuns() {
+  closeSide(); current = null; apiMode = false;
+  document.body.classList.remove("api", "inv"); document.body.classList.add("ov", "rv");
+  document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "runs"));
+  await loadRuns();
+  clearInterval(LOG.timer);
+  LOG.timer = setInterval(async () => {
+    if (!document.body.classList.contains("rv")) return clearInterval(LOG.timer);
+    if (document.hidden) return;
+    const key = LOG.only + LOG.route, x = await fetch(logUrl(`&after=${LOG.runs[0]?.id || 0}`)).then((r) => r.json()).catch(() => null);
+    if (!x || key !== LOG.only + LOG.route) return;
+    const have = new Set(LOG.runs.map((r) => r.id)), fresh = x.runs.filter((r) => !have.has(r.id));
+    if (fresh.length || x.total !== LOG.total) { LOG.runs.unshift(...fresh); Object.assign(LOG, { total: x.total, routes: x.routes }); renderRuns(); }
+  }, 1500);
+}
+async function loadRuns(more = false) {
+  const r = await fetch(logUrl(more ? `&before=${LOG.runs.at(-1).id}` : ""));
+  const x = r.ok ? await r.json() : { runs: [], routes: [], total: 0, off: true };
+  Object.assign(LOG, x, { runs: more ? [...LOG.runs, ...x.runs] : x.runs, more: x.runs.length === 100 }); renderRuns();
+}
+const PLAIN = new Set("JSON List Text Number Boolean Form File Image Page Stream Redirect Parameters Headers Messages Data".split(" ").concat("Validation error"));      // the other labels are the project's classes, or a type such as audio/mpeg
+const kindOf = (t, tip) => `<div title="${esc(tip || "")}"><b class="${!t || t === "Nothing" ? "none" : PLAIN.has(t) || t.includes("/") ? "" : "cls"}">${esc(t || "–")}</b></div>`;
+const pills = (list, c, max = 2) => (list.length ? `<div class="pills" title="${esc(list.map(([a, n]) => a + (n ? ` × ${n}` : "")).join("\n"))}">${list.slice(0, max).map(([a, n]) => `<span class="pill2" style="--c:${c(a)}"><span>${esc(a)}</span>${n ? `<i>× ${n}</i>` : ""}</span>`).join("")}${list.length > max ? `<span class="pill2 more">+${list.length - max}</span>` : ""}</div>` : `<div><b class="none">–</b></div>`);
+const errText = (e) => { const own = e.exception.split(".").pop() + ": ", t = e.message || ""; return t.startsWith(own) ? t.slice(own.length) : t; };
+const shortFn = (q) => `${q.split("<locals>.").pop()}()`;
+const pair = ([n, t]) => `<div class="nrow two2"><b>${esc(n)}</b><div>${t ? `<em>${esc(t)}</em>` : ""}</div></div>`;
+const runDetail = (d) => { const p = runParts(d); return menuBox(d.run.id, p.menu, p.show); };
+const XW = 210, XH = 44, XG = 66, XY = 14;
+function execGraph(d) {          // what really ran, from the route to the last call: left to right who called whom, top to bottom in time
+  const kids = new Map(), same = (a, b) => a.file === b.file && a.qualname === b.qualname, nodes = [], edges = []; let line = 0, shown = 0;
+  for (const c of d.calls) (kids.get(c.parent_step) || kids.set(c.parent_step, []).get(c.parent_step)).push(c);
+  const merge = (calls, all) => { const out = []; for (const c of calls) { const g = all ? out.find((g) => same(g[0], c)) : out.at(-1); g && same(g[0], c) ? g.push(c) : out.push([c]); } return out; };      // the same function several times in a row is one card
+  const put = (node, depth, inside) => { node.x = depth * (XW + XG); nodes.push(node); const below = inside(); for (const k of below) edges.push([node, k]); node.y = below.length ? (below[0].y + below.at(-1).y) / 2 : line++ * (XH + XY); return node; };
+  const under = (calls, depth, all) => {
+    const groups = merge(calls, all), via = groups.filter((g) => g[0].via_package), out = []; let lib = false;
+    for (const g of groups) {
+      if (nodes.length > 250) break;
+      if (!g[0].via_package) out.push(one(g, depth)); else if (!lib) { lib = true; out.push(put({ lib: [...new Set(via.map((v) => v[0].via_package))].join(", ") }, depth, () => via.map((v) => one(v, depth + 1)))); }
+    }
+    return out;
+  };
+  const one = (calls, depth) => {
+    const own = [...calls], below = [];
+    for (let i = 0; i < own.length; i++) for (const k of kids.get(own[i].step) || []) (same(k, own[0]) ? own : below).push(k);      // a function that calls itself stays one card
+    shown += own.length;
+    return put({ calls: own }, depth, () => under(below.sort((a, b) => a.step - b.step), depth + 1, own.length > 1));
+  };
+  put({ route: true }, 0, () => under(kids.get(null) || [], 1, false));
+  const W = Math.max(...nodes.map((n) => n.x)) + XW + 24, H = Math.max(...nodes.map((n) => n.y)) + XH + 6, open = LOG.pick?.run === d.run.id, picked = open ? LOG.pick.steps[0] : null;
+  const out = new Map(); for (const x of d.external) (out.get(x.step) || out.set(x.step, new Set()).get(x.step)).add(place(x));
+  const box = (n) => {
+    const at = `style="left:${n.x}px;top:${n.y}px;width:${XW}px;height:${XH}px"`;
+    if (n.route) return `<div class="card pill file" ${at}><span class="nm">${esc(`${d.run.method} ${d.run.route}`)}</span></div>`;
+    if (n.lib) return `<div class="card libbox" ${at}><svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>library</em><b>${esc(n.lib)}</b></span></div>`;
+    const c = n.calls[0], no = n.calls.map((x) => x.order_no), lo = Math.min(...no), hi = Math.max(...no), nets = [...new Set(n.calls.flatMap((x) => [...(out.get(x.step) || [])]))];
+    return `<div class="card pill${n.calls.some((x) => x.error_no) ? " bad" : ""}${picked === c.step ? " sel" : ""}" data-steps="${d.run.id}:${n.calls.slice(0, 50).map((x) => x.step).join()}" title="${esc(`${shortFn(c.qualname)}\n${c.file}`)}" data-t="${n.calls.length > 1 ? `× ${n.calls.length}` : c.duration_us == null ? "Not finished" : ms(c.duration_us / 1000)}" ${at}>`
+      + `${nets.length ? `<span class="ext">${esc(nets[0])}${nets.length > 1 ? ` +${nets.length - 1}` : ""}</span>` : ""}<span class="nm">${esc(c.qualname.split(".").pop())}()</span><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span></div>`;
+  };
+  const curve = ([a, b]) => { const x0 = a.x + XW, y0 = a.y + XH / 2, y1 = b.y + XH / 2, m = XG / 2; return `<path d="M${x0},${y0} C${x0 + m},${y0} ${b.x - m},${y1} ${b.x - 6},${y1}"/><path class="head" d="M${b.x},${y1} l-7,-4 l0,8 z"/>`; };
+  return `<div class="xrow"><div class="xg" data-xg="${d.run.id}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges.map(curve).join("")}</svg>${nodes.map(box).join("")}</div><div class="xctl"><button class="btn icon" data-xz="out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="btn icon" data-xz="in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="btn icon" data-xz="fit" title="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div>${open ? pickPanel(d) : ""}</div>${shown < d.calls.length ? `<p class="none">+${(d.calls.length - shown).toLocaleString()} calls</p>` : ""}`;
+}
+// the view of each graph: {x, y, k} once the user moved it, else the whole graph
+const CAM = {}, fitOf = (x) => { const w = +x.dataset.w, h = +x.dataset.h, k = Math.min(1, Math.max(0.15, Math.min((x.clientWidth - 48) / w, (x.clientHeight - 76) / h))); return { k, x: Math.max(24, (x.clientWidth - w * k) / 2), y: Math.max(26, (x.clientHeight - h * k) / 2) }; };
+function place2(x) {
+  const c = CAM[x.dataset.xg] || fitOf(x), sel = CAM[x.dataset.xg] && x.querySelector(".card.sel");
+  if (sel) { const at = (p, size, v, end) => (p * c.k + v < 20 ? 20 - p * c.k : (p + size) * c.k + v > end - 24 ? end - 24 - (p + size) * c.k : v); c.x = at(sel.offsetLeft, XW + 16, c.x, x.clientWidth); c.y = at(sel.offsetTop, XH, c.y, x.clientHeight - 36); }      // never hidden by the panel
+  x.firstChild.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`;
+}
+function zoom2(x, f, px = x.clientWidth / 2, py = x.clientHeight / 2) {
+  const id = x.dataset.xg, c = CAM[id] || fitOf(x), k = Math.min(2.5, Math.max(0.15, c.k * f));
+  CAM[id] = { k, x: px - (px - c.x) * (k / c.k), y: py - (py - c.y) * (k / c.k) }; show2(x);
+}
+const show2 = (x) => { const c = CAM[x.dataset.xg] || fitOf(x); x.firstChild.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`; };
+const glide = (x) => { x.classList.add("glide"); setTimeout(() => x.classList.remove("glide"), 260); };
+let pull = null, pulled = false;   // a graph being dragged
+$("#runs").addEventListener("pointerdown", (e) => {
+  pulled = false; const x = e.target.closest(".xg"); if (!x || e.button || e.target.closest(".card[data-steps], .xctl")) return;
+  const c = CAM[x.dataset.xg] || fitOf(x); pull = { id: x.dataset.xg, x: e.clientX - c.x, y: e.clientY - c.y, k: c.k, from: [e.clientX, e.clientY] }; e.preventDefault();
+});
+addEventListener("pointermove", (e) => {
+  if (!pull || (!pulled && Math.hypot(e.clientX - pull.from[0], e.clientY - pull.from[1]) < 4)) return;
+  pulled = true; CAM[pull.id] = { x: e.clientX - pull.x, y: e.clientY - pull.y, k: pull.k };
+  const x = $(`.xg[data-xg="${pull.id}"]`); if (x) { x.classList.add("dragging"); show2(x); }
+});
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { if (pull) $(`.xg[data-xg="${pull.id}"]`)?.classList.remove("dragging"); pull = null; });
+$("#runs").addEventListener("wheel", (e) => {      // a pinch, or ctrl / cmd with the wheel: the wheel alone scrolls the page
+  const x = (e.ctrlKey || e.metaKey) && e.target.closest(".xg"); if (!x) return;
+  e.preventDefault(); const r = x.getBoundingClientRect(); zoom2(x, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+addEventListener("resize", () => document.querySelectorAll(".xg").forEach(show2));
+function pickPanel(d) {          // next to the graph, in the same area: what happened in the picked function
+  const p = LOG.pick, c = d.calls.find((x) => x.step === p.steps[p.nth]);
+  return `<aside class="xside" data-xside><header><i style="--c:${c.error_no ? "#f87171" : "#60a5fa"}"></i><div><h5>${esc(shortFn(c.qualname))}</h5><small>${esc(c.file)} · ${c.duration_us == null ? "Not finished" : ms(c.duration_us / 1000)}</small></div><button class="btn icon" data-xclose title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`
+    + (p.steps.length > 1 ? `<div class="calln">${p.steps.map((_, i) => `<button class="${i === p.nth ? "on" : ""}" data-nth="${i}">${i + 1}</button>`).join("")}</div>` : "") + runParts(d).ofCall(c) + "</aside>";
+}
+function menuBox(id, menu, show) {      // a menu, and under it the one thing that is picked
+  const on = show[LOG.tab[id]] && menu.find(([k]) => k === LOG.tab[id])[2] !== 0 ? LOG.tab[id] : "input";
+  return `<div class="rd2"><div class="rmenu">${menu.map(([k, t, n]) => `<button class="ichip${k === on ? " on" : ""}" data-tab="${id}:${k}" aria-pressed="${k === on}"${n === 0 ? " disabled" : ""}>${t}${n == null ? "" : ` <b>${n}</b>`}</button>`).join("")}</div><section class="iocard">${show[on]()}</section></div>`;
+}
+function runRow(r) {
+  const cell = (v, tip = "") => `<div${tip ? ` title="${esc(tip)}"` : ""}><b>${esc(v)}</b></div>`, none = () => `<div><b class="none">–</b></div>`;
+  const tag = (t, c) => `<span class="tag" style="--c:${c}">${esc(t)}</span>`, [t, day] = at2(r.started_at);
+  const errs = new Map(); for (const e of r.errors) errs.set(shortErr(e), !!errs.get(shortErr(e)) || !e.caught);      // class -> was one of them not handled
+  return `<div class="runrow${LOG.open.has(r.id) ? " open" : ""}" data-run-id="${r.id}">${cell(day === "Today" ? t : `${day}, ${t.slice(0, 5)}`)}
+    <div class="two">${tag(r.method, MCOLOR[r.method] || "#a1a1aa")}${cell(r.route, r.path)}</div>
+    ${kindOf(r.input_label, r.input || (r.path !== r.route ? r.path : ""))}
+    ${r.status ? tag(r.status, STATUS(r.status)) : none()}
+    ${r.stopped ? cell("Stopped") : kindOf(r.output_label, r.output)}
+    ${pills([...errs].sort((a, b) => b[1] - a[1]).map(([n]) => [n, 0]), (n) => (errs.get(n) ? "#f87171" : "#a1a1aa"))}
+    ${pills(r.external.map((x) => [place(x), x.count]), () => "#fbbf24")}
+    <div class="num2"><b>${ms(r.duration_us / 1000)}</b></div></div>`;
+}
+function json(text) {            // JSON laid out and coloured; any other text as it is
+  let d; try { d = JSON.parse(text); } catch { return esc(text); }
+  return JSON.stringify(d, null, 2).split(/("(?:[^"\\]|\\.)*"(?:: )?)/).map((t, i) => (i % 2 ? (t.endsWith(": ") ? `<span class="jk">${esc(t.slice(0, -2))}</span>: ` : `<span class="js">${esc(t)}</span>`) : esc(t).replace(/-?\d[\d.eE+-]*|true|false|null/g, (x) => `<span class="jn">${x}</span>`))).join("");
+}
+const VERB = { input: ["receives", "#60a5fa"], output: ["returns", "#34d399"], refused: ["refuses", "#fb923c"], raised: ["fails with", "#f87171"], caught: ["handles", "#a1a1aa"], external: ["calls outside", "#fbbf24"], call: ["calls", "#f472b6"] };
+const TYPE = { str: "text", int: "number", float: "number", bool: "true or false", null: "null", absent: "sometimes missing", object: "object", "object{}": "empty object", missing: "missing" };
+function learned(d) {            // [{who, verb, list: [[name, what it is]]}]: what the code did not say, one line for each
+  const short = (q) => `${q.split("<locals>.").pop()}()`, groups = new Map();
+  for (const f of d.new) {
+    const who = f.qualname ? short(f.qualname) : `${d.run.method} ${d.run.route}`, k = [f.file, f.qualname, f.kind, f.number >= 300 && f.kind === "output" ? f.number : ""].join(), [verb, c] = VERB[f.kind];
+    const x = groups.get(k) || groups.set(k, { key: (f.file || "") + (f.qualname || ""), who, verb: f.kind === "output" && f.number >= 300 ? `returns (${f.number})` : verb, c, unit: { call: "functions", external: "addresses", raised: "errors", caught: "errors" }[f.kind] || "fields", data: f.kind === "input" || f.kind === "output", list: [], at: new Map() }).get(k);
+    if (x.data) { const p = spot(f).replace(/^(return|response|body|query)(?=$|[.[{])\.?/, ""); (x.at.get(p) || x.at.set(p, []).get(p)).push(f.type); }
+    else x.list.push(f.kind === "call" ? [short(f.callee), ""] : f.kind === "external" ? [place({ host: f.place, port: f.number }), ""] : f.kind === "refused" ? [f.place.replace(/^(body|query|path)\./, ""), TYPE[f.type] || f.type.replace(/_/g, " ")] : [f.type.split(".").pop() + (f.number ? ` ${f.number}` : ""), f.place === f.type ? "" : f.place]);
+  }
+  for (const x of groups.values()) for (const [p, types] of x.at) {
+    const inside = [...x.at.keys()].some((q) => q !== p && (p === "" || q.startsWith(p + ".") || q.startsWith(p + "[") || q.startsWith(p + "{")));
+    if (p.endsWith("[]") && x.at.get(p.slice(0, -2))?.some((t) => /^(list|tuple|set|frozenset)$/.test(t))) continue;      // told with its list
+    const items = x.at.get(p + "[]"), word = (t) => (items && /^(list|tuple|set|frozenset)$/.test(t) ? `list of ${[...new Set(items.map((i) => TYPE[i] || i))].join(", ")}` : TYPE[t] || t), all = types.filter((t) => !(inside && !items && /^(object|list|tuple|set|map\[.*)$/.test(t)));
+    if (all.length) x.list.push([p.replace(/^\[\]\.?/, "item ").replace(/\[\]/g, "").replace(/\{\}/g, ".*").trim(), [...new Set(all)].sort((a, b) => (a === "absent") - (b === "absent")).map((t) => (t === "null" && !p ? "nothing" : word(t))).join(" · ")]);
+  }
+  const order = [...new Set([...groups.values()].map((x) => x.key))];
+  return [...groups.values()].filter((x) => x.list.length).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+}
+function runParts(d) {           // what the menu of a run shows, and the menu of one function in it
+  const pre = (html, err) => `<pre class="val${err ? " err" : ""}">${html}</pre>`, named = (name, html) => `<div class="vl">${esc(name)}</div>${pre(html)}`, nothing = `<p class="none">Nothing</p>`;
+  const step = Object.fromEntries(d.calls.map((c) => [c.step, c])), bare = (q) => `${q.replace(/\.<locals>/g, "")}()`, fn = (i) => (step[i] ? bare(step[i].qualname) : "");
+  const R = d.run, news = learned(d);
+  const errorRows = (list, at) => list.map((e) => {
+      const k = `${R.id}:${at}e${e.no}`, what = errText(e);
+      return row(esc(shortErr(e)), esc(what.split("\n")[0].slice(0, 160)), e.caught_step != null ? "Handled" : e.escaped ? "Not handled" : "Sent as answer", [], `fcall${e.caught_step != null ? "" : " bad"}" data-fcall="${k}`)
+        + (LOG.calls.has(k) ? named("Message", esc(what)) + (e.statement ? named("Line", esc(e.statement)) : "") + (step[e.raised_step] ? named("Raised in", esc(fn(e.raised_step))) : "") + (e.caught_step != null ? named("Handled in", esc(fn(e.caught_step))) : "") : "");
+    }).join("");
+  const newRows = (list, at) => list.map((x, i) => {
+      const k = `${R.id}:${at}n${i}`, line = (what, cls = "", tail = "") => `<div class="nrow ${cls}"${tail}><b>${esc(x.who)}</b><span style="--c:${x.c}">${x.verb}</span><div>${what}</div></div>`, say = ([n, t]) => `${n ? `<b>${esc(n)}</b> ` : ""}<em>${esc(t)}</em>`;
+      return x.list.length <= 6 ? x.list.map((f) => line(say(f))).join("") : line(`<b>${x.list.length} ${x.unit}</b>`, "fcall", ` data-fcall="${k}"`) + (LOG.calls.has(k) ? x.list.map((f) => `<div class="nrow in"><b></b><span></span><div>${say(f)}</div></div>`).join("") : "");
+    }).join("");
+  const ofCall = (c) => {          // one function of the run: the same menu, for what happened in it
+    const at = `${c.step}.`, errors = d.errors.filter((e) => e.raised_step === c.step || e.caught_step === c.step), out = d.external.filter((x) => x.step === c.step), calls = d.calls.filter((x) => x.parent_step === c.step), mine = news.filter((x) => x.key === c.file + c.qualname), sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+    return menuBox("side", [["input", "Input"], ["output", "Returned"], ["errors", "Errors", errors.length], ["external", "External calls", sum(out, (x) => x.times)], ["calls", "Calls", calls.length], ["new", "New", sum(mine, (x) => x.list.length)]], {
+      input: () => c.input.map((a) => named(a.name, esc(a.value))).join("") || nothing,
+      output: () => (c.output != null ? pre(esc(c.output)) : c.items ? pair(["Stream", `${c.items} items`]) : nothing),
+      errors: () => errorRows(errors, at),
+      external: () => out.map((x) => pair([place(x), `× ${x.times}`])).join(""),
+      calls: () => calls.map((x) => pair([shortFn(x.qualname), x.duration_us == null ? "Not finished" : ms(x.duration_us / 1000)])).join(""),
+      new: () => newRows(mine, at),
+    });
+  };
+  const show = {
+    input() {                    // the values in the address, those after the ?, the body
+      let x = null; try { x = JSON.parse(R.input); } catch { }
+      const parts = [], names = R.route.split("/"), values = R.path.split("?")[0].split("/").slice(-names.length), at = names.flatMap((n, i) => (n[0] === "{" ? [[n.replace(/[{}]|:.*/g, ""), values[i]]] : []));
+      if (at.length) parts.push(["Path", JSON.stringify(Object.fromEntries(at))]);
+      if (x?.query) parts.push(["Query", JSON.stringify(x.query)]);
+      if (x && "body" in x) parts.push(["Body", typeof x.body === "string" ? x.body : JSON.stringify(x.body)]); else if (R.input && !x?.query) parts.push(["Body", R.input]);
+      return parts.length === 1 && parts[0][0] === "Body" ? pre(json(parts[0][1])) : parts.map(([n, t]) => named(n, json(t))).join("") || nothing;
+    },
+    output: () => (R.output ? pre(json(R.output)) : nothing),
+    errors: () => errorRows(d.errors, ""),
+    external: () => d.external.map((x) => row(esc(place(x)), esc(fn(x.step)), `× ${x.times}`)).join(""),
+    graph: () => execGraph(d),
+    new: () => newRows(news, ""),
+  };
+  const menu = [["input", "Input"], ["output", "Returned"], ["errors", "Errors", d.errors.length], ["external", "External calls", d.external.reduce((a, x) => a + x.times, 0)], ["graph", "Execution graph", d.calls.length], ["new", "New", news.reduce((a, x) => a + x.list.length, 0)]];
+  return { menu, show, ofCall };
+}
+function renderRuns() {
+  const chip = (k, t, n) => `<button class="ichip${LOG.only === k ? " on" : ""}" data-only="${k}">${t}${n == null ? "" : ` <b>${n.toLocaleString()}</b>`}</button>`, el = $("#runs"), y = el.scrollTop;
+  const head = `<div class="runrow head">${["Time", "Route", "Input", "Status", "Returned", "Errors", "External calls", "Run time"].map((t) => `<div${t === "Run time" ? ` class="num2"` : ""}>${t}</div>`).join("")}</div>`;
+  const rows = LOG.runs.map((r) => runRow(r) + (LOG.open.has(r.id) && LOG.full[r.id] ? runDetail(LOG.full[r.id]) : ""));
+  const down = el.querySelector("[data-xside]")?.scrollTop || 0, sideKey = () => LOG.pick && [LOG.pick.run, LOG.pick.steps[LOG.pick.nth], LOG.tab.side].join();
+  el.innerHTML = `<div class="ihead"><h2>Runs</h2>
+      ${chip("", "All", LOG.total)}${chip("new", "New")}${chip("errors", "Errors")}${chip("external", "External")}
+      <select class="isearch" id="rroute" aria-label="Route"><option value="0">All routes</option>${LOG.routes.map((r) => `<option value="${r.id}"${r.id === LOG.route ? " selected" : ""}>${esc(`${r.method} ${r.path}`)} (${r.runs})</option>`).join("")}</select></div>
+    ${rows.length ? `<div class="rtable">${head}
+      ${rows.join("")}</div>` : `<div class="inone">${LOG.failed ? `Runs are not saved: ${esc(LOG.failed)}` : LOG.off ? "Runs are not saved." : "No runs."}</div>`}
+    ${LOG.more ? `<button class="ichip rmore" data-more>Older runs</button>` : ""}${LOG.file ? `<div class="rfile">${esc(LOG.file)}</div>` : ""}`;
+  el.scrollTop = y;
+  el.querySelectorAll(".xg").forEach(place2);
+  const now = sideKey(), side = el.querySelector("[data-xside]"); if (side) { if (now === LOG.sideAt) side.scrollTop = down; LOG.sideAt = now; }
+}
+$("#runs").addEventListener("click", async (e) => {
+  const g = e.target.closest("[data-steps]"); if (g) {
+    const [run, steps] = g.dataset.steps.split(":"), list = steps.split(",").map(Number), again = LOG.pick?.run === +run && LOG.pick.steps[0] === list[0];
+    LOG.pick = again ? null : { run: +run, steps: list, nth: 0 }; return renderRuns();
+  }
+  if (e.target.closest("[data-xclose]")) { LOG.pick = null; return renderRuns(); }
+  const nth = e.target.closest("[data-nth]"); if (nth) { LOG.pick.nth = +nth.dataset.nth; return renderRuns(); }
+  const z = e.target.closest("[data-xz]"), xg = e.target.closest(".xg"); if (z) { glide(xg); if (z.dataset.xz === "fit") { delete CAM[xg.dataset.xg]; return show2(xg); } return zoom2(xg, z.dataset.xz === "in" ? 1.2 : 1 / 1.2); }
+  if (xg) { if (!pulled && LOG.pick) { LOG.pick = null; renderRuns(); } return; }      // a click beside the cards closes the panel
+  const on = e.target.closest("[data-only]"); if (on) { LOG.only = on.dataset.only; return loadRuns(); }
+  if (e.target.closest("[data-more]")) return loadRuns(true);
+  const m = e.target.closest("[data-tab]"); if (m) { const [id, k] = m.dataset.tab.split(":"); LOG.tab[id] = k; return renderRuns(); }
+  const c = e.target.closest("[data-fcall]"); if (c) { const k = c.dataset.fcall; LOG.calls.has(k) ? LOG.calls.delete(k) : LOG.calls.add(k); return renderRuns(); }
+  const rr = e.target.closest("[data-run-id]"); if (!rr) return;
+  const id = +rr.dataset.runId; if (LOG.open.delete(id)) return renderRuns();
+  LOG.full[id] ||= await fetch(`/api/saved?id=${id}`).then((x) => (x.ok ? x.json() : null)); if (LOG.full[id]) LOG.open.add(id); renderRuns();
+});
+$("#runs").addEventListener("change", (e) => { if (e.target.id === "rroute") { LOG.route = +e.target.value; loadRuns(); } });
 
 // ------------------------------------------------------------------ navigation
 await loadApi();

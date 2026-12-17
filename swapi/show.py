@@ -8,21 +8,53 @@ import decimal
 import enum
 import re
 import uuid
+from itertools import islice
 from pathlib import PurePath
 
 TEXT, ITEMS, DEPTH, TOTAL = 2000, 20, 6, 8000                   # characters of one text, items of one list, nesting, characters in all
-_SECRET = re.compile(r"password|passwd|secret|api_?key|authorization|cookie|credential|private_key|(^|_)(access|refresh|auth|bearer|id)?_?token$", re.I)
+_NAMES = re.compile(r"password|passwd|pwd|passphrase|secret(?!ar)|credential|apikey|authorization|cookie|(private|access|stripe|signing|encryption)key|signature|jwt|ssn$|cardnumber|^cvv|^cvc|^dsn$|databaseurl|connectionstring|sessionid|(^|[a-z])token$|^otp$|^pin$")
+_HIDE = [(re.compile(p, re.S), r) for p, r in (
+    (r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)", "•••"),
+    (r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*", "•••"),                                                     # JWT
+    (r"(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}", r"\1 •••"),
+    (r"(?i)\b([a-z][a-z0-9+.-]*://[^\s:/@'\"]*):[^\s/@'\"]+@", r"\1:•••@"),                             # user:password@host
+    (r"\b(sk|pk|rk)[-_][\w-]{12,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bAKIA[0-9A-Z]{16}\b|\bxox[a-z]-[\w-]{10,}|\bAIza[\w-]{30,}", "•••"),
+    (r"(?i)\b((?:[a-z]+[_-])*(?:password|passwd|pwd|secret|api[_-]?key|token|signature|sig|x-amz-[a-z-]+)['\"]?\s*[=:]\s*['\"]?)[^\s'\"&,;}•)]+", r"\1•••"))]
 _PLAIN = (datetime.date, datetime.time, datetime.timedelta, uuid.UUID, decimal.Decimal, PurePath)
 
 
+def secret(name) -> bool:
+    """The name of something that must not be shown: api_key, X-Api-Key, stripeKey."""
+    return isinstance(name, str) and bool(_NAMES.search(re.sub(r"[^a-z0-9]", "", name.lower())))
+
+
+def hide(text: str) -> str:
+    """Text without the secrets that can be recognised by their form. A secret written as plain words cannot be."""
+    for rx, to in _HIDE:
+        text = rx.sub(to, text)
+    return text
+
+
+def hide_data(v):
+    """JSON data without the values of secret names."""
+    if isinstance(v, dict):
+        return {k: "•••" if secret(k) and x not in (None, "") else hide_data(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [hide_data(x) for x in v]
+    return hide(v) if isinstance(v, str) else v
+
+
 def show(value) -> str:
-    out = _show(value, 0, "", frozenset())
+    try:
+        out = hide(_show(value, 0, "", frozenset()))
+    except Exception as e:                                         # an int too long to print: the project's function must not see it
+        return f"<{type(value).__name__}: {type(e).__name__}>"
     return out if len(out) <= TOTAL else out[:TOTAL] + f"… +{len(out) - TOTAL:,} characters"
 
 
 def show_args(pairs) -> list[dict]:
     """[{name, value}] of a function's arguments."""
-    return [{"name": k, "value": "•••" if _SECRET.search(k) and v else show(v)} for k, v in pairs]
+    return [{"name": k, "value": "•••" if secret(k) and v else show(v)} for k, v in pairs]
 
 
 def _fields(v) -> dict | None:
@@ -64,18 +96,19 @@ def _show(v, depth: int, pad: str, above: frozenset) -> str:
         return f"{a}\n" + "".join(f"{inner}{p},\n" for p in parts) + pad + b
 
     def pair(k, x, sep: str) -> str:
-        hide = isinstance(k, str) and _SECRET.search(k) and isinstance(x, (str, bytes)) and x
-        return f"{k if sep == '=' else _show(k, DEPTH, inner, above)}{sep}" + ("•••" if hide else _show(x, depth + 1, inner, above))
+        masked = secret(k) and x not in (None, "", b"")
+        return f"{k if sep == '=' else _show(k, DEPTH, inner, above)}{sep}" + ("•••" if masked else _show(x, depth + 1, inner, above))
 
     if isinstance(v, dict):
         items = list(dict.items(v))
         return block("{", [pair(k, x, ": ") for k, x in items[:ITEMS * 2]], "}", max(0, len(items) - ITEMS * 2))
     if isinstance(v, (list, tuple, set, frozenset)):
-        items = list(v) if type(v) in (list, tuple, set, frozenset) else [*(list.__iter__(v) if isinstance(v, list) else tuple.__iter__(v) if isinstance(v, tuple) else ())]
+        base = next(t for t in (list, tuple, set, frozenset) if isinstance(v, t))
+        count, items = base.__len__(v), list(islice(base.__iter__(v), ITEMS))
         if isinstance(v, tuple) and hasattr(type(v), "_fields"):
             return block(f"{name}(", [pair(k, x, "=") for k, x in zip(type(v)._fields, items)], ")")
         a, b = ("[", "]") if isinstance(v, list) else ("(", ")") if isinstance(v, tuple) else ("{", "}")
-        return block(a, [_show(x, depth + 1, inner, above) for x in items[:ITEMS]], b, max(0, len(items) - ITEMS))
+        return block(a, [_show(x, depth + 1, inner, above) for x in items], b, max(0, count - ITEMS))
     data = hasattr(type(v), "model_fields") or hasattr(type(v), "__fields__") or dataclasses.is_dataclass(v)
     fields = _fields(v) if data else None                       # other objects (clients, sessions...) by their class only
     if fields is None:

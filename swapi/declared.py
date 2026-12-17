@@ -1,0 +1,129 @@
+"""What the source already says about its data: a run that only confirms it teaches nothing.
+
+Reads the annotations of functions and classes as they are written; nothing is imported or evaluated.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+
+SURE = "sure"                                                    # said somewhere else: a class of a library, an alias
+_LIST = {"list", "List", "set", "Set", "frozenset", "FrozenSet", "tuple", "Tuple", "Sequence", "MutableSequence", "Iterable", "Collection", "AbstractSet", "deque"}
+_DICT = {"dict", "Dict", "Mapping", "MutableMapping", "defaultdict", "OrderedDict"}
+_SAME = {"Annotated", "Required", "NotRequired", "ReadOnly", "Final", "ClassVar"}
+_PLAIN = {"str": {"str"}, "int": {"int"}, "float": {"float", "int"}, "complex": {"complex", "float", "int"}, "bool": {"bool"}, "bytes": {"bytes"}}
+_ROOTS = {"BaseModel", "TypedDict", "Enum", "str", "int", "Protocol", "ABC", "Generic", "object", "NamedTuple", "StrEnum", "IntEnum"}      # bases that add no field
+_STEP = re.compile(r"\.([^.\[\]{}<>]+)|(\[\])|(\{\})|<([^<>]+)>")
+
+
+def _name(node) -> str:
+    return node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else ""
+
+
+def _args(node) -> list:
+    return node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+
+
+def types_of(node) -> list:
+    """The types an annotation allows, one by one."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        try:
+            return types_of(ast.parse(node.value.strip(), mode="eval").body)
+        except (SyntaxError, ValueError):
+            return []
+    if isinstance(node, ast.BinOp):
+        return types_of(node.left) + types_of(node.right)
+    if isinstance(node, ast.Subscript):
+        name = _name(node.value)
+        if name == "Optional":
+            return [*types_of(node.slice), ast.Constant(None)]
+        if name == "Union":
+            return [x for a in _args(node) for x in types_of(a)]
+        if name in _SAME:
+            return types_of(_args(node)[0])
+        if name == "Literal":
+            return [ast.Name(type(a.value).__name__) if isinstance(a, ast.Constant) and a.value is not None else a for a in _args(node)]
+    return [] if node is None or _name(node) in ("Any", "object") else [node]
+
+
+class Declared:
+    def __init__(self):
+        self.classes: dict[str, tuple[dict, list]] = {}          # name -> (its fields, its bases)
+        self.functions: dict[tuple[str, str, int], tuple[dict, list]] = {}      # (file, name, nth) -> (its arguments, what it returns)
+
+    def read(self, file: str, tree) -> None:
+        seen: dict[str, int] = {}
+
+        def walk(node, pre):
+            for c in ast.iter_child_nodes(node):
+                if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    q, a = pre + c.name, c.args
+                    seen[q] = seen.get(q, 0) + 1
+                    plain = [*a.posonlyargs, *a.args]
+                    default = dict(zip([x.arg for x in plain][len(plain) - len(a.defaults):], a.defaults)) | {x.arg: d for x, d in zip(a.kwonlyargs, a.kw_defaults) if d}
+                    self.functions[file, q, seen[q]] = {x.arg: self._with(x.annotation, default.get(x.arg)) for x in [*plain, *a.kwonlyargs]}, types_of(c.returns)
+                    walk(c, f"{q}.<locals>.")
+                elif isinstance(c, ast.ClassDef):
+                    fields = {x.target.id: self._with(x.annotation, x.value) for x in c.body if isinstance(x, ast.AnnAssign) and isinstance(x.target, ast.Name)}
+                    for k in {c.name, (pre + c.name).replace("<locals>.", "")}:
+                        old = self.classes.get(k, ({}, []))      # two classes of one name: what either says
+                        self.classes[k] = {n: old[0].get(n, []) + fields.get(n, []) for n in {**old[0], **fields}}, old[1] + [_name(b.value if isinstance(b, ast.Subscript) else b) for b in c.bases]
+                    walk(c, f"{pre}{c.name}.")
+                else:
+                    walk(c, pre)
+        walk(tree, "")
+
+    @staticmethod
+    def _with(annotation, default) -> list:
+        found = types_of(annotation)
+        return [*found, default] if found and isinstance(default, ast.Constant) and default.value is None else found
+
+    def _field(self, cls: str, name: str, above=()) -> list:
+        if cls not in self.classes:
+            return [] if cls in _ROOTS else [SURE]
+        fields, bases = self.classes[cls]
+        return fields[name] if name in fields else [x for b in bases if b not in above for x in self._field(b, name, (*above, cls))]
+
+    def _into(self, t, step) -> list:
+        """The types of what is inside a value of type `t`."""
+        name, items, names, cls = step
+        if cls:
+            return [ast.Name(cls)]
+        if t == SURE:
+            return [SURE]
+        own = _name(t.value if isinstance(t, ast.Subscript) else t)
+        if own in _LIST | _DICT | set(_PLAIN) or isinstance(t, ast.Constant):
+            if not isinstance(t, ast.Subscript):
+                return []
+            return [x for a in _args(t) for x in types_of(a)] if own in _LIST and items else types_of(_args(t)[-1]) if own in _DICT and not items else []
+        if name:
+            return self._field(own, name)
+        return [] if own in self.classes else [SURE]
+
+    def says(self, types: list, path: str, type: str, loose: bool = False) -> bool:
+        """Is `type` at `path` (".items[].price") what `types` announces? `loose`: JSON, where a date is a text."""
+        if type in ("…", "cycle"):
+            return True
+        for step in _STEP.findall(path):
+            types = [x for t in types or ([None] if step[3] else []) for x in self._into(t, step)]
+        if type == "absent" or loose:
+            return bool(types)
+        return any(self._is(t, type) for t in types)
+
+    def _is(self, t, type: str) -> bool:
+        if t == SURE:
+            return True
+        if isinstance(t, ast.Constant):
+            return t.value is None and type == "null"
+        own = _name(t.value if isinstance(t, ast.Subscript) else t)
+        if own in _PLAIN:
+            return type in _PLAIN[own]
+        if own in _LIST:
+            return type in ("list", "tuple", "set", "frozenset")
+        data = type.startswith(("object", "map["))
+        if own in _DICT:
+            return data
+        if own == type.rsplit(".", 1)[-1] or own == "Callable":
+            return True
+        return data if own in self.classes else type != "null" and (data or type.islower())      # an alias: only its own class could say more
