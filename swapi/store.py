@@ -24,10 +24,12 @@ from .label import received, returned
 from .shape import learn, shape
 from .show import hide, hide_data, secret
 
-VERSION = 4
+VERSION = 5
 CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
            3: ["ALTER TABLE run ADD COLUMN input_label TEXT", "ALTER TABLE run ADD COLUMN output_label TEXT"],
-           4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"]}      # what brings a file to each version
+           4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"],
+           5: ["""UPDATE OR IGNORE fact SET type = coalesce((SELECT max(c.via_package) FROM call c JOIN function_version v ON v.id = c.version_id AND v.function_id = fact.callee_id
+                    JOIN call p ON p.run_id = c.run_id AND p.step = c.parent_step JOIN function_version w ON w.id = p.version_id AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""]}      # what brings a file to each version
 KEEP, WAITING, FACTS = 10_000, 1000, 300                         # runs kept, runs waiting to be written, facts of one kind about one thing
 
 
@@ -283,34 +285,35 @@ class Store:
                             LEFT JOIN payload i ON i.id = r.input_id LEFT JOIN payload o ON o.id = r.output_id WHERE r.id = ?""", (rid,))
         if not run:
             return None
-        calls = self._read("""SELECT c.step, c.parent_step, c.order_no, fn.file, fn.qualname, v.is_current, c.via_package, c.via_name, c.start_us, c.duration_us, c.items, i.body AS input, o.body AS output, c.error_no
+        calls = self._read("""SELECT c.step, c.parent_step, c.order_no, v.function_id, fn.file, fn.qualname, v.is_current, c.via_package, c.via_name, c.start_us, c.duration_us, c.items, i.body AS input, o.body AS output, c.error_no
                               FROM call c JOIN function_version v ON v.id = c.version_id JOIN function fn ON fn.id = v.function_id JOIN payload i ON i.id = c.input_id LEFT JOIN payload o ON o.id = c.output_id
                               WHERE c.run_id = ? ORDER BY c.step""", (rid,))
+        lines = {f: line for (_, line), (f, _) in self.lines.items()}
         for c in calls:
-            c["input"] = json.loads(c["input"])
+            c["input"], c["line"] = json.loads(c["input"]), lines.get(c.pop("function_id"), 0)
         return {"run": run[0], "calls": calls, "errors": self._read("SELECT * FROM error WHERE run_id = ? ORDER BY no", (rid,)),
                 "external": self._read("SELECT step, line_offset, host, port, times FROM external_call WHERE run_id = ? ORDER BY step, line_offset", (rid,)),
                 "new": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee FROM fact f LEFT JOIN function fn ON fn.id = f.function_id
                                      LEFT JOIN function g ON g.id = f.callee_id WHERE f.first_run_id = ? AND NOT f.declared ORDER BY f.id""", (rid,))}
 
-    def functions(self, route: int = 0) -> list[dict]:
-        """Every function that ran and is still in the code, with what all its calls showed."""
+    def known(self, route: int = 0) -> dict:
+        """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
         if self.failed or not self.file.exists():
-            return []
-        out = {r["id"]: {**r, "input": {}, "output": [], "errors": [], "external": []} for r in self._read(f"""
-            SELECT fn.id, fn.file, fn.qualname, count(*) AS calls, count(DISTINCT c.run_id) AS runs, avg(c.duration_us) AS duration_us, max(c.items) AS items FROM call c
-              JOIN function_version v ON v.id = c.version_id JOIN function fn ON fn.id = v.function_id {'JOIN run r ON r.id = c.run_id AND r.route_id = :route' if route else ''}
-            WHERE EXISTS (SELECT 1 FROM function_version w WHERE w.function_id = fn.id AND w.is_current) GROUP BY fn.id ORDER BY min(c.run_id), min(c.step)""", {"route": route})}
-        for f, kind, place, type in (tuple(r.values()) for r in self._read("SELECT function_id, kind, place, type FROM fact WHERE kind IN ('input', 'output') AND function_id IS NOT NULL AND type <> 'absent' ORDER BY id")):
-            if f in out and not re.search(r"[.<{]", place):        # the value itself, or what its list holds
-                (out[f]["output"] if kind == "output" else out[f]["input"].setdefault(place.replace("[]", ""), [])).append([place.count("[]"), type])
-        for r in self._read(_ERRORS.format("", "f, 2, 3, 4", "", "JOIN run r ON r.id = e.run_id AND r.route_id = :route" if route else ""), {"route": route}):
+            return {"routes": [], "functions": [], "calls": []}
+        n, mine = {"route": route}, "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))" if route else ""
+        here = "EXISTS (SELECT 1 FROM function_version w WHERE w.function_id = {} AND w.is_current)"
+        calls = self._read(f"""SELECT f.function_id AS a, f.route_id AS route, f.callee_id AS b, f.type AS via, f.function_id IS NOT NULL AND NOT coalesce(v.is_current, 0) AS old FROM fact f LEFT JOIN function_version v ON v.id = f.version_id
+                               WHERE f.kind = 'call' AND {here.format('f.callee_id')} AND (f.function_id IS NULL OR {here.format('f.function_id')}) {mine} ORDER BY f.id""", n)
+        ids = {i for c in calls for i in (c["a"], c["b"]) if i}
+        lines = {f: line for (_, line), (f, _) in self.lines.items()}
+        out = {r["id"]: {**r, "line": lines.get(r["id"], 0), "runs": 0, "errors": [], "external": []} for r in self._read("SELECT id, file, qualname FROM function") if r["id"] in ids}
+        for r in self._read(f"SELECT v.function_id AS f, count(DISTINCT c.run_id) AS n FROM call c JOIN function_version v ON v.id = c.version_id {'JOIN run r ON r.id = c.run_id AND r.route_id = :route' if route else ''} GROUP BY 1", n):
             if r["f"] in out:
-                out[r["f"]]["errors"].append(r)
-        for r in self._read(_PLACES.format("", "JOIN run r ON r.id = x.run_id AND r.route_id = :route" if route else ""), {"route": route}):
+                out[r["f"]]["runs"] = r["n"]
+        for r in self._read(f"SELECT f.function_id AS f, f.kind, f.place, f.type, f.number FROM fact f WHERE f.kind IN ('raised', 'external') AND f.function_id IS NOT NULL {mine} ORDER BY f.id", n):
             if r["f"] in out:
-                out[r["f"]]["external"].append(r)
-        return list(out.values())
+                out[r["f"]]["external" if r["kind"] == "external" else "errors"].append({"host": r["place"], "port": r["number"]} if r["kind"] == "external" else {"exception": r["type"], "code": r["number"] or None})
+        return {"routes": self._read("SELECT id, method, path FROM route ORDER BY path, method"), "functions": list(out.values()), "calls": calls}
 
     def function(self, id: int, route: int = 0) -> dict | None:
         found = self._read("SELECT id, file, qualname, (SELECT max(c.items) FROM call c JOIN function_version v ON v.id = c.version_id WHERE v.function_id = function.id) AS items FROM function WHERE id = ?", (id,))
@@ -489,7 +492,7 @@ class _Save:
                         self._text(json.dumps(s["args"], ensure_ascii=False)), self._text(s.get("value")) if i not in ended else None, ended.get(i)))
             self._shapes("input", run.shapes.get((i, "input"), []), at)
             self._shapes("output", run.shapes.get((i, "output"), []), at)
-            self._fact("call", who[s["parent"]] if s["parent"] is not None else None, callee=at[0])
+            self._fact("call", who[s["parent"]] if s["parent"] is not None else None, type=via.get("package") or "" if s["parent"] is not None else "", callee=at[0])
         for n, e in enumerate(run.errors, 1):
             db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?)", (self.id, n, e["exception"], e["code"], e["message"], e["statement"], e["raised"], e["caught"], int(e["escaped"] and e["caught"] is None)))
             for kind, step in (("raised", e["raised"]), ("caught", e["caught"])):

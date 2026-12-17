@@ -96,8 +96,8 @@ def _handler(site: Site, host: str):
                 return self._json(site.live.store.list(only=q.get("only", ""), **n))
             if u.path == "/api/saved" and site.live and site.live.store and q.get("id", "").isdigit() and (found := site.live.store.one(int(q["id"]))):
                 return self._json(found)
-            if u.path == "/api/functions" and site.live and site.live.store:
-                return self._json(site.live.store.functions(int(q["route"]) if q.get("route", "").isdigit() else 0))
+            if u.path == "/api/known" and site.live and site.live.store:
+                return self._json(site.live.store.known(int(q["route"]) if q.get("route", "").isdigit() else 0))
             if u.path == "/api/function" and site.live and site.live.store and q.get("id", "").isdigit() and (found := site.live.store.function(int(q["id"]), int(q["route"]) if q.get("route", "").isdigit() else 0)):
                 return self._json(found)
             self._send(b"not found", "text/plain", 404)

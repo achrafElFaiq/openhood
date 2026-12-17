@@ -23,7 +23,9 @@
     --amber: #fbbf24;
     --font: "Urbanist", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --lw: 330px; --sw: min(500px, 38vw); --top: 84px;
+    --m: clamp(8px, .85vw, 20px);                /* the space around and between the big areas: everything below is built from it */
+    --lw: clamp(240px, 21vw, 460px); --sw: clamp(260px, 27vw, 560px); --bar: 60px; --top: calc(var(--bar) + 1.5 * var(--m));
+    --btn: 26px; --in: 10px;                     /* a play button, and its distance from the edges of what holds it */
     --r: 8px;
   }
   html[data-theme="light"] {
@@ -33,6 +35,7 @@
     --amber: #b45309;
   }
   * { box-sizing: border-box; }
+  #tree, .mside, .sbody, .xside, .ask textarea, .rfs, .rd, .sch, .ex pre.val, .schemas .kids, #runs, #overview, #inventory { scrollbar-width: none; } :is(#tree, .mside, .sbody, .xside, .ask textarea, .rfs, .rd, .sch, .ex pre.val, .schemas .kids, #runs, #overview, #inventory)::-webkit-scrollbar { display: none; }      /* they scroll, without showing a bar */
   html, body { height: 100%; margin: 0; }
   body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased;
     display: grid; grid-template-rows: var(--top) minmax(0, 1fr); grid-template-columns: var(--lw) minmax(0, 1fr) 0; }
@@ -54,24 +57,59 @@
   html[data-theme="light"] #theme-toggle .moon, html:not([data-theme="light"]) #theme-toggle .sun { display: none; }
 
   /* ---------------------------------------------------------------- top bar */
-  #topbar { grid-column: 1 / -1; position: relative; display: flex; align-items: center; gap: 12px; margin: 12px 16px; padding: 0 10px; height: 60px; border-radius: 22px; background: var(--dcard); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.05); min-width: 0; }
+  #topbar { grid-column: 1 / -1; position: relative; display: flex; align-items: center; gap: 12px; margin: calc(.75 * var(--m)) var(--m); padding: 0 10px; height: var(--bar); border-radius: 22px; background: var(--dcard); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.05); min-width: 0; }
   #topbar .tabs { display: flex; gap: 6px; }
   #topbar .tabs button { height: 38px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--hover); color: var(--text); font: 500 14px var(--font); cursor: pointer; }
   #topbar .tabs button:hover { background: var(--sel); } #topbar .tabs button.on { background: var(--text); color: var(--dcard); border-color: transparent; }
-  #topbar .push { display: flex; gap: 8px; } body.ov #topbar .push { margin-left: auto; }
+  #topbar .push { display: flex; gap: 8px; margin-left: auto; }
   .rbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: var(--hover); color: var(--text); cursor: pointer; }
   .rbtn:hover { background: var(--sel); } .rbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   body { background: var(--dbg); }
 
   /* ---------------------------------------------------------------- left: files */
-  #explorer { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; margin: 0 0 16px 16px;
+  #explorer { grid-row: 2; grid-column: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; margin: 0 0 var(--m) var(--m);
     background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  #explorer .xhead { padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 12px; }
+  #to-doc { flex: none; align-self: stretch; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1px solid var(--line2); border-radius: 12px; background: none; cursor: pointer; color: var(--text); } #to-doc:hover { background: var(--hover); } #to-doc svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } body.apidoc #to-doc { display: none; }
+  #explorer .xhead { padding: 16px 14px 10px; display: flex; gap: 8px; } #explorer .xsearch { flex: 1; min-width: 0; }
   .xsearch { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line2); background: var(--dcard); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
   .xsearch:focus-within { border-color: var(--muted); }
   .xsearch svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
   #search { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: 500 13.5px var(--font); outline: none; padding: 0; }
   #tree { overflow: auto; padding: 4px 10px 16px; flex: 1; }
+  body.apidoc:not(.ov) { grid-template-columns: minmax(0, 1fr) 0 0; } body.apidoc.side-open:not(.ov) { grid-template-columns: minmax(0, 1fr) 0 var(--sw); } body.apidoc #main { visibility: hidden; } body.apidoc.ov #main { visibility: visible; }
+  body.apidoc #explorer { width: calc(100% - 2 * var(--m)); margin: 0 var(--m) var(--m); }      /* the whole page, as far from each side as the top bar */
+  .ropen { margin: 8px 0 14px; border: 1px solid var(--line2); border-radius: 14px; background: var(--dbg); overflow: hidden; } .ropen .rr { padding: 10px 14px; border-radius: 0; border-bottom: 1px solid var(--line); }
+  .chev { flex: none; align-self: center; margin-left: auto; width: 16px; height: 16px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s; } :is(.ropen, .sf[open] > summary) .chev { transform: rotate(90deg); }
+  .rcard.dep .rp b { text-decoration: line-through; } .rr .rp .sum, .rg em { display: none; }
+  /* the big card: the documentation, one block per route in the colour of its method; open, what it takes and returns stand next to what runs it */
+  body.apidoc #tree { container: routes / inline-size; padding: 0 var(--m) var(--m); }
+  body.apidoc #tree .rg { align-items: baseline; justify-content: flex-start; padding: calc(1.6 * var(--m)) 0 calc(.6 * var(--m)); font: 600 17px var(--font); color: var(--text); } body.apidoc #tree .rg:first-child { padding-top: calc(.5 * var(--m)); } body.apidoc #tree .rg em { display: block; font: 13px var(--font); color: var(--muted); } body.apidoc #tree .rg span { margin-left: auto; }
+  body.apidoc .rcard { margin: 0 0 calc(.6 * var(--m)); border: 1px solid color-mix(in srgb, var(--c) 34%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--c) 6%, var(--dcard)); overflow: hidden; }
+  body.apidoc #tree .rcard .rr { align-items: center; gap: 14px; padding: 9px 14px 9px 9px; border: 0; border-radius: 0; background: none; } body.apidoc #tree .rcard .rr:hover { background: color-mix(in srgb, var(--c) 7%, transparent); } body.apidoc #tree .ropen .rr { border-bottom: 1px solid color-mix(in srgb, var(--c) 26%, var(--line)); }
+  body.apidoc #tree .rr .mth { width: 84px; border-radius: 8px; font-size: 12px; line-height: calc(1.5 * var(--ln)); color: #fff; background: color-mix(in srgb, var(--c) 78%, #000); }
+  body.apidoc #tree .rr .rp { flex: 1; display: flex; align-items: baseline; gap: 16px; } body.apidoc #tree .rr .rp b { flex: none; max-width: 60%; font-size: 14px; } body.apidoc #tree .rr .rp .sum { display: block; min-width: 0; font: 13px var(--font); }
+  body.apidoc #tree .rr .rp .src { display: block; flex: none; margin-left: auto; font: 12px var(--mono); } body.apidoc #tree .rr .chev { margin-left: 0; }
+  /* an open route, in Swagger's order, the same in the big card and in the side bar: there, only what is sent and what came back. What only the big card shows is .bo */
+  body:not(.apidoc) .bo { display: none; } #tree { container: routes / inline-size; }
+  .rbody { --sh: 40px; display: flex; flex-direction: column; overflow: hidden; background: var(--dbg); } .rbody > * { min-width: 0; } body.apidoc .rbody { --sh: 46px; }
+  body.apidoc .rdoc { display: contents; } body:not(.apidoc) .rrun + .rdoc, body.apidoc #runout { display: none; } .rdoc > * { min-width: 0; }
+  .rbody .rd { padding: var(--m); border: 0; max-height: 30vh; overflow: auto; } body.apidoc .rbody .rd { order: -1; font-size: 14px; } .rbody .rd b { display: none; } .rbody .rd p { margin: 0; max-width: 90ch; color: var(--text); }
+  .sh { display: flex; align-items: center; gap: 10px; height: var(--sh); padding: 0 var(--m); border-block: 1px solid var(--line); background: color-mix(in srgb, var(--c) 5%, var(--dcard)); font: 600 14px var(--font); } .sh i { font: 11px var(--font); color: #ef4444; } .sh small { margin-left: auto; font: 11.5px var(--mono); color: var(--faint); }
+  .rbody > :first-child .sh:first-child, .ask > div > :first-child.sh, .ask > div > :first-child > .sh:first-child { border-top: 0; } body.apidoc .rbody:has(.rd) :is(.ask > div > :first-child.sh, .ask > div > :first-child > .sh:first-child) { border-top: 1px solid var(--line); } .sh .code { font: normal 600 12px var(--mono); color: var(--c); }
+  .nop { margin: 0; padding: 14px var(--m); color: var(--muted); font: 13px var(--font); }
+  .ask { --field: 32px; position: relative; } .ask > .play { position: absolute; right: var(--m); top: calc((var(--sh) - var(--btn)) / 2); bottom: auto; margin: 0; }      /* where Swagger has Try it out */
+  .rfs { max-height: 44vh; overflow: auto; padding: 8px var(--m); } .rfs .rf { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); align-items: start; gap: 4px var(--m); padding: 10px 0; } .rfs .rf:first-child { border-top: 0; } .rfs .rf + .rf { border-top: 1px solid var(--line); } .rf label { color: var(--text); font-size: 13px; line-height: var(--field); } .rf .pnote { margin: 0 0 6px; color: var(--muted); font: 12.5px/1.5 var(--font); } .rf .pnote code { font: 12px var(--mono); color: #8b5cf6; }
+  .ex nav { display: flex; gap: 4px; padding: 12px var(--m) 8px; } .ex nav button { padding: 4px 10px; border: 0; border-radius: 8px; background: none; cursor: pointer; font: 500 12.5px var(--font); color: var(--muted); } .ex nav button:first-child { margin-left: -10px; } .ex:not(.alt) nav button:first-child, .ex.alt nav button:last-child { color: var(--text); background: var(--sel); } .ex:not(.alt) nav button:first-child { margin-left: 0; } .ex.alt nav button:first-child { margin-left: 0; }
+  .ex > .sch { display: none; } .ex.alt > .sch { display: block; } .ex.alt > .one { display: none; } .ask .ex .rf.wide { padding: 0 var(--m) var(--m); border: 0; } .ask .ex > .rf:first-child, .ex > pre.val:first-child { margin-top: var(--m); } .ask .ex textarea { border-radius: 12px; background: var(--dcard); resize: none; overflow: auto; padding: 12px 14px; height: auto; min-height: 96px; max-height: 44vh; field-sizing: content; }
+  .ex pre.val { margin: 0 var(--m) var(--m); padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--dcard); max-height: 44vh; overflow: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sch { margin: 0 var(--m) var(--m); border: 1px solid var(--line); border-radius: 12px; background: var(--dcard); max-height: 50vh; overflow: auto; } .sch > .st { padding: 10px 16px; font: 600 12.5px var(--mono); }
+  .sf > summary { list-style: none; cursor: pointer; } .sf > summary::-webkit-details-marker { display: none; } .sf > summary:hover { background: var(--hover); } .sf > summary .fr span::after { content: " ›"; color: var(--faint); } .sf[open] > summary .fr span::after { content: " ⌄"; } .kids { margin-left: 22px; border-left: 1px solid var(--line2); }
+  .sch .fr .nt, .schemas .fr .nt { grid-column: 2; }
+  .sch .fr, .schemas .fr, .rbody .part > .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); } .sch .more, .schemas .more { position: sticky; bottom: 0; background: var(--dcard); }
+  .rf.wide.one > label { display: none; }
+  .resp { display: grid; grid-template-columns: 84px minmax(0, 1fr); } .resp + .resp { border-top: 1px solid var(--line); } .resp > b { padding: 14px 0 0 var(--m); font: 600 14px/20px var(--mono); color: var(--k); } .resp .nop { padding: 14px var(--m) 14px 0; } .resp .ex nav { padding-left: 0; padding-top: 0; } .resp .ex :is(pre.val, .sch) { margin-left: 0; } .resp .mt { font: 12px var(--mono); color: var(--faint); margin-left: 10px; }
+  @container routes (max-width: 520px) { .rfs .rf { grid-template-columns: minmax(0, 1fr); gap: 0; } .rf label { line-height: 22px; } .resp { grid-template-columns: minmax(0, 1fr); } .resp > b { padding-top: 12px; } .resp .nop { padding: 2px var(--m) 10px; } .resp .ex nav { padding-left: var(--m); } .resp .ex :is(pre.val, .sch) { margin-left: var(--m); } .sch .fr, .rbody .part > .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-left: var(--m); padding-right: var(--m); } .kids { margin-left: 10px; } }
+  .schemas > .sf { margin: 0 0 calc(.6 * var(--m)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; } .sr { display: flex; align-items: center; gap: 14px; padding: calc(.75 * var(--m)) var(--m); font: 13px/20px var(--mono); } .sr b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; } .sr span { flex: none; color: var(--muted); } .schemas > .sf > .kids { margin: 0; border: 0; max-height: 60vh; overflow: auto; }
   .xsec { display: flex; align-items: center; justify-content: space-between; padding: 16px 8px 6px; font: 600 11.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: pointer; }
   .xsec .ch { width: 20px; height: 20px; border-radius: 6px; background: var(--hover); display: grid; place-items: center; }
   .xsec .ch svg { transform: rotate(90deg); } .xsec .ch:not(.open) svg { transform: none; }
@@ -100,13 +138,6 @@
   #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; }
   #edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
   #fnote { position: absolute; left: 18px; top: 18px; color: var(--muted); font-size: 12.5px; z-index: 2; }
-  #depthctl { display: flex; gap: 22px; margin-left: auto; margin-right: 32px; }
-  body.ov #topbar .exonly { display: none; }
-  .dpill { display: inline-flex; align-items: center; gap: 4px; font: 500 13px var(--font); color: var(--muted); }
-  .dpill .lbl { margin-right: 6px; }
-  .dpill button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line2); background: var(--dcard); cursor: pointer; font: 500 15px var(--font); color: var(--text); display: grid; place-items: center; }
-  .dpill button:hover { background: var(--sel); }
-  .dpill output { min-width: 22px; text-align: center; font: 600 14px var(--font); color: var(--text); }
   #rightctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 2px; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 
   /* cards */
@@ -125,7 +156,7 @@
   .card.libbox .lt em { font: 600 9.5px var(--font); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .card.libbox .lt b { font: 500 12.5px var(--mono); color: var(--text); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card.libbox.sel { border-style: solid; border-color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, var(--dbg)); }
-  #edges .lk { color: var(--edge); }
+  :is(#edges, .edges) .lk { color: var(--edge); }
   .card.pill.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
   .card .l0 { display: flex; align-items: center; gap: 6px; height: 16px; min-width: 0; }
   .card .tag { flex: none; font: 600 9.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
@@ -136,20 +167,20 @@
   .card .loc { font: 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
   .card.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--card)); box-shadow: inset 3px 0 0 var(--c), 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
   /* a clicked node: its links take its colour */
-  #edges .lk.hot .ln { stroke: var(--c); stroke-width: 2.2; } #edges .lk.hot .head { fill: var(--c); } #edges .lk.hot .ord circle { stroke: var(--c); }
+  :is(#edges, .edges) .lk.hot .ln { stroke: var(--c); stroke-width: 2.2; } :is(#edges, .edges) .lk.hot .head { fill: var(--c); }
   .card.in { animation: cardin .3s ease-out; } .card.out { opacity: 0; transition: opacity .18s; pointer-events: none; } @keyframes cardin { from { opacity: 0; } }
-  #edges .lk .ln { fill: none; stroke: var(--edge); stroke-width: 1.3; transition: opacity .15s, stroke .15s; }
-  #edges .lk .ln.maybe { stroke-dasharray: 5 4; } #edges .lk .ln.un { stroke: var(--amber); opacity: .6; }
-  #edges .head { fill: var(--edge); }
-  #edges .ord circle { fill: var(--bg); stroke: var(--line2); } #edges .ord text { fill: var(--muted); font: 600 9.5px var(--mono); text-anchor: middle; }
+  :is(#edges, .edges) .lk .ln { fill: none; stroke: var(--edge); stroke-width: 1.3; transition: opacity .15s, stroke .15s; }
+  :is(#edges, .edges) .lk .ln.maybe { stroke-dasharray: 5 4; } :is(#edges, .edges) .lk .ln.un { stroke: var(--amber); opacity: .6; }
+  :is(#edges, .edges) .head { fill: var(--edge); }
+
 
 
   /* API routes in the sidebar */
-  .rr { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+  .rr { --ln: 20px; display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
   .rg { display: flex; justify-content: space-between; gap: 10px; padding: 14px 10px 5px; font: 500 12px var(--font); color: var(--muted); } .rg:first-child { padding-top: 4px; } .rg span { font: 11px/18px var(--mono); color: var(--faint); }
   .rr:hover { background: var(--hover); } .rr.sel { background: var(--sel); }
-  .rr .mth { flex: none; width: 52px; text-align: center; padding: 2px 0; border-radius: 6px; font: 700 10.5px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
-  .rr .rp { min-width: 0; } .rr .rp b { display: block; font: 600 12.5px var(--mono); overflow-wrap: anywhere; color: var(--text); }
+  .rr .mth { flex: none; width: 52px; text-align: center; border-radius: 6px; font: 700 10.5px/var(--ln) var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .rr .rp { min-width: 0; } .rr .rp b { display: block; font: 600 12.5px/var(--ln) var(--mono); overflow-wrap: anywhere; color: var(--text); }
   .rr .rp span { display: block; font: 11.5px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rr.sel .rp b { font-weight: 700; }
 
@@ -164,7 +195,12 @@
   .aroute .go { color: var(--muted); font-size: 18px; text-align: right; }
 
   /* runs: one row per call of a route */
-  #runs { display: none; position: absolute; inset: 0; overflow: auto; padding: 12px 16px 48px; background: var(--dbg); } body.rv #runs { display: block; } body.rv #overview, body.rv #inventory { display: none; }
+  #runs { display: none; position: absolute; inset: 0; overflow: auto; padding: calc(.75 * var(--m)) var(--m) calc(3 * var(--m)); background: var(--dbg); } body.rv #runs { display: block; } body.rv #overview, body.rv #inventory { display: none; }
+  #mapv { display: none; position: absolute; inset: 0; padding: 0 var(--m) var(--m); gap: var(--m); background: var(--dbg); }
+  #mapv .mside { flex: none; width: calc(var(--lw) - var(--m)); overflow: auto; padding: 14px 10px 16px; background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); } #mapv .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  body.mv #mapv { display: flex; } body.mv #overview, body.mv #inventory, body.mv #runs { display: none; }
+  #mapv .mside h2 { margin: 2px 10px 8px; font: 500 26px/1.3 var(--font); } #mapv .marea { flex: 1; min-height: 0; background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; } #mapv .xrow { height: 100%; } #mapv .inone { padding: 20px; } #mapv .xrow[hidden] { display: none; }
+  .card .erx { position: absolute; right: 8%; bottom: calc(100% - 4px); height: 18px; padding: 0 7px; border-radius: 9px; background: #ef4444; color: #fff; font: 600 10.5px/18px var(--font); max-width: 100px; overflow: hidden; text-overflow: ellipsis; } .xw .card.pill:has(.erx) { overflow: visible; }
   .rtable { background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
   .runrow { display: grid; grid-template-columns: 92px minmax(160px, 1.1fr) minmax(110px, 1.1fr) 52px minmax(120px, 1.2fr) minmax(130px, 1fr) minmax(180px, 1.3fr) 72px; gap: 20px; padding: 0 18px; height: 44px; box-sizing: border-box; border-top: 1px solid var(--line); align-items: center; cursor: pointer; }
   .runrow > div { min-width: 0; } .runrow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -185,22 +221,23 @@
   @media (max-width: 900px) { .xrow { flex-direction: column; height: auto; } .xg { flex: none; height: 60vh; } .xside { flex: none; border-left: 0; border-top: 1px solid var(--line); } }
   .xg { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none; background-image: radial-gradient(circle, var(--line2) 1px, transparent 1.2px); background-size: 24px 24px; } .xg.dragging { cursor: grabbing; } .xw { position: relative; transform-origin: 0 0; } .xg.glide .xw { transition: transform .24s ease-out; } @media (prefers-reduced-motion: reduce) { .xg.glide .xw { transition: none; } }
   .xctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 2px; padding: 2px; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: default; }
-  .xw > svg { position: absolute; left: 0; top: 0; } .xw > svg path { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; } .xw > svg .head { fill: color-mix(in srgb, var(--muted) 75%, transparent); stroke: none; }
-  .xw .card.file, .xw .card.libbox { cursor: grab; } .xw .card .num { animation: none; right: -13px; min-width: 26px; height: 26px; margin-top: -13px; padding: 0 6px; font-size: 12.5px; box-shadow: 0 0 0 3px var(--dcard); } .xw .card.pill .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xw > svg { position: absolute; left: 0; top: 0; } .xw > svg:not(.edges) path { fill: none; stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; } .xw > svg:not(.edges) .head { fill: color-mix(in srgb, var(--muted) 75%, transparent); stroke: none; }
+  .xw .card.file, .xw .card.libbox { cursor: grab; } .xw:not(.same) .card .num { animation: none; min-width: 26px; height: 26px; padding: 0 6px; font-size: 12.5px; box-shadow: 0 0 0 3px var(--dcard); } .xw:not(.same) .card.pill .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .xw.same .card .num { animation: none; }
   .xside .rd2 { padding: 14px 0 0; border: 0; background: none; } .xside .rmenu { gap: 6px; } .xside .rmenu .ichip { height: 28px; padding: 0 10px; font-size: 12px; } .xside .calln { padding: 14px 0 0; } .xside .calln + .rd2 { padding-top: 10px; }
   .xside .nrow:not(.two2) { grid-template-columns: 92px minmax(0, 1fr); column-gap: 10px; } .xside .nrow:not(.two2) > b { display: none; } .xside .nrow.two2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } .xside .rd2 .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 92px; } .xside .rd2 .iocard pre.val { max-height: none; }
   .rmenu { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .rmenu .ichip:disabled { opacity: .4; cursor: default; }
   .rd2 .iocard { background: var(--dcard); } .xside .iocard { background: var(--dbg) !important; } .rd2 .iocard > :first-child { border-top: 0; } .rd2 .iocard pre.val { max-height: 460px; } .rd2 .iocard .none { border-top: 0; }
-  .rd2 .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 110px; } .rd2 .fr.st { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px; } .rd2 .fr small { white-space: nowrap; text-align: right; } .rd2 .fcall { cursor: pointer; } .rd2 .fcall:hover { background: var(--hover); } .rd2 .fcall .ind { display: inline-block; }
+  .rd2 .fr { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 110px; } .rd2 .fr small { white-space: nowrap; text-align: right; } .rd2 .fcall { cursor: pointer; } .rd2 .fcall:hover { background: var(--hover); } .rd2 .fcall .ind { display: inline-block; }
   .nrow { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1.6fr); column-gap: 16px; padding: 9px 16px; border-top: 1px solid var(--line); font: 12.5px/20px var(--font); } .nrow > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nrow b { font: 500 12px/20px var(--mono); } .nrow > span { color: var(--c); font-weight: 500; } .nrow em { font-style: normal; color: var(--muted); margin-left: 6px; } .nrow.in { border-top: 0; padding-top: 2px; padding-bottom: 4px; } html[data-theme="light"] .nrow > span { color: color-mix(in srgb, var(--c) 62%, #000); }
   .jk { color: #60a5fa; } .js { color: #34d399; } .jn { color: #fb923c; } html[data-theme="light"] .jk { color: #1d4ed8; } html[data-theme="light"] .js { color: #047857; } html[data-theme="light"] .jn { color: #c2410c; }
+  .jl { display: block; padding-left: calc((var(--d) + 2) * 1ch); text-indent: calc((var(--d) + 2) * -1ch); } .jb { color: #c084fc; } html[data-theme="light"] .jb { color: #9333ea; }
   .rmore { display: block; margin: 14px auto 0; } .rfile { margin: 14px 4px 0; font: 11.5px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
   select.isearch { margin-left: auto; width: auto; max-width: 320px; }
   @media (max-width: 900px) { .runrow { grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr); } .runrow.head { display: none; } }
 
   /* inventory */
-  #inventory { display: none; position: absolute; inset: 0; overflow: auto; padding: 12px 16px 48px; background: var(--dbg); }
+  #inventory { display: none; position: absolute; inset: 0; overflow: auto; padding: calc(.75 * var(--m)) var(--m) calc(3 * var(--m)); background: var(--dbg); }
   body.inv #inventory { display: block; } body.inv #overview { display: none; }
   .ihead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; }
   .ihead h2 { margin: 0 14px 0 0; font: 400 28px var(--font); letter-spacing: -.01em; }
@@ -243,7 +280,7 @@
   body.ov #overview { display: block; } body.ov #canvas { display: none; }
   :root { --dbg: #0c0c0e; --dcard: #17171a; } html[data-theme="light"] { --dbg: #eef0f3; --dcard: #ffffff; }
   body.ov { grid-template-columns: 0 minmax(0, 1fr) 0; } body.ov #explorer, body.ov #side { display: none; }
-  body.ov #overview { padding: 12px 16px 48px; }
+  body.ov #overview { padding: calc(.75 * var(--m)) var(--m) calc(3 * var(--m)); }
   .dtitle { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; } .dtitle h2 { margin: 0; font: 400 28px var(--font); letter-spacing: -.01em; } .dtitle span { color: var(--muted); font: 13px var(--mono); }
   .drow3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
   .dcard { --k: #60a5fa; background: var(--dcard); border-radius: 22px; padding: 20px 22px; min-width: 0; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.05); border: 1px solid var(--line); }
@@ -273,7 +310,7 @@
   @media (max-width: 1150px) { .ls.cols { grid-template-columns: 1fr; } }
 
   /* ---------------------------------------------------------------- right: details */
-  #side { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; margin: 0 16px 16px 0;
+  #side { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; margin: 0 var(--m) var(--m) 0;
     background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
   #side:not(.open) { visibility: hidden; }
   #side .shead { --c: #d4d4d8; display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--line); }
@@ -305,10 +342,8 @@
   .docbox.open .rest { display: block; }
   .none { color: var(--muted); font-size: 12.5px; }
   /* a route: its title, then what goes in and, below, what comes out */
-  .rt { margin: 18px 0 0; font: 600 17px/1.35 var(--font); letter-spacing: -.005em; }
-  .rd { margin-top: 6px; color: var(--muted); font: 13px/1.55 var(--font); } .rd div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .rd.open div { display: block; white-space: pre-line; }
-  .rd code { font-size: 12px; padding: 0 4px; border-radius: 4px; background: var(--hover); }
-  .morebtn { cursor: pointer; padding: 0; border: 0; background: none; font: 500 11.5px var(--font); color: var(--text); } .morebtn:hover { text-decoration: underline; }
+  .iocard.desc { --k: #a1a1aa; } .rd { padding: 10px 16px 12px; border-top: 1px solid var(--line); font: 13px/1.55 var(--font); } .rd b { display: block; font-weight: 600; } .rd p { margin: 0; color: var(--muted); white-space: pre-line; } .rd b + p { margin-top: 4px; } .rd .chips:first-child { margin-top: 0; }
+  .rd code { font: 12px var(--mono); padding: 0 4px; border-radius: 4px; background: var(--hover); }
   .io { display: grid; gap: 12px; margin-top: 18px; }
   .iocard { --k: #60a5fa; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; min-width: 0; } .iocard.out { --k: #34d399; } .iocard.model { --k: #c084fc; } .iocard.calls { --k: #f472b6; }
   .iocard > h4 { margin: 0; padding: 0 16px; height: 42px; font: 500 14px var(--font); display: flex; align-items: center; gap: 8px; } .iocard > h4 i { width: 8px; height: 8px; border-radius: 50%; background: var(--k); flex: none; }
@@ -317,41 +352,42 @@
   .fr { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 62px; column-gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); font: 12px/20px var(--mono); }
   .fr > * { min-width: 0; overflow-wrap: anywhere; } .fr b { font-weight: 500; } .fr b i { font: 11px/1 var(--font); color: #ef4444; margin-left: 8px; } .fr b em { --c: #a1a1aa; font-style: normal; font-weight: 600; color: var(--c); margin-right: 8px; }
   .fr span { color: var(--muted); } .fr small { font-size: 11px; line-height: 20px; color: var(--faint); text-align: right; } .fr.dep b { text-decoration: line-through; }
+  .fr small:empty { display: none; } .fr:has(small:empty) > span { grid-column: 2 / -1; }      /* nothing in the third column: the second one takes its place */
   .fr .nt { grid-column: 1 / -1; font: 11.5px/17px var(--font); color: var(--faint); }
   .fr.go { cursor: pointer; } .fr.go:hover { background: var(--hover); }
   .fr a { cursor: pointer; color: #8b5cf6; font-weight: 500; } .fr a:hover { text-decoration: underline; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .chips span { padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; font: 500 11.5px var(--font); color: var(--muted); }
   /* run a route: the form, the answer, the steps */
+  .more { display: block; width: 100%; padding: 10px 16px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font: 500 12px var(--font); color: var(--text); } .more:hover { background: var(--hover); }
+  .fr.sub b { padding-left: 16px; color: var(--muted); }
+  .iocard > h4 .code { font: normal 600 12px var(--mono); color: var(--c); }
   .iocard.run { --k: #fb923c; } .iocard.err { --k: #f87171; } .iocard > h4 .sp { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
   .rf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font: 12px/20px var(--mono); }
   .rf.wide { grid-template-columns: minmax(0, 1fr); } .rf label { min-width: 0; overflow-wrap: anywhere; font-weight: 500; } .rf label i { font: 11px/1 var(--font); color: #ef4444; margin-left: 8px; } .rf label small { margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--faint); }
   .rf input, .rf select, .rf textarea { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--dbg); color: var(--text); font: 12px var(--mono); outline: none; }
   .rf textarea { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertical; display: block; } .rf input[type=file] { padding: 6px 8px; } .rf :is(input, select, textarea):focus { border-color: var(--muted); }
-  .play { flex: none; align-self: center; margin-left: auto; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: #22c55e; cursor: pointer; } .play:hover { background: #16a34a; }
-  .play svg { width: 15px; height: 15px; fill: #fff; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; } .play .b, .play.busy .a { display: none; } .play.busy .b { display: block; } .play.busy { background: #ef4444; }
-  #s-runmsg { color: #f87171; font: 12.5px/1.5 var(--font); } #s-runmsg:not(:empty) { margin-top: 14px; }
+  .play { flex: none; align-self: center; margin-left: auto; width: var(--btn); height: var(--btn); padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: #22c55e; cursor: pointer; } .play:hover { background: #16a34a; }
+  .play svg { width: 58%; height: 58%; fill: #fff; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; } .play .b, .play.busy .a { display: none; } .play.busy .b { display: block; } .play.busy { background: #ef4444; }
+  #s-runmsg { color: #f87171; font: 12.5px/1.5 var(--font); } #s-runmsg:not(:empty) { padding: 0 var(--m) var(--m); }
   .iocard pre.val { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); max-height: 320px; overflow: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } pre.val.err { color: #f87171; }
   .vl { padding: 9px 16px 0; border-top: 1px solid var(--line); font: 12px var(--mono); font-weight: 500; } .vl + pre.val { border-top: 0; padding-top: 4px; color: var(--muted); }
-  .fr.bad b, .fr.bad small { color: #f87171; } .fr b .ind { display: inline-block; }
+  .fr.bad b, .fr.bad small { color: #f87171; }
   .calln { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; } .calln button { min-width: 28px; height: 26px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line2); background: none; font: 12px var(--mono); color: var(--muted); cursor: pointer; } .calln button.on { background: var(--sel); color: var(--text); }
   /* external: the line sent something over the network during a run */
   .iocard.ext { --k: #fbbf24; } pre.code .l.l.net { background: color-mix(in srgb, #fbbf24 14%, transparent); box-shadow: inset 2px 0 0 #fbbf24; }
   pre.code .l.net::after { content: attr(data-net); margin-left: 16px; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, #fbbf24 22%, transparent); font-size: 11px; }
-  .card .ext { position: absolute; left: 14px; top: -14px; height: 18px; padding: 0 7px; border-radius: 9px; background: #fbbf24; color: #422006; font: 600 10.5px/18px var(--font); }
+  .card .ext { position: absolute; left: 6%; bottom: calc(100% - 4px); height: 18px; padding: 0 7px; border-radius: 9px; background: #fbbf24; color: #422006; font: 600 10.5px/18px var(--font); }
   .card.pill:has(.ext) { overflow: visible; }
   pre.code .l.hit { background: color-mix(in srgb, #34d399 10%, transparent); box-shadow: inset 2px 0 0 #34d399; }
   /* the path of a run */
   .card.pill[data-t] { flex-direction: column; gap: 0; } .card.pill[data-t]::after { content: attr(data-t); font: 500 10.5px/13px var(--mono); color: var(--muted); }
   .card.pill.ran { border-color: #34d399; } .card.pill.now { border-color: #fb923c; } .card.pill.bad { border-color: #f87171; } .card.pill.bad::after { color: #f87171; }
-  #world.follow .card:not(.ran, .now, .bad, .sel) { opacity: .38; } #world.follow .lk:not(.ran, .hot) { opacity: .35; }
-  .card .num { position: absolute; right: -15px; top: 50%; min-width: 32px; height: 32px; margin-top: -16px; padding: 0 8px; box-sizing: border-box; border-radius: 16px; display: grid; place-items: center; white-space: nowrap;
+  .card .num { position: absolute; left: 100%; top: 50%; translate: -50% -50%; min-width: 32px; height: 32px; padding: 0 8px; box-sizing: border-box; border-radius: 16px; display: grid; place-items: center; white-space: nowrap;
     background: linear-gradient(160deg, #34d399, #059669); color: #fff; box-shadow: 0 0 0 3px var(--bg); font: 700 15px/1 var(--mono); animation: numin .28s cubic-bezier(.3, 1.5, .5, 1); z-index: 1; }
   .card.pill:has(.num) { overflow: visible; }
   .card.now .num { background: linear-gradient(160deg, #fb923c, #ea580c); } .card.bad .num { background: linear-gradient(160deg, #f87171, #dc2626); }
   @keyframes numin { from { transform: scale(0); } } @media (prefers-reduced-motion: reduce) { .card .num { animation: none; } }
-  #world.follow .ord { display: none; }      /* the order in the code gives way to the order of the run */
-  .fr.st { position: relative; padding-left: 46px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 56px; } .fr.st .n { font-style: normal; position: absolute; left: 16px; color: #10b981; font: normal 700 12px/20px var(--mono); } .fr.st.bad .n { color: #f87171; }
-  #edges .lk.ran .ln { stroke: #34d399; stroke-width: 2; } #edges .lk.ran .head { fill: #34d399; }
+  :is(#edges, .edges) .lk.ran:not(.hot) .ln { stroke: #34d399; stroke-width: 2; } :is(#edges, .edges) .lk.ran:not(.hot) .head { fill: #34d399; }
   .about { margin: -6px 0 18px; color: var(--muted); font: 13px/1.6 var(--font); } .about b { color: var(--text); font-weight: 600; } .about div + div { margin-top: 2px; }
   pre.code { margin: 0; padding: 12px 14px 12px 0; border-radius: var(--r); background: #0a0a0c; border: 1px solid var(--line); overflow: auto; max-height: 60vh;
     font: 12px/1.6 var(--mono); counter-reset: ln var(--start, 0); }
@@ -365,10 +401,7 @@
 </head>
 <body>
 <header id="topbar">
-  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="runs">Runs</button><button data-view="inventory">Inventory</button></nav>
-  <div id="depthctl" class="exonly">
-    <span class="dpill"><span class="lbl">Depth</span><button data-step="down:-1" title="Fewer levels">−</button><output id="downv">1</output><button data-step="down:1" title="More levels">+</button></span>
-  </div>
+  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="map">Map</button><button data-view="runs">Runs</button><button data-view="inventory">Inventory</button></nav>
   <div class="push">
     <button class="rbtn" id="theme-toggle" title="Switch light / dark mode">
       <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -379,6 +412,7 @@
 
 <aside id="explorer">
   <div class="xhead">
+    <button type="button" id="to-doc" title="Route details" aria-label="Route details"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <label class="xsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="search" placeholder="Filter routes" autocomplete="off" spellcheck="false" /></label>
   </div>
   <div id="tree"></div>
@@ -397,6 +431,7 @@
   <div id="overview"></div>
   <div id="inventory"></div>
   <div id="runs"></div>
+  <div id="mapv"></div>
 </main>
 
 <aside id="side"><div class="shead"><button class="btn icon back" id="s-back" title="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="dot"></span><div><h2 id="s-title"></h2><div class="sub" id="s-sub"></div></div><button class="btn icon close" id="s-close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sbody" id="s-body"></div></aside>
@@ -439,8 +474,6 @@ $("#theme-toggle").onclick = () => { const t = document.documentElement.dataset.
 const ITEM = (n) => n && ["module", "main", "class", "function", "method", "library"].includes(n.kind);
 const FLOW = new Set(["calls", "instantiates", "passes", "returns", "overridden_by", "registers", "implicit", "into_library", "library_runs", "in_memory", "wrapped_by"]);      // the last two: read from the objects of the started app
 const SURE = new Set(["calls", "instantiates", "into_library"]);
-const LIBM = {};                 // caller>box -> the library methods it calls on the object, e.g. ["astream", "aget_state"]
-for (const e of G.edges) if (e.kind === "into_library") LIBM[e.source + ">" + e.target] = [...new Set(e.sites.map((x) => (x.text || "").split(".").pop()))];           // drawn solid; the others (handed over, returned, override) dashed
 const toItem = (id) => { const t = N[id]; if (!t) return null; if (t.kind === "class") return N[id + ".__init__"] ? id + ".__init__" : id; return ITEM(t) ? id : null; };
 const OUTI = {}, INI = {};
 {
@@ -465,54 +498,57 @@ const renderTree = () => renderRoutes();
 $("#tree").addEventListener("click", (e) => {
   const pl = e.target.closest("[data-run]");
   if (pl) return play(pl.dataset.run);
+  const ex = e.target.closest("[data-ex]"); if (ex) return void ex.closest(".ex").classList.toggle("alt", !!ex.dataset.ex);
+  const more = e.target.closest(".more");
+  if (more) { const el = more.previousElementSibling, n = el.children.length; el.hidden = !el.hidden; more.textContent = el.hidden ? `Show ${n.toLocaleString()} more` : "Show less"; return; }
+  if (inPanel(e)) return;
   const rt = e.target.closest("[data-route]");
-  if (rt) openRoute(rt.dataset.route);
+  if (rt) apiRoute === rt.dataset.route ? foldRow() : openRow(rt.dataset.route);
 });
+$("#tree").addEventListener("input", (e) => { if (e.target.dataset.f && e.target.type !== "file") (FORM[apiRoute] ||= {})[e.target.dataset.f] = e.target.value; });
+$("#tree").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.f && (e.metaKey || e.ctrlKey || e.target.tagName === "INPUT")) { e.preventDefault(); play(apiRoute); } });
+$("#tree").addEventListener("toggle", (e) => { const k = e.target.open && e.target.querySelector(":scope > .kids[data-refs]:empty"); if (!k) return;
+  const refs = JSON.parse(k.dataset.refs); k.innerHTML = refs.map((f) => (refs.length > 1 ? `<div class="st">${esc(refName(f))}</div>` : "") + schemaFields({ $ref: f })).join(""); }, true);
+$("#tree").addEventListener("submit", (e) => e.preventDefault());
+const slide = (el, back) => el.animate([{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }, { height: `${el.offsetHeight}px`, opacity: 1 }], { duration: 220, easing: "cubic-bezier(.3, 0, .2, 1)", direction: back ? "reverse" : "normal", fill: back ? "forwards" : "none" }).finished;
+function openRow(id) { apiRoute = id; renderTree(); const el = $("#tree .rbody"); if (el && !still.matches) slide(el); }
+async function foldRow() { const el = $("#tree .rbody"), id = apiRoute; if (el && !still.matches && !document.hidden) await slide(el, true); if (apiRoute === id) { apiRoute = null; renderTree(); } }
+function setBig(on) {              // the routes: one big card, or the side bar next to the graph; the card moves from one place to the other
+  const el = $("#explorer"), was = document.body.classList.contains("apidoc"); if (was === on) return;
+  const box = () => { const b = el.getBoundingClientRect(); return { position: "fixed", margin: 0, left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` }; }, from = box();
+  document.body.classList.toggle("apidoc", on); const to = box();
+  if (!still.matches && !document.hidden && parseFloat(from.width) && parseFloat(to.width)) el.animate([from, to], { duration: 420, easing: "cubic-bezier(.5, 0, .2, 1)" });
+}
 $("#search").addEventListener("input", renderTree);
+$("#to-doc").onclick = () => {    // from a run back to the page of its route; what was typed stays
+  closeSide(); if (!apiRoute && RUN) { apiRoute = RUN.route; renderTree(); }
+  setBig(true); $("#tree .ropen")?.scrollIntoView({ block: "start" });
+};
 
 // ------------------------------------------------------------------ center: the flow of the selected item
 const canvas = $("#canvas"), world = $("#world"), svg = $("#edges");
-let view = { x: 0, y: 0, k: 1 }, depthDown = Math.max(1, +(localStorage.getItem("cba-down") ?? 3));
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let view = { x: 0, y: 0, k: 1 };
 const apply = () => (world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`);
 let drag = null, dragged = false;
 canvas.addEventListener("mousedown", (e) => { if (e.target.closest(".card")) return; settle(); dragged = false; drag = { x: e.clientX - view.x, y: e.clientY - view.y }; canvas.classList.add("dragging"); });
-addEventListener("mousemove", (e) => { if (!drag) return; dragged ||= Math.hypot(e.movementX, e.movementY) > 1; view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; apply(); });
+addEventListener("mousemove", (e) => { if (!drag) return; if (Math.hypot(e.movementX, e.movementY) > 1) { dragged = true; hold(); } view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; apply(); });
 addEventListener("mouseup", () => { drag = null; canvas.classList.remove("dragging"); });
-canvas.addEventListener("click", (e) => { if (dragged || !lit || e.target.closest(".card, #rightctl")) return; lit = false; current = apiRoute; closeSide(); renderFlow(false); });
-canvas.addEventListener("wheel", (e) => { e.preventDefault(); settle();
+canvas.addEventListener("click", (e) => { if (dragged || !lit || e.target.closest(".card, #rightctl")) return; lit = false; current = "api"; closeSide(); renderFlow(false); });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); hold();
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   const k = Math.min(2.5, Math.max(0.15, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
   view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k; apply(); }, { passive: false });
-const zoomBy = (f) => { settle(); const cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2, k = Math.min(2.5, Math.max(0.15, view.k * f));
+const zoomBy = (f) => { hold(); const cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2, k = Math.min(2.5, Math.max(0.15, view.k * f));
   view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k; apply(); };
 $("#zin").onclick = () => zoomBy(1.2); $("#zout").onclick = () => zoomBy(1 / 1.2); $("#zfit").onclick = () => moveTo(camera());
 addEventListener("resize", () => { if (shown) { settle(); shown.width = canvas.clientWidth; view = camera(); apply(); } });
 
-// The graph of a route stays the same while it is explored: the route on the left, then depthDown levels of what it runs,
-// plus the callees of every node opened by a click. A change slides the cards to their new place and moves the camera.
-let RUN = null;                  // the last run: {route, steps, nodes: node -> what to show on its card, links, response}
+// The graph is the last run and nothing else: one card for each function, drawn in the order they started. Nothing is read from the code.
+let RUN = null;                  // the last run: {route, steps, nodes: node -> what to show on its card, in the order they started, links: "a>b" -> {a, b}, response}
 let lit = false;                 // a node was clicked: its links stand out
-let shown = null;                // what is drawn: {route, pos, links, order, box}
-const opened = new Set(), els = new Map();       // nodes opened beyond the depth; card elements by node
-function routeGraph() {
-  const dist = new Map([[apiRoute, 0]]), links = [], q = [apiRoute];
-  for (let i = 0; i < q.length; i++) { const x = q[i], d = dist.get(x);
-    if (d >= depthDown && !opened.has(x)) continue;
-    for (const l of OUTI[x] || []) { links.push(l); if (!dist.has(l.b)) { dist.set(l.b, d + 1); q.push(l.b); } } }
-  return { dist, links };
-}
-function pathFrom(route, id) {     // the shortest chain of nodes from a route to a node, or null
-  const from = new Map([[route, null]]), q = [route];
-  for (let i = 0; i < q.length && !from.has(id); i++) for (const l of OUTI[q[i]] || []) if (!from.has(l.b)) { from.set(l.b, q[i]); q.push(l.b); }
-  if (!from.has(id)) return null;
-  const out = []; for (let x = from.get(id); x; x = from.get(x)) out.push(x);
-  return out;
-}
-function bring(id) {               // make a node part of the graph: open the way to it, on another route when needed
-  let p = pathFrom(apiRoute, id);
-  if (!p) for (const r of API.routes) if ((p = pathFrom(r.id, id))) { apiRoute = r.id; opened.clear(); renderTree(); break; }
-  if (p && !routeGraph().dist.has(id)) p.forEach((x) => opened.add(x));
-}
+let shown = null;                // what is drawn: {run, pos, links, box}
+const els = new Map();           // card elements by node
 function camera() {               // the whole graph, centred in the space left by the panel
   const L = 28, R = canvas.clientWidth - 28, T = 28, B = canvas.clientHeight - 64, b = shown.box;
   const k = Math.min(1.1, Math.max(0.15, Math.min((R - L) / b.w, (B - T) / b.h)));
@@ -524,47 +560,38 @@ function keepInView() {           // nothing opened or closed: the view stays as
   const at = (p, size, v, from, to) => (p * k + v < from ? from - p * k : (p + size) * k + v > to ? to - (p + size) * k : v);
   return { k, x: at(c.x, CW, view.x, 20, canvas.clientWidth - 20), y: at(c.y, CH, view.y, 24, canvas.clientHeight - 64) };
 }
-const light = () => {
-  const on = RUN?.route === apiRoute;
-  world.classList.toggle("follow", on);
-  for (const [id, el] of els) {
-    el.classList.toggle("sel", id === current);
-    const w = on && RUN.nodes.get(id);
-    for (const c of ["ran", "now", "bad"]) el.classList.toggle(c, w?.state === c);
-    w?.text ? (el.dataset.t = w.text) : delete el.dataset.t;
-    const no = w?.no || ""; let b = el.querySelector(".num");
-    if (!no) b?.remove(); else { if (!b) { b = document.createElement("span"); b.className = "num"; el.append(b); } if (b.textContent !== no) b.textContent = no; }
-    if (NET[id] && !el.querySelector(".ext")) { const x = document.createElement("span"); x.className = "ext"; x.textContent = "External"; el.append(x); }
-  }
-};
+function dress(el, id, run) {     // what a run adds to a card: its state, its time, its number, a call to the outside
+  const w = run?.nodes.get(id);
+  for (const c of ["ran", "now", "bad"]) el.classList.toggle(c, w?.state === c);
+  w?.text ? (el.dataset.t = w.text) : delete el.dataset.t;
+  const put = (cls, text) => { let b = el.querySelector(`.${cls}`); if (!text) return b?.remove(); if (!b) { b = document.createElement("span"); b.className = cls; el.append(b); } if (b.textContent !== text) b.textContent = text; };
+  put("num", w?.no || ""); put("ext", run?.ext.has(id) ? "External" : "");
+}
+const light = () => { for (const [id, el] of els) { el.classList.toggle("sel", id === current); dress(el, id, RUN); } };
 const pulse = (el = els.get(current)) => {
   if (!el || still.matches || el.getAnimations().some((a) => a.id === "pulse")) return;
   el.animate([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { id: "pulse", duration: 260, easing: "ease-out" });
 };
-let motion = null;               // the running move: {raf, pos (cards now), end()}
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-const settle = () => { if (motion) { cancelAnimationFrame(motion.raf); motion = null; drawAt(shown.pos); } };      // cards at their place, camera as is
+let motion = null;               // the running move of the camera: {raf}
+const settle = () => { if (motion) { cancelAnimationFrame(motion.raf); motion = null; } };
+const hold = () => { settle(); if (RUN && !RUN.done) RUN.held = true; };      // the user moved the view while it is drawn: it is theirs
 function drawAt(pos) {
   for (const [id, p] of pos) { const st = els.get(id).style; st.left = p.x + "px"; st.top = p.y + "px"; }
   svg.innerHTML = edgesHtml(pos);
 }
-function moveTo(to, from = null) { // camera to `to`; cards from their old place when it changed
-  if (motion) { from ||= motion.pos; cancelAnimationFrame(motion.raf); motion = null; }
-  const end = shown.pos, moves = from && [...end].some(([id, p]) => { const f = from.get(id); return f && (Math.abs(f.x - p.x) > 0.5 || Math.abs(f.y - p.y) > 0.5); });
-  if (still.matches || document.hidden) { view = to; apply(); drawAt(end); return; }
+function moveTo(to) {            // zoom and centre move together, so the view glides
+  if (motion) { cancelAnimationFrame(motion.raf); motion = null; }
+  if (still.matches || document.hidden) { view = to; apply(); return; }
   const a = { ...view }, W = canvas.clientWidth / 2, H = canvas.clientHeight / 2, t0 = performance.now(), MS = 480;
   const mid = (v) => [(W - v.x) / v.k, (H - v.y) / v.k], [ax, ay] = mid(a), [bx, by] = mid(to);
-  if (!moves) drawAt(end);
   const step = (now) => {
-    const t = Math.min(1, Math.max(0, (now - t0) / MS)), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-    const k = a.k * (to.k / a.k) ** e;                          // zoom and centre move together, so the view glides
+    const t = Math.min(1, Math.max(0, (now - t0) / MS)), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, k = a.k * (to.k / a.k) ** e;
     view = { k, x: W - (ax + (bx - ax) * e) * k, y: H - (ay + (by - ay) * e) * k }; apply();
-    if (moves) { motion.pos = new Map([...end].map(([id, p]) => { const f = from.get(id) || p; return [id, { x: f.x + (p.x - f.x) * e, y: f.y + (p.y - f.y) * e }]; })); drawAt(motion.pos); }
     if (t < 1) motion.raf = requestAnimationFrame(step); else { motion = null; view = to; apply(); }
   };
-  motion = { pos: moves ? from : end, raf: 0 }; motion.raf = requestAnimationFrame(step);
+  motion = { raf: requestAnimationFrame(step) };
 }
-const CW = 230, CH = 44, GAP = 90, DY = 12;
+const CW = 230, CH = 44, GAP = 90, DY = 18;
 const TAG = { function: "fn", method: "method", class: "class", module: "module", main: "main", run: "route" };
 const mctx = document.createElement("canvas").getContext("2d");
 const tw = (t, font) => { mctx.font = font; return mctx.measureText(t).width; };
@@ -584,46 +611,42 @@ function card(id) {         // a pill: the function's name(), a file's name, a c
   const text = FN(n) ? `${n.name}()` : n.kind === "class" ? n.name : n.kind === "main" ? `${n.file.split("/").pop()} · __main__` : n.kind === "run" ? n.name : n.file.split("/").pop();
   return `<div class="card pill${file ? " file" : ""}" data-id="${esc(id)}" style="--c:${q.c};width:${CW}px;height:${CH}px"><span class="nm">${wrapName(text)}</span></div>`;
 }
-function edgesHtml(pos) {
-  const { links, order } = shown, seen = new Set(), paths = [];
-  const curve = (a, b) => { const x0 = a.x + CW, y0 = a.y + CH / 2, x1 = b.x, y1 = b.y + CH / 2, m = Math.max(36, (x1 - x0) / 2);
-    return `M${x0},${y0} C${x0 + m},${y0} ${x1 - m},${y1} ${x1},${y1}`; };
-  for (const l of links) { const k = l.a + ">" + l.b; if (seen.has(k)) continue; seen.add(k);
-    const a = pos.get(l.a), b = pos.get(l.b), o = order.get(k);
-    const hot = lit && (l.a === current || l.b === current) && pos.has(current), c = hot ? cardParts(current).c : "";
-    const ran = RUN?.route === apiRoute && RUN.links.has(k);
-    paths.push(`<g class="lk${hot ? " hot" : ""}${ran ? " ran" : ""}"${hot ? ` style="--c:${c}"` : ""} data-a="${esc(l.a)}" data-b="${esc(l.b)}"><path class="ln${l.sure ? "" : " maybe"}" d="${curve(a, b)}"/><path class="head" d="M${b.x},${b.y + CH / 2} l-7,-4 l0,8 z"/>${o ? `<g class="ord"><circle cx="${b.x - 16}" cy="${b.y + CH / 2}" r="8"/><text x="${b.x - 16}" y="${b.y + CH / 2 + 3.5}">${o}</text></g>` : ""}</g>`);
-  }
-  return paths.join("");
+function edgesHtml(pos, links = shown.links, at = lit && pos.has(current) ? current : null) {
+  const mid = CH / 2;
+  return links.map((l) => {
+    const a = pos.get(l.a), b = pos.get(l.b), hot = at && (l.a === at || l.b === at);
+    let d, tip = `M${b.x},${b.y + mid} l-7,-4 l0,8 z`;
+    if (l.a === l.b) { d = `M${a.x + CW - 46},${a.y} c0,-28 -50,-28 -50,-5`; tip = `M${a.x + CW - 96},${a.y} l-4,-7 l8,0 z`; }      // it called itself
+    else if (b.x > a.x) { const m = Math.max(36, (b.x - a.x - CW) / 2); d = `M${a.x + CW},${a.y + mid} C${a.x + CW + m},${a.y + mid} ${b.x - m},${b.y + mid} ${b.x},${b.y + mid}`; }
+    else { const x0 = a.x === b.x ? a.x + CW : a.x, m = a.x === b.x ? 64 : -44; d = `M${x0},${a.y + mid} C${x0 + m},${a.y + mid} ${b.x + CW + 64},${b.y + mid} ${b.x + CW + 6},${b.y + mid}`; tip = `M${b.x + CW},${b.y + mid} l7,-4 l0,8 z`; }      // back to a card on the left, or in the same column
+    return `<g class="lk ran${hot ? " hot" : ""}"${hot ? ` style="--c:${cardParts(at).c}"` : ""}><path class="ln" d="${d}"/><path class="head" d="${tip}"/></g>`;
+  }).join("");
 }
-function layout() {
-  const { dist, links } = routeGraph(), cols = [];
-  for (const [k, d] of dist) (cols[d] ||= []).push(k);
-  // call order: each forward link is numbered among its caller's calls, in source-line order
-  const order = new Map(), drawn = new Set(links);
-  for (const [k, d] of dist) if (N[k]?.kind !== "library") (OUTI[k] || []).filter((l) => drawn.has(l) && dist.get(l.b) === d + 1).forEach((l, i) => order.set(l.a + ">" + l.b, i + 1));
-  const pos = new Map();
-  cols.forEach((ids, d) => {
-    const key = (k) => { const ls = links.filter((l) => l.b === k && dist.get(l.a) === d - 1), ys = ls.map((l) => pos.get(l.a).y);
-      return (ys.length ? ys.reduce((t, y) => t + y, 0) / ys.length : 0) + Math.min(99, ...ls.map((l) => order.get(l.a + ">" + l.b) || 99)) * 0.01; };
-    const kv = new Map(ids.map((k) => [k, key(k)])); ids.sort((a, b) => kv.get(a) - kv.get(b));
-    const h = ids.length * (CH + DY) - DY;
-    ids.forEach((k, i) => pos.set(k, { x: d * (CW + GAP), y: -h / 2 + i * (CH + DY) }));
-  });
+// Left to right: who called whom. Top to bottom: the order they started. A card gets its place when it appears, next to the one that
+// called it first and under what is already in its column, and never moves after that.
+function layout(run = RUN) {
+  const links = [...run.links.values()], pos = run.pos;
+  for (const id of run.nodes.keys()) if (!pos.has(id)) {
+    const by = pos.get(run.first.get(id)), d = by ? by.d + 1 : 0, y = Math.max(run.free[d] ?? 0, by ? by.y : 0);
+    pos.set(id, { x: d * (CW + GAP), y, d }); run.free[d] = y + CH + DY;
+  }
   const ps = [...pos.values()], y = Math.min(...ps.map((p) => p.y)) - 24;
-  return { route: apiRoute, pos, links, order, box: { x: -20, y, w: Math.max(...ps.map((p) => p.x)) + CW + 40, h: Math.max(...ps.map((p) => p.y)) + CH + 24 - y } };
+  return { run, pos, links, box: { x: -20, y, w: Math.max(...ps.map((p) => p.x)) + CW + 40, h: Math.max(...ps.map((p) => p.y)) + CH + 24 - y } };
+}
+function follow() {              // while it is drawn: the camera stays still, and steps back only when a card would be out of sight
+  const b = shown.box, W = canvas.clientWidth - 30, H = canvas.clientHeight - 70, c = RUN.cam;
+  if (c && (b.x + b.w) * c.k + c.x <= W && (b.y + b.h) * c.k + c.y <= H) return null;
+  const room = c ? 1.15 : 1, k = Math.max(0.15, Math.min(c ? c.k : 0.9, (W - 30) / (b.w * room), (H - 40) / (b.h * room)));
+  return (RUN.cam = { k, x: 30 - b.x * k, y: 40 - b.y * k });
 }
 function renderFlow(move = true) {
   $("#fnote").textContent = "";
   document.body.classList.toggle("ov", !current);
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === (current ? "api" : "overview")));
-  if (!current) { settle(); shown = null; world.querySelectorAll(".card").forEach((c) => c.remove()); els.clear(); svg.innerHTML = ""; renderOverview(); return; }
-  const before = shown?.route === apiRoute ? new Map(motion ? motion.pos : shown.pos) : null;
-  const was = shown;
-  shown = layout();
-  shown.width = canvas.clientWidth;
-  // the panel or some nodes opened or closed: show the whole graph again
-  const changed = !was || was.width !== shown.width || was.pos.size !== shown.pos.size || [...shown.pos.keys()].some((id) => !was.pos.has(id));
+  if (!current || !RUN) { settle(); shown = null; world.querySelectorAll(".card").forEach((c) => c.remove()); els.clear(); svg.innerHTML = ""; if (!current) renderOverview(); return; }
+  const before = shown?.run === RUN;
+  const wide = shown?.width;
+  shown = layout(); shown.width = canvas.clientWidth;
   for (const [id, el] of els) if (!shown.pos.has(id)) { els.delete(id); if (before) { el.classList.add("out"); setTimeout(() => el.remove(), 180); } else el.remove(); }
   for (const id of shown.pos.keys()) {          // a card is replaced only when what it shows has changed
     const html = card(id), el = els.get(id);
@@ -631,28 +654,18 @@ function renderFlow(move = true) {
     const t = document.createElement("template"); t.innerHTML = html; const c = t.content.firstElementChild; c.html = html;
     if (el) el.replaceWith(c); else { c.classList.add("in"); world.append(c); }
     els.set(id, c);
-    if (before && !before.has(id)) { const l = shown.links.find((x) => x.b === id && before.has(x.a)); if (l) before.set(id, before.get(l.a)); }   // a new card comes out of its caller
   }
   light();
-  if (before) { if (move || changed) moveTo(changed ? camera() : keepInView(), before); else if (!motion) drawAt(shown.pos); }
-  else { if (motion) { cancelAnimationFrame(motion.raf); motion = null; } view = camera(); apply(); drawAt(shown.pos); }
+  drawAt(shown.pos);
+  if (!before) { if (motion) { cancelAnimationFrame(motion.raf); motion = null; } view = RUN.done || RUN.nodes.size > 1 ? camera() : follow(); RUN.cam ||= view; apply(); }
+  else if (!RUN.done) { const to = !RUN.held && follow(); if (to) moveTo(to); }
+  else if (!RUN.fit || wide !== shown.width) { if (RUN.fit || !RUN.held) moveTo(camera()); RUN.fit = true; }      // drawn: the whole graph
+  else if (move) moveTo(keepInView());
 }
 world.addEventListener("mouseover", (e) => { const c = e.target.closest(".card[data-id]"); if (c && !drag && !c.contains(e.relatedTarget)) pulse(c); });
 world.addEventListener("click", (e) => { const c = e.target.closest(".card[data-id]"); if (!c || !N[c.dataset.id]) return;
-  document.body.classList.add("side-open");                 // opened first, so the camera knows the space left
+  if (!N[c.dataset.id].entry) document.body.classList.add("side-open");                 // opened first, so the camera knows the space left
   lit = true; select(c.dataset.id); pulse(); });
-function syncTabs() {
-  $("#downv").textContent = depthDown;
-}
-$("#depthctl").addEventListener("click", (e) => {
-  const st = e.target.closest("[data-step]"); if (!st) return;
-  depthDown = Math.max(1, Math.min(8, depthDown + +st.dataset.step.split(":")[1]));
-  opened.clear(); if (current !== apiRoute) bring(current);
-  localStorage.setItem("cba-down", depthDown);
-  syncTabs(); renderFlow();
-});
-syncTabs();
-
 // ------------------------------------------------------------------ overview: dashboard
 const ICON = {
   fn: '<path d="M8 4c-2 0-3 1-3 3v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3"/>',
@@ -900,45 +913,52 @@ async function loadApi() {
   }
 }
 async function showApi() {
-  document.body.classList.remove("inv", "api", "rv");
+  const here = !document.body.classList.contains("ov");
+  document.body.classList.remove("inv", "api", "rv", "mv");
   await loadApi();
-  apiMode = true;
-  openRoute(apiRoute || API.routes[0].id);
+  apiMode = true; current = "api"; lit = false; closeSide();
+  setBig(here || !RUN); renderTree(); renderFlow();      // pressed again: back to the big card
 }
-function openRoute(id) {
-  lit = false;
-  apiRoute = id;
-  select(id);
+async function openRoute(id) {
+  await loadApi(); document.body.classList.remove("inv", "api", "rv", "mv");
+  apiMode = true; current = "api"; lit = false; apiRoute = id; closeSide();
+  setBig(RUN?.route !== id); renderTree(); renderFlow();
 }
-function renderRoutes() {
-  const q = $("#search").value.trim().toLowerCase();
-  const list = (API?.routes || []).filter((r) => !q || `${r.method} ${r.full_path} ${r.file} ${r.docs.tags.join(" ")}`.toLowerCase().includes(q));
-  const row = (r) => {
-    const sc = r.handler && M.S[r.handler];
-    return `<div class="rr${r.id === apiRoute ? " sel" : ""}" data-route="${esc(r.id)}"><span class="mth" style="--c:${MCOLOR[r.method] || "#a1a1aa"}">${esc(r.method)}</span>`
-      + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span>${sc ? esc(sc.name) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span>${LIVE.live && r.method !== "WEBSOCKET" ? `<button class="play" data-run="${esc(r.id)}"><svg viewBox="0 0 24 24"><path class="a" d="M8 5.5v13l11-6.5z"/><path class="b" d="M7 7h10v10H7z"/></svg></button>` : ""}</div>`;
-  };
+const playBtn = (r) => `<button type="button" class="play" data-run="${esc(r.id)}"><svg viewBox="0 0 24 24"><path class="a" d="M8 5.5v13l11-6.5z"/><path class="b" d="M7 7h10v10H7z"/></svg></button>`;
+function grouped(list, row) {
   // grouped by first tag, in the order the app declares them; no headings when nothing is tagged
-  const declared = (API?.routers || []).flatMap((o) => (Array.isArray(o.about?.openapi_tags) ? o.about.openapi_tags : []).map((t) => t.name));
-  const groups = new Map(declared.map((t) => [t, []]));
+  const declared = (API?.routers || []).flatMap((o) => (Array.isArray(o.about?.openapi_tags) ? o.about.openapi_tags : []));
+  const groups = new Map(declared.map((t) => [t.name, []])), says = new Map(declared.map((t) => [t.name, t.description]));
   for (const r of list) { const t = r.docs.tags[0] || ""; (groups.get(t) || groups.set(t, []).get(t)).push(r); }
   const tagged = (API?.routes || []).some((r) => r.docs.tags.length), shownGroups = [...groups].filter(([, l]) => l.length).sort(([a], [b]) => !a - !b);
-  $("#tree").innerHTML = shownGroups.map(([t, l]) => (tagged ? `<div class="rg">${esc(t || "No tag")}<span>${l.length}</span></div>` : "") + l.map(row).join("")).join("") || `<div class="xnote">Nothing matches.</div>`;
+  return shownGroups.map(([t, l]) => (tagged ? `<div class="rg">${esc(t || "No tag")}${says.get(t) ? `<em>${esc(says.get(t))}</em>` : ""}<span>${l.length}</span></div>` : "") + l.map(row).join("")).join("") || `<div class="xnote">Nothing matches.</div>`;
+}
+// the title someone wrote; without one, FastAPI makes it from the function's name, which says nothing more
+const titleOfRoute = (r) => { const h = r.handler && M.S[r.handler], t = r.docs.summary || ""; return h && t.toLowerCase() === h.name.replace(/_/g, " ").toLowerCase() ? "" : t; };
+function renderRoutes() {
+  const q = $("#search").value.trim().toLowerCase();
+  const list = (API?.routes || []).filter((r) => !q || `${r.method} ${r.full_path} ${r.file} ${r.docs.tags.join(" ")} ${r.docs.summary}`.toLowerCase().includes(q));
+  const bar = (r) => {
+    const sc = r.handler && M.S[r.handler], open = r.id === apiRoute;
+    return `<section class="rcard${open ? " ropen" : ""}${r.docs.deprecated ? " dep" : ""}" style="--c:${MCOLOR[r.method] || "#a1a1aa"}"><div class="rr${open ? " sel" : ""}" data-route="${esc(r.id)}"><span class="mth">${esc(r.method)}</span>`
+      + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span class="sum">${esc(titleOfRoute(r) || r.docs.description.trim().split("\n")[0])}</span><span class="src">${sc ? esc(sc.name) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>${open ? `<div class="rbody">${sideRoute(N[r.id])}</div>` : ""}</section>`;
+  };
+  const models = Object.entries(LIVE.openapi?.components?.schemas || {}).filter(([k]) => !q || k.toLowerCase().includes(q));
+  $("#tree").innerHTML = grouped(list, bar) + (models.length ? `<div class="schemas bo"><div class="rg">Schemas<span>${models.length}</span></div>${models.map(([k, x]) => `<details class="sf"><summary class="sr"><b>${esc(k)}</b><span>${esc(typeOf(x))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="kids" data-refs="${esc(JSON.stringify([`#/components/schemas/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`]))}"></div></details>`).join("")}</div>` : "");
   playButtons();
 }
 $("#topbar .tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-view]"); if (!b) return;
-  document.body.classList.remove("rv");
+  document.body.classList.remove("rv", "mv");
   if (b.dataset.view === "runs") return showRuns();
+  if (b.dataset.view === "map") return showMap();
   b.dataset.view === "overview" ? showOverview() : b.dataset.view === "inventory" ? showInventory() : showApi();
 });
 
 function select(id) {
   if (!N[id]) return;
-  current = id; document.body.classList.remove("inv", "api", "rv");
-  if (N[id].entry) { if (apiRoute !== id || !lit) opened.clear(); apiRoute = id; if (RUN?.route === id) RUN.open.forEach((x) => opened.add(x)); renderTree(); }
-  else { bring(id); opened.add(id); }            // its callees are shown too
-  if (document.body.classList.contains("side-open")) openSide(id);      // the open panel follows the selection
+  current = id; document.body.classList.remove("inv", "api", "rv", "mv");
+  if (N[id].entry) { if (apiRoute !== id) { apiRoute = id; renderTree(); } } else openSide(id);
   renderFlow();
 }
 
@@ -1002,8 +1022,8 @@ function sideFunction(n) {
   }
   const uniq = (a) => [...new Set(a)];
   // what the code alone does not say: found in the objects of the started app, or seen in a run
-  const more = (OUTI[n.id] || []).filter((l) => !own.has(l.b) && ["in_memory", "wrapped_by", "observed"].includes(l.kind))
-    .map((l) => linkRow(N[l.b], l.kind === "observed" ? "run" : l.kind === "wrapped_by" ? "decorator · memory" : `${linesOf(uniq(l.lines))} · memory`));
+  const more = (OUTI[n.id] || []).filter((l) => !own.has(l.b) && ["in_memory", "wrapped_by"].includes(l.kind))
+    .map((l) => linkRow(N[l.b], l.kind === "wrapped_by" ? "decorator · memory" : `${linesOf(uniq(l.lines))} · memory`));
   const HOW = { passes: "hands it over", returns: "returns it", library_runs: "may run it", registers: "route", depends: "depends on it", overridden_by: "base method", implicit: "implicit", in_memory: "calls it · memory", wrapped_by: "decorated by it" };
   const callers = (INI[n.id] || []).filter((l) => N[l.a]);
   const needs = (OUTI[n.id] || []).filter((l) => l.kind === "depends");
@@ -1027,27 +1047,33 @@ function fieldRow(f, where = f.in) {
     f.from && gidOf(f.from) ? `from ${titleOf(N[gidOf(f.from)])}` : "", f.computed ? "computed, in responses only" : f.hidden_out ? "in requests only" : "", f.out_name && f.out_name !== f.name ? `${f.out_name} in responses` : ""].filter(Boolean).join(" · ");
   return row(`${esc(f.name)}${f.required ? "<i>required</i>" : ""}`, typeHtml(f.type, f.refs), where || (f.default != null ? `= ${f.default}` : ""), [lim, f.description], f.deprecated ? "dep" : "");
 }
+// a long list shows its start, and how many more there are
+const capped = (rows, keep = 10) => (rows.length <= keep + 2 ? rows.join("") : `${rows.slice(0, keep).join("")}<div class="rest" hidden>${rows.slice(keep).join("")}</div><button type="button" class="more">Show ${(rows.length - keep).toLocaleString()} more</button>`);
 const STATUS = (c) => ({ 2: "#34d399", 3: "#60a5fa", 4: "#fb923c", 5: "#f87171" })[String(c)[0]] || "#a1a1aa";
 function sideRoute(n) {
-  const r = API.routes.find((x) => x.id === n.id), h = r.gid && N[r.gid], d = r.docs, body = d.body;
+  const r = API.routes.find((x) => x.id === n.id);
+  const d = r.docs, body = d.body;
   const scheme = (x) => [x.type === "http" ? x.how : x.type === "apiKey" ? `${x.how}${x.key ? `: ${x.key}` : ""}` : x.how, x.tokenUrl && `token URL ${x.tokenUrl}`, x.authorizationUrl && `authorization URL ${x.authorizationUrl}`, x.openIdConnectUrl,
     x.scopes.length && `scopes ${x.scopes.join(", ")}`, x.description].filter(Boolean).join(" · ");
-  const media = (t) => (t || "").replace("x-www-form-urlencoded", "form").replace(/[\w-]+\//g, "");      // application/json: json
-  const input = d.parameters.map((f) => fieldRow(f)).join("")
-    + (!body ? "" : body.fields ? body.fields.map((f) => fieldRow(f, media(body.media_type))).join("") : row(`body${body.required ? "<i>required</i>" : ""}`, typeHtml(body.type, body.refs), media(body.media_type), [body.description]))
+  const media = (t) => (/[/+]json$/.test(t || "") ? "" : (t || "").replace("x-www-form-urlencoded", "form").replace(/[\w-]+\//g, ""));      // only what is not JSON is worth a word
+  const own = (t) => (["Successful Response", "Validation Error"].includes(t) ? "" : t);      // FastAPI's own words for 200 and 422 say nothing more than the number
+  const inside = (x, way) => { const m = x.refs?.length === 1 && API.models[x.refs[0]];
+    return m && m.kind !== "enum" ? capped(m.fields.filter((f) => !(way === "in" ? f.computed : f.hidden_out)).map((f) => fieldRow(f).replace('class="fr ', 'class="fr sub '))) : ""; };
+  const input = capped(d.parameters.map((f) => fieldRow(f)))
+    + (!body ? "" : body.fields ? capped(body.fields.map((f) => fieldRow(f, media(body.media_type)))) : row(`body${body.required ? "<i>required</i>" : ""}`, typeHtml(body.type, body.refs), media(body.media_type), [body.description]) + inside(body, "in"))
     + d.security.map((x) => row(esc(x.name), esc(x.type), "security", [scheme(x)])).join("");
-  const output = d.responses.map((x) => row(`<em style="--c:${STATUS(x.status)}">${esc(x.status)}</em>${esc(x.description)}`, x.type ? typeHtml(x.type, x.refs) : "—", media(x.media_type) || "no body")).join("");
+  const output = d.responses.map((x) => row(`<em style="--c:${STATUS(x.status)}">${esc(x.status)}</em>${esc(own(x.description))}`, x.type ? typeHtml(x.type, x.refs) : x.media_type ? "—" : "No body", media(x.media_type)) + inside(x, "out")).join("");
+  const op = opOf(r), text = op?.description ?? d.description;
   const marks = [d.deprecated ? "deprecated" : "", r.method !== "WEBSOCKET" && !d.in_schema ? "hidden in Swagger" : "", r.served ? "" : "router not included in an app"].filter(Boolean);
-  const call = (g, note) => row(esc(titleOf(g)), esc(g.file.split("/").pop()), note, [], `go" data-go="${esc(g.id)}`);
-  const calls = [...r.depends_on.map((x) => { const g = x.ids.length === 1 && N[gidOf(x.ids[0])]; return g ? call(g, "depends") : row(esc(x.text), "—", "depends"); }), ...(h ? [call(h, "")] : [])].join("");      // in the order they run
-  return `<div class="rt">${esc(d.summary)}</div>`
-    + (d.description ? `<div class="rd"><div>${esc(d.description).replace(/`([^`\n]+)`/g, "<code>$1</code>")}</div><button class="morebtn" onclick="this.textContent = this.parentNode.classList.toggle('open') ? 'Show less' : 'Show more'">Show more</button></div>` : "")
-    + (marks.length ? `<div class="chips">${marks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : "")
-    + (LIVE.live && r.method !== "WEBSOCKET" ? `${runForm(r)}<div id="runout">${runResult(r)}</div>` : "")
-    + `<div class="io"><section class="iocard"><h4><i></i>Input</h4>${input || `<p class="none">No parameters, no body</p>`}</section>
-      <section class="iocard out"><h4><i></i>Output</h4>${output || `<p class="none">No declared response</p>`}</section>
-      ${calls ? `<section class="iocard calls"><h4><i></i>Calls</h4>${calls}</section>` : ""}</div>`
-    + (d.extra ? `<h3>OpenAPI extra</h3><pre class="code">${esc(typeof d.extra === "string" ? d.extra : JSON.stringify(d.extra, null, 2))}</pre>` : "");
+  const title = titleOfRoute(r);
+  const about = (title ? `<b>${esc(title)}</b>` : "") + (text ? `<p>${esc(text.trim()).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/([^\n])\n(?![\n\s*-])/g, "$1 ")}</p>` : "")
+    + (marks.length ? `<div class="chips">${marks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : "");
+  const runs = LIVE.live && r.method !== "WEBSOCKET";
+  const part = (name, html) => `<div class="part"><div class="sh">${name}</div>${html}</div>`;
+  return (runs ? `<div class="rrun">${runForm(r)}<div id="runout">${runResult(r)}</div></div>` : part("Parameters", input || `<p class="nop">No parameters</p>`))
+    + `<div class="rdoc">`
+    + (about ? `<div class="rd">${about}</div>` : "") + part("Responses", op ? responsesOf(op) : output || `<p class="nop">No declared response</p>`)
+    + (d.extra ? part("OpenAPI extra", `<div class="ex"><pre class="val">${esc(typeof d.extra === "string" ? d.extra : JSON.stringify(d.extra, null, 2))}</pre></div>`) : "") + "</div>";
 }
 // a model has its own panel: its fields, the routes that read or return it, its code
 function sideModel(sid) {
@@ -1062,7 +1088,8 @@ function sideModel(sid) {
 let panel = null, trail = [];     // what the panel shows, and what it showed before a model was opened from it
 async function openModel(sid, back = false) {
   const m = API.models[sid]; if (!m) return;
-  if (!back) trail.push(panel);
+  if (!back && panel && $("#side").classList.contains("open")) trail.push(panel);
+  $("#side").classList.add("open"); document.body.classList.add("side-open");
   const me = panel = { model: sid };
   $("#side .shead").style.setProperty("--c", "#c084fc");
   $("#s-title").textContent = m.name; $("#s-sub").textContent = `${m.kind === "enum" ? "Enum" : "Model"} · ${m.file}:${m.line}`;
@@ -1073,12 +1100,12 @@ async function openModel(sid, back = false) {
 }
 function sideLibrary(n) {
   const name = (id) => N[id];
-  return block("Called from", (INI[n.id] || []).map((l) => linkRow(name(l.a), (LIBM[l.a + ">" + n.id] || []).map((m) => `.${m}()`).join(" "))))
-    + block("Functions it can run", (OUTI[n.id] || []).map((l) => linkRow(name(l.b))));
+  const links = [...(RUN?.links.values() || [])];
+  return block("Called from", links.filter((l) => l.b === n.id).map((l) => linkRow(name(l.a)))) + block("Functions it ran", links.filter((l) => l.a === n.id).map((l) => linkRow(name(l.b))));
 }
 const closeSide = () => { $("#side").classList.remove("open"); document.body.classList.remove("side-open"); };
 async function openSide(id, back = false) {
-  const n = N[id]; if (!n) return;
+  const n = N[id]; if (!n || n.entry) return;
   if (!back) trail = [];
   const model = n.kind === "class" && API && sidOf(n);      // a model in the graph has the same panel as one opened from a route
   if (model && API.models[model]) { $("#side").classList.add("open"); document.body.classList.add("side-open"); return openModel(model, true); }
@@ -1090,25 +1117,70 @@ async function openSide(id, back = false) {
   $("#side").classList.add("open"); document.body.classList.add("side-open");
   $("#s-body").innerHTML = ""; $("#s-body").scrollTop = 0;
   if (FN(n)) FACTS ||= await fetch("/api/facts").then((x) => x.json());
-  const code = n.kind === "library" || n.entry ? "" : await codeSection(n);      // a route's code is in its handler
+  const code = n.kind === "library" || n.observed ? "" : await codeSection(n);
   if (panel !== me) return;      // something else was opened meanwhile
-  $("#s-body").innerHTML = (n.entry ? sideRoute(n) : n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div id="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) ? sideFunction(n) : "")) + code;
+  $("#s-body").innerHTML = (n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div id="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) && !n.observed ? sideFunction(n) : "")) + code;
   markLines(n);
-  const rd = $("#s-body .rd"); if (rd && rd.firstChild.scrollHeight <= rd.firstChild.clientHeight + 1) rd.lastChild.remove();      // nothing more to show
 }
 $("#s-back").onclick = () => { const p = trail.pop(); if (p) p.model ? openModel(p.model, true) : openSide(p.node, true); };
-$("#s-body").addEventListener("input", (e) => { if (e.target.dataset.f && e.target.type !== "file") (FORM[apiRoute] ||= {})[e.target.dataset.f] = e.target.value; });
-$("#s-body").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.closest(".iocard.run")) play(apiRoute); });
 $("#s-body").addEventListener("click", (e) => {
   const cn = e.target.closest("[data-call]"); if (cn) { PICK[panel.node] = +cn.dataset.call; $("#runfn").innerHTML = runPart(N[panel.node]); return markLines(N[panel.node]); }
-  const md = e.target.closest("[data-model]"); if (md) return openModel(md.dataset.model);
-  const r = e.target.closest("[data-go]"); if (r && N[r.dataset.go]) { if (r.dataset.step) PICK[r.dataset.go] = Math.max(0, stepsOf(r.dataset.go).findIndex((s) => s.id === +r.dataset.step)); lit = true; select(r.dataset.go); pulse(); } });
+  inPanel(e); });
+function inPanel(e) {            // a model or a function named in a panel: open it
+  const md = e.target.closest("[data-model]"); if (md) { openModel(md.dataset.model); return true; }
+  const r = e.target.closest("[data-go]"); if (!r || !N[r.dataset.go]) return !!e.target.closest(".rbody");
+  if (shown?.pos.has(r.dataset.go)) { lit = true; if (!N[r.dataset.go].entry) document.body.classList.add("side-open"); select(r.dataset.go); pulse(); } else if (N[r.dataset.go].entry) { apiRoute = r.dataset.go; renderTree(); } else openSide(r.dataset.go);
+  return true;
+}
 $("#s-close").onclick = () => { closeSide(); if (shown) renderFlow(); };
 
 // ------------------------------------------------------------------ running a route
 const FORM = {}, PICK = {};      // what was typed, per route; the call looked at, per function
 const ms = (t) => (t == null ? "" : t >= 1000 ? `${(t / 1000).toFixed(t >= 10000 ? 1 : 2)} s` : t >= 10 ? `${Math.round(t)} ms` : t >= 0.1 ? `${t.toFixed(1)} ms` : "<0.1 ms");
 const deref = (x) => { while (x?.$ref) x = x.$ref.slice(2).split("/").reduce((o, k) => o?.[k.replace(/~1/g, "/").replace(/~0/g, "~")], LIVE.openapi); return x || {}; };
+const opOf = (r) => LIVE.openapi?.paths?.[r.full_path]?.[r.method.toLowerCase()];
+const refName = (ref) => ref.split("/").pop();
+// the type of a schema in one line; the models it names; what else is said about it
+function typeOf(x) {
+  if (!x || x === true) return "any";
+  if (x.$ref) return refName(x.$ref);
+  const any = x.anyOf || x.oneOf; if (any) return any.map(typeOf).join(" | "); if (x.allOf) return x.allOf.map(typeOf).join(" & ");
+  if (x.const !== undefined) return JSON.stringify(x.const);
+  if (x.type === "array") return x.prefixItems ? `[${x.prefixItems.map(typeOf).join(", ")}]` : `array<${typeOf(x.items)}>`;
+  if (x.type === "object" && typeof x.additionalProperties === "object") return `object<string, ${typeOf(x.additionalProperties)}>`;
+  return ([].concat(x.type || (x.properties ? "object" : x.enum ? "enum" : "any")).join(" | ")) + (x.format ? ` (${x.format})` : "");
+}
+function modelsIn(x, out = new Set()) {
+  if (!x || typeof x !== "object") return out;
+  if (x.$ref) { const y = deref(x); if (y.properties || y.allOf || y.anyOf || y.oneOf || y.items) out.add(x.$ref); return out; }
+  for (const y of [...(x.anyOf || []), ...(x.oneOf || []), ...(x.allOf || []), ...(x.prefixItems || []), x.items, x.additionalProperties]) modelsIn(y, out);
+  return out;
+}
+const BOUNDS = { minimum: "≥", exclusiveMinimum: ">", maximum: "≤", exclusiveMaximum: "<", multipleOf: "multiple of", minLength: "min length", maxLength: "max length", minItems: "min items", maxItems: "max items", pattern: "pattern" };
+function notesOf(x) {
+  const all = [x, ...(x.anyOf || x.oneOf || [])].map((y) => (y.$ref ? { ...deref(y), ...y } : y)), got = (k) => all.find((y) => y[k] !== undefined)?.[k];
+  return [[got("enum") && `one of ${got("enum").map(oneLine).join(", ")}`, x.default !== undefined && `default ${JSON.stringify(x.default)}`, ...Object.entries(BOUNDS).map(([k, t]) => got(k) !== undefined && `${t} ${got(k)}`),
+    x.example !== undefined && `example ${oneLine(x.example)}`, x.examples?.length && `example ${oneLine(x.examples[0])}`, x.deprecated && "deprecated"].filter(Boolean).join(" · "), x.description];
+}
+// a field; one that holds models opens on them, and they are only written when opened: a model may contain itself
+function schemaRow(name, x, required) {
+  const line = row(`${esc(name)}${required ? "<i>required</i>" : ""}`, esc(typeOf(x)), "", notesOf(x)), refs = [...modelsIn(x)];
+  return refs.length ? `<details class="sf"><summary>${line}</summary><div class="kids" data-refs="${esc(JSON.stringify(refs))}"></div></details>` : line + (x.properties ? `<div class="kids">${schemaFields(x)}</div>` : "");
+}
+function schemaFields(schema) {
+  const x = deref(schema), all = [x, ...(x.allOf || []).map(deref)], need = new Set(all.flatMap((y) => y.required || [])), props = Object.assign({}, ...all.map((y) => y.properties));
+  const rows = Object.entries(props).map(([k, v]) => schemaRow(k, v, need.has(k)));
+  return rows.length ? capped(rows) : row("", esc(typeOf(x)), "", notesOf(x));
+}
+const schemaHtml = (x) => { const refs = [...modelsIn(x)]; return `<div class="st">${esc(typeOf(x))}</div>` + (refs.length ? refs.map((f) => (refs.length > 1 ? `<div class="st">${esc(refName(f))}</div>` : "") + schemaFields({ $ref: f })).join("") : x.properties ? schemaFields(x) : notesOf(x).some(Boolean) ? row("", "", "", notesOf(x)) : ""); };
+const exampleOf = (c) => c.example ?? Object.values(c.examples || {})[0]?.value ?? sample((c.schema?.anyOf || c.schema?.oneOf)?.find((x) => x.type !== "null") || c.schema);
+const twoTabs = (one, two) => `<div class="ex"><nav><button type="button" data-ex>Example Value</button><button type="button" data-ex="alt">Schema</button></nav>${one}<div class="sch">${two}</div></div>`;
+function responsesOf(op) {
+  return Object.entries(op.responses || {}).map(([code, x0]) => { const x = deref(x0), kinds = Object.entries(x.content || {});
+    return `<div class="resp" style="--k:${STATUS(code)}"><b>${esc(code)}</b><div><p class="nop">${esc(x.description || "")}${kinds.length ? "" : `<span class="mt">No body</span>`}</p>${kinds.map(([kind, c]) => {
+      const js = /[/+]json$/.test(kind), known = c.schema && Object.keys(c.schema).some((k) => k !== "title"), label = js && kinds.length === 1 ? "" : `<p class="nop"><span class="mt" style="margin:0">${esc(kind)}</span></p>`;
+      return label + (!known && c.example === undefined && !c.examples ? `<p class="nop" style="padding-top:0">Type not declared</p>` : twoTabs(`<pre class="val one">${js ? json(JSON.stringify(exampleOf(c))) : esc(oneLine(exampleOf(c)))}</pre>`, schemaHtml(c.schema || {}))); }).join("")}</div></div>`; }).join("");
+}
 function sample(schema, depth = 0) {      // a value that fits a schema: its example or default, else an empty one
   const x = deref(schema);
   if (x.example !== undefined) return x.example;
@@ -1120,7 +1192,7 @@ function sample(schema, depth = 0) {      // a value that fits a schema: its exa
   if (x.allOf) return Object.assign({}, ...x.allOf.map((y) => sample(y, depth)));
   if (x.type === "object" || x.properties) return depth > 5 ? {} : Object.fromEntries(Object.entries(x.properties || {}).map(([k, v]) => [k, sample(v, depth + 1)]));
   if (x.type === "array") return depth > 5 || !x.items ? [] : [sample(x.items, depth + 1)];
-  return { integer: x.minimum ?? 0, number: x.minimum ?? 0, boolean: false, string: "" }[x.type] ?? null;
+  return { integer: x.minimum ?? 0, number: x.minimum ?? 0, boolean: true, string: { "date-time": "2026-01-01T00:00:00Z", date: "2026-01-01", time: "00:00:00", email: "user@example.com", uri: "https://example.com", uuid: "3fa85f64-5717-4562-b3fc-2c963f66afa6" }[x.format] || "string" }[x.type] ?? null;
 }
 // the fields of a request: from the app's OpenAPI, else from what the code says
 function requestOf(r) {
@@ -1131,7 +1203,7 @@ function requestOf(r) {
     if (r.docs.body || !r.handler && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: r.docs.body?.media_type || "application/json", schema: {}, value: "" });
     return fields;
   }
-  for (const p of [...(doc.parameters || []), ...(op.parameters || [])].map(deref)) fields.push({ in: p.in, name: p.name, required: p.required, schema: deref(p.schema), value: p.example ?? deref(p.schema).default ?? "" });
+  for (const p of [...(doc.parameters || []), ...(op.parameters || [])].map(deref)) fields.push({ in: p.in, name: p.name, required: p.required, says: p.description, raw: p.schema, schema: deref(p.schema), value: p.example ?? p.schema?.default ?? deref(p.schema).default ?? "" });
   const auth = new Set((op.security || LIVE.openapi.security || []).flatMap((x) => Object.keys(x)));
   for (const k of auth) { const x = deref(LIVE.openapi.components?.securitySchemes?.[k]);
     if (x.type === "apiKey") fields.push({ in: x.in, name: x.name, secret: true, schema: {} });
@@ -1140,7 +1212,7 @@ function requestOf(r) {
   const body = deref(op.requestBody), [media, c] = Object.entries(body.content || {})[0] || [];
   if (media && /form/.test(media)) { const x = deref(c.schema);
     for (const [k, v] of Object.entries(x.properties || {})) { const f = deref(v), it = deref(f.items), bin = (y) => y.format === "binary" || y.contentMediaType;
-      fields.push({ in: "form", media, name: k, required: (x.required || []).includes(k), schema: f, file: bin(f) || bin(it) || (f.anyOf || []).some(bin), many: bin(it), value: f.default ?? "" }); } }
+      fields.push({ in: "form", media, name: k, required: (x.required || []).includes(k), raw: v, schema: f, file: bin(f) || bin(it) || (f.anyOf || []).some(bin), many: bin(it), value: v.default ?? f.default ?? "" }); } }
   else if (media) { const v = c.example ?? Object.values(c.examples || {})[0]?.value ?? sample(c.schema);
     fields.push({ in: "body", name: "body", media, required: body.required, schema: {}, value: /json/.test(media) ? JSON.stringify(v, null, 2) : typeof v === "string" ? v : "" }); }
   return fields;
@@ -1150,15 +1222,17 @@ function runForm(r) {
   const typed = FORM[r.id] || {};
   const field = (f) => { const k = esc(keyOf(f)), v = String(typed[keyOf(f)] ?? (typeof f.value === "object" ? JSON.stringify(f.value) : f.value ?? ""));
     const label = `<label>${esc(f.name)}${f.required ? "<i>required</i>" : ""}<small>${f.in === "auth" ? `authorization, ${f.how}` : f.in === "body" ? esc(f.media.split("/").pop()) : f.in}</small></label>`;
-    if (f.in === "body") return `<div class="rf wide">${label}<textarea data-f="${k}" spellcheck="false" rows="${Math.min(16, Math.max(3, v.split("\n").length))}">${esc(v)}</textarea></div>`;
-    const opts = f.schema.enum || (f.schema.type === "boolean" ? ["true", "false"] : null);
-    return `<div class="rf">${label}${f.file ? `<input type="file" data-f="${k}"${f.many ? " multiple" : ""}>` : opts ? `<select data-f="${k}">${f.required ? "" : "<option></option>"}${opts.map((o) => `<option${String(o) === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-      : `<input data-f="${k}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${esc(f.schema.type || "")}">`}</div>`; };
-  const fields = requestOf(r).map(field).join("");
-  return `<div id="s-runmsg"></div>${fields ? `<div class="io"><section class="iocard run"><h4><i></i>Request</h4>${fields}</section></div>` : ""}`;
+    if (f.in === "body") return `<div class="rf wide one">${label}<textarea data-f="${k}" spellcheck="false">${esc(v)}</textarea></div>`;
+    const opts = f.schema.enum || (f.schema.type === "boolean" ? ["true", "false"] : null), [limits, says] = notesOf(f.raw || {});
+    return `<div class="rf">${label}<div><p class="pnote">${[f.raw ? `<code>${esc(typeOf(f.raw))}</code>` : "", esc(limits || ""), esc(f.says || says || "")].filter(Boolean).join(" · ")}</p>${f.file ? `<input type="file" data-f="${k}"${f.many ? " multiple" : ""}>` : opts ? `<select data-f="${k}">${f.required ? "" : "<option></option>"}${opts.map((o) => `<option${String(o) === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
+      : `<input data-f="${k}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${esc(f.schema.type || "")}">`}</div></div>`; };
+  const all = requestOf(r), body = all.find((f) => f.in === "body"), form = all.filter((f) => f.in === "form"), small = all.filter((f) => f !== body && f.in !== "form"), op = opOf(r), list = (l) => `<div class="rfs">${l.map(field).join("")}</div>`;
+  const c = Object.values(deref(op?.requestBody).content || {})[0], head = (f, need) => `<div class="sh">Request body${need ? "<i>required</i>" : ""}${/[/+]json$/.test(f.media) ? "" : `<small>${esc(f.media)}</small>`}</div>`;
+  return `<form class="ask${body ? " in" : ""}" novalidate><div>${small.length ? `<div class="sh">Parameters</div>${list(small)}` : `<div class="${body || form.length ? "bo" : ""}"><div class="sh">Parameters</div><p class="nop">No parameters</p></div>`}${form.length ? head(form[0], deref(op?.requestBody).required) + list(form) : ""}`
+    + `${body ? head(body, body.required) + (c?.schema ? twoTabs(field(body), schemaHtml(c.schema)) : `<div class="ex">${field(body)}</div>`) : ""}</div>${playBtn(r)}</form><div id="s-runmsg"></div>`;
 }
 async function buildRequest(r) {
-  const at = (f) => $(`#s-body [data-f="${CSS.escape(keyOf(f))}"]`), q = new URLSearchParams(), headers = [], cookies = [], form = new FormData();
+  const at = (f) => $(`#tree [data-f="${CSS.escape(keyOf(f))}"]`), q = new URLSearchParams(), headers = [], cookies = [], form = new FormData();
   let path = r.full_path, body = null, media = null;
   for (const f of requestOf(r)) {
     const el = at(f), v = el.value;
@@ -1182,35 +1256,39 @@ async function buildRequest(r) {
 }
 const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then((x) => { if (!x.ok) throw new Error(`The app answered ${x.status} to the dashboard`); return x.json(); });
 const playButtons = () => document.querySelectorAll("#tree [data-run]").forEach((b) => { const busy = RUN?.route === b.dataset.run && !RUN.done; b.classList.toggle("busy", busy); b.title = busy ? "Stop" : "Run"; });
-// the play button of a route: stop it, run it, or first open its panel when something has to be filled in
-async function play(id) {
-  if (RUN?.route === id && !RUN.done) return stopRun();
-  const r = API.routes.find((x) => x.id === id), open = panel?.node === id && $("#side").classList.contains("open");
-  if (!open) {
-    lit = false; document.body.classList.add("side-open"); apiRoute = id; select(id); lit = true; light();
-    await openSide(id);
-    const first = requestOf(r).find((f) => f.required && !FORM[id]?.[keyOf(f)] && (f.in === "body" || f.value === "" || f.value == null));
-    if (first) return $(`#s-body [data-f="${CSS.escape(keyOf(first))}"]`).focus();
-  }
-  startRun(r);
-}
+// the play button of the open route: run it, or stop it
+const play = (id) => (RUN?.route === id && !RUN.done ? stopRun() : startRun(API.routes.find((x) => x.id === id)));
 const stopRun = () => post("/api/cancel", { id: RUN.id });
+const newRun = (route) => ({ route, steps: [], nodes: new Map(), links: new Map(), ids: new Map(), pos: new Map(), first: new Map(), used: new Set(), ext: new Set(), free: [], response: null, done: false, no: 0, top: 0, past: 0 });
 async function startRun(r) {
-  let req; $("#s-runmsg").textContent = "";
+  let req;
   try { req = await buildRequest(r); } catch (e) { $("#s-runmsg").textContent = e.message; return; }
-  const me = RUN = { route: r.id, steps: [], nodes: new Map(), links: new Set(), open: new Set(), response: null, done: false, no: 0, top: 0, past: 0 };
+  $("#s-runmsg").textContent = "";
+  const me = RUN = newRun(r.id);
   for (const k in PICK) delete PICK[k];
-  showRun();
+  lit = false; current = "api"; closeSide(); setBig(false); $("#tree .rr.sel")?.scrollIntoView({ block: "nearest" }); showRun();
   try {
     me.id = (await post("/api/run", req)).id;
+    await Promise.allSettled($("#explorer").getAnimations().map((a) => a.finished));      // the side bar is in place before the first card
     for (let since = 0; !me.done && RUN === me;) {
       const x = await fetch(`/api/run?id=${me.id}&since=${since}`).then((y) => y.json());
       if (RUN !== me) return;
-      since += x.events.length; x.events.forEach((e) => take(me, e)); me.done = x.done; me.dropped = x.dropped;
+      since += x.events.length;
+      const wait = Math.min(160, 4000 / Math.max(1, x.events.filter((e) => e.t === "start").length));      // a run is faster than the eye: its cards appear one after the other
+      for (const e of x.events) {
+        const had = me.nodes.size; take(me, e);
+        if (me.nodes.size > had && !document.hidden && !still.matches) { showRun(); await new Promise((ok) => setTimeout(ok, wait)); if (RUN !== me) return; }
+      }
+      me.done = x.done; if (x.done) for (const [id, w] of me.nodes) if (w.state === "now" && id !== me.route) mark(me, id);      // stopped before they finished
       if (x.events.length || x.done) showRun();
       if (!x.done) await new Promise((ok) => setTimeout(ok, 120));
     }
   } catch (e) { me.done = true; me.response = { error: { text: `Connection with the app lost: ${e.message}`, trace: "" }, headers: [], body: "" }; showRun(); }
+}
+function cardOf(run, e) {         // a recorded function -> its card: the same function is the same card, whoever called it
+  const k = e.key || `${e.file}:${e.line}:${e.name}`; let id = run.ids.get(k); if (id) return id;
+  id = nodeOf(e); if (!id || run.used.has(id)) N[id = `run:${k}`] = { id, kind: "function", name: e.name, file: e.file, line: e.line, observed: true };
+  run.ids.set(k, id); run.used.add(id); return id;
 }
 let FNAT = null;
 function nodeOf(step) {          // a recorded function -> its node; its first line can be a decorator's
@@ -1236,54 +1314,63 @@ function take(run, e) {
   if (e.t === "response") return void (run.response = e);
   if (e.t === "net") {
     const s = run.steps[e.id]; if (!s) return;
-    const at = e.port ? `${e.host}:${e.port}` : e.host; (s.net ||= new Set()).add(at);
+    const at = e.port ? `${e.host}:${e.port}` : e.host; (s.net ||= new Set()).add(at); run.ext.add(s.node);
     if (s.node) ((NET[s.node] ||= {})[e.line] ||= new Set()).add(at);
     return;
   }
-  if (e.t === "start") {
-    const s = run.steps[e.id] = { ...e, node: nodeOf(e), depth: e.parent == null ? 0 : run.steps[e.parent].depth + 1 };
-    const up = callerOf(run, s); s.no = s.top = Math.max(up.no, up.past) + 1; s.past = 0; rise(run, s);
-    if (!s.node) return;
-    const above = []; for (let p = e.parent; p != null; p = run.steps[p].parent) if (run.steps[p].node && run.steps[p].node !== s.node) above.push(run.steps[p].node);
-    above.push(run.route);
-    const ran = run.steps.slice(0, e.id).reverse().map((x) => x?.node).filter((x) => x && x !== s.node);      // a background task: started by a function that ran before
-    let way = null; for (const a of [...above, ...ran]) if ((way = linkFor(a, s.node))) break;      // a middleware or a wrapper can stand in between
-    if (!way && above[0]) {      // a call the code did not show: the run proves it, and the library it went through
-      const seen = (a, b) => { const l = { a, b, kind: "observed", sure: true, line: 0, args: [], text: "" };
-        if ((OUTI[a] || []).some((x) => x.b === b)) return [a, b];
-        a === run.route ? (OUTI[a] ||= []).unshift(l) : (OUTI[a] ||= []).push(l); (INI[b] ||= []).push(l); return [a, b]; };
-      if (e.via && above[0] !== run.route) {
-        const box = `lib:${above[0]}:run:${e.via.package}`;
-        N[box] ||= { id: box, kind: "library", name: e.via.name, package: e.via.package, full_name: e.via.name };
-        way = [seen(above[0], box), seen(box, s.node)];
-      } else way = [seen(above[0], s.node)];
-    }
-    for (const [a, b] of way || []) { run.links.add(a + ">" + b); run.open.add(a); if (run.route === apiRoute) opened.add(a); if (N[b].kind === "library") run.nodes.set(b, { state: "ran" }); }
-  }
+  if (e.t === "start") begin(run, e);
   if (e.t === "end") Object.assign(run.steps[e.id], { ms: e.ms, value: e.value, error: e.error, lines: e.lines, items: e.items, over: true });
   if (e.t === "yield") run.steps[e.id].gave = true;
   if (e.t === "end" || e.t === "yield") rise(run, run.steps[e.id]);
-  const id = run.steps[e.id]?.node; if (!id) return;
-  const mine = run.steps.filter((s) => s.node === id), busy = mine.some((s) => !s.over);
-  run.nodes.set(id, { no: numbers(mine), state: busy ? "now" : mine.some((s) => s.error) ? "bad" : "ran", text: busy ? "running" : (mine.length > 1 ? `${mine.length} × · ` : "") + ms(Math.max(...mine.map((s) => s.ms))) });
+  const id = run.steps[e.id]?.node; if (id) mark(run, id);
+}
+function begin(run, e) {         // a function starts: its card, and the link from the one that called it
+  const s = run.steps[e.id] = { ...e, node: cardOf(run, e), depth: e.parent == null ? 0 : run.steps[e.parent].depth + 1 };
+  const up = callerOf(run, s); s.no = s.top = Math.max(up.no, up.past) + 1; s.past = 0; rise(run, s);
+  let from = e.parent == null ? run.route : up.node; const link = (a, b) => { const k = `${a}>${b}`; if (!run.links.has(k)) run.links.set(k, { a, b }); if (a !== b && !run.first.has(b)) run.first.set(b, a); };
+  if (e.via && e.parent != null) {      // the call went through a library
+    const box = `lib:${from}:${e.via.package}`; N[box] ||= { id: box, kind: "library", name: e.via.package, package: e.via.package };
+    link(from, box); run.nodes.has(box) || run.nodes.set(box, { state: "ran" }); from = box;
+  }
+  link(from, s.node); run.nodes.has(s.node) || run.nodes.set(s.node, {});
+  return s;
+}
+function mark(run, id) {         // what the card of a function says
+  const mine = run.steps.filter((s) => s?.node === id), busy = mine.some((s) => !s.over);
+  run.nodes.set(id, { no: numbers(mine), state: busy ? "now" : mine.some((s) => s.error) ? "bad" : "ran", text: busy ? (run.done ? "not finished" : "running") : (mine.length > 1 ? `${mine.length} × · ` : "") + ms(Math.max(...mine.map((s) => s.ms))) });
+}
+const answered = (run, status, took) => run.nodes.set(run.route, { state: !status || status >= 400 ? "bad" : "ran", text: `${status ?? "error"} · ${ms(took)}` });
+// a saved run, replayed in the order it happened: the same cards, in the same places, as when it was drawn live
+const SAVED = new Map();
+function savedRun(d) {
+  if (SAVED.has(d.run.id)) return SAVED.get(d.run.id);
+  const name = `${d.run.method} ${d.run.route}`, route = API.routes.find((r) => `${r.method} ${r.full_path}` === name)?.id || `gone:${name}`, run = newRun(route);
+  N[route] ||= { id: route, kind: "run", entry: true, name, file: "", line: 0 };
+  answered(run, d.run.status, d.run.duration_us / 1000);
+  for (const c of d.calls) {
+    const s = begin(run, { id: c.step, parent: run.steps[c.parent_step] ? c.parent_step : null, key: `${c.file}:${c.qualname}`, file: c.file, line: c.line, name: c.qualname.split(".").pop(), via: c.via_package && { package: c.via_package } });
+    Object.assign(s, { over: c.duration_us != null, ms: (c.duration_us || 0) / 1000, error: c.error_no });
+  }
+  for (const c of d.calls) run.steps[c.step].no = c.order_no;      // the number it got then
+  for (const x of d.external) if (run.steps[x.step]) run.ext.add(run.steps[x.step].node);
+  run.done = true; for (const id of new Set(run.steps.filter(Boolean).map((s) => s.node))) mark(run, id);
+  SAVED.set(d.run.id, run); return run;
 }
 function showRun() {
   playButtons();
-  const r = RUN.route; if (RUN.response) RUN.nodes.set(r, { state: RUN.response.error || RUN.response.status >= 400 ? "bad" : "ran", text: `${RUN.response.status ?? "error"} · ${ms(RUN.response.ms)}` }); else RUN.nodes.set(r, { state: "now", text: "running" });
-  if (apiRoute === r && current) { renderFlow(false); drawAt(motion ? motion.pos : shown.pos); }
-  if (panel?.node === r && $("#runout")) { $("#runout").innerHTML = runResult(API.routes.find((x) => x.id === r)); }
-  else if (panel?.node && $("#runfn")) { $("#runfn").innerHTML = runPart(N[panel.node]); markLines(N[panel.node]); }
+  const r = RUN.route; if (RUN.response) answered(RUN, RUN.response.status, RUN.response.ms); else RUN.nodes.set(r, { state: "now", text: "running" });
+  if (current && !document.body.classList.contains("ov")) { renderFlow(false); }
+  if (apiRoute === r && $("#runout")) $("#runout").innerHTML = runResult(API.routes.find((x) => x.id === r));
+  if (panel?.node && $("#runfn")) { $("#runfn").innerHTML = runPart(N[panel.node]); markLines(N[panel.node]); }
 }
-const pretty = (t, kind) => { if (/json/.test(kind || "")) try { return JSON.stringify(JSON.parse(t), null, 2); } catch { } return t; };
 function runResult(r) {
   if (RUN?.route !== r.id) return "";
-  const x = RUN.response, steps = RUN.steps.filter(Boolean), kind = x?.headers.find(([k]) => k.toLowerCase() === "content-type")?.[1];
-  const step = (s) => row(`<span class="ind" style="width:${Math.min(s.depth, 8) * 10}px"></span>${esc(s.name)}()<i class="n">${s.no}</i>`, esc(s.file.split("/").pop()), s.over ? ms(s.ms) : "running", [s.net && `External · ${[...s.net].join(" · ")}`, s.error], `st ${s.error ? "bad " : ""}${s.node ? `go" data-step="${s.id}" data-go="${esc(s.node)}` : ""}`);
-  return `<div class="io">${x ? `<section class="iocard ${x.error ? "err" : "out"}"><h4><i></i>Response<span class="sp">${ms(x.ms)}</span></h4>${x.status ? row(`<em style="--c:${STATUS(x.status)}">${x.status}</em>`, esc((kind || "no body").split(";")[0]), x.size ? `${x.size.toLocaleString()} B` : "") : ""}
-      ${x.body ? `<pre class="val">${esc(pretty(x.body, kind))}</pre>` : ""}${x.error ? `<pre class="val err">${esc(x.error.text)}</pre>` : ""}</section>` : ""}
-    ${steps.length ? `<section class="iocard calls"><h4><i></i>Steps<span class="sp">${steps.length}${RUN.dropped ? ` of ${steps.length + RUN.dropped}` : ""}</span></h4>${steps.slice(0, 300).map(step).join("")}</section>` : ""}</div>`;
+  const x = RUN.response;
+  if (!x) return "";
+  return `<div class="sh">Response${x.status ? `<em class="code" style="--c:${STATUS(x.status)}">${x.status}</em>` : ""}<small>${ms(x.ms)}</small></div>`
+    + (x.body ? `<div class="ex"><pre class="val">${json(x.body)}</pre></div>` : x.error ? "" : `<p class="nop">No body</p>`) + (x.error ? `<div class="ex"><pre class="val err">${esc(x.error.text)}</pre></div>` : "");
 }
-const stepsOf = (id) => (RUN?.route === apiRoute ? RUN.steps.filter((s) => s?.node === id) : []);
+const stepsOf = (id) => (RUN ? RUN.steps.filter((s) => s?.node === id) : []);
 const NET = {};                  // function -> line -> the addresses it sent something to, from every run since the page was opened
 function netCard(n) {
   const at = Object.entries(NET[n.id] || {}); if (!at.length) return "";
@@ -1312,6 +1399,7 @@ async function showRuns() {
   closeSide(); current = null; apiMode = false;
   document.body.classList.remove("api", "inv"); document.body.classList.add("ov", "rv");
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "runs"));
+  await loadApi();
   await loadRuns();
   clearInterval(LOG.timer);
   LOG.timer = setInterval(async () => {
@@ -1335,45 +1423,23 @@ const errText = (e) => { const own = e.exception.split(".").pop() + ": ", t = e.
 const shortFn = (q) => `${q.split("<locals>.").pop()}()`;
 const pair = ([n, t]) => `<div class="nrow two2"><b>${esc(n)}</b><div>${t ? `<em>${esc(t)}</em>` : ""}</div></div>`;
 const runDetail = (d) => { const p = runParts(d); return menuBox(d.run.id, p.menu, p.show); };
-const XW = 210, XH = 44, XG = 66, XY = 14;
-function execGraph(d) {          // what really ran, from the route to the last call: left to right who called whom, top to bottom in time
-  const kids = new Map(), same = (a, b) => a.file === b.file && a.qualname === b.qualname, nodes = [], edges = []; let line = 0, shown = 0;
-  for (const c of d.calls) (kids.get(c.parent_step) || kids.set(c.parent_step, []).get(c.parent_step)).push(c);
-  const merge = (calls, all) => { const out = []; for (const c of calls) { const g = all ? out.find((g) => same(g[0], c)) : out.at(-1); g && same(g[0], c) ? g.push(c) : out.push([c]); } return out; };      // the same function several times in a row is one card
-  const put = (node, depth, inside) => { node.x = depth * (XW + XG); nodes.push(node); const below = inside(); for (const k of below) edges.push([node, k]); node.y = below.length ? (below[0].y + below.at(-1).y) / 2 : line++ * (XH + XY); return node; };
-  const under = (calls, depth, all) => {
-    const groups = merge(calls, all), via = groups.filter((g) => g[0].via_package), out = []; let lib = false;
-    for (const g of groups) {
-      if (nodes.length > 250) break;
-      if (!g[0].via_package) out.push(one(g, depth)); else if (!lib) { lib = true; out.push(put({ lib: [...new Set(via.map((v) => v[0].via_package))].join(", ") }, depth, () => via.map((v) => one(v, depth + 1)))); }
-    }
-    return out;
-  };
-  const one = (calls, depth) => {
-    const own = [...calls], below = [];
-    for (let i = 0; i < own.length; i++) for (const k of kids.get(own[i].step) || []) (same(k, own[0]) ? own : below).push(k);      // a function that calls itself stays one card
-    shown += own.length;
-    return put({ calls: own }, depth, () => under(below.sort((a, b) => a.step - b.step), depth + 1, own.length > 1));
-  };
-  put({ route: true }, 0, () => under(kids.get(null) || [], 1, false));
-  const W = Math.max(...nodes.map((n) => n.x)) + XW + 24, H = Math.max(...nodes.map((n) => n.y)) + XH + 6, open = LOG.pick?.run === d.run.id, picked = open ? LOG.pick.steps[0] : null;
-  const out = new Map(); for (const x of d.external) (out.get(x.step) || out.set(x.step, new Set()).get(x.step)).add(place(x));
-  const box = (n) => {
-    const at = `style="left:${n.x}px;top:${n.y}px;width:${XW}px;height:${XH}px"`;
-    if (n.route) return `<div class="card pill file" ${at}><span class="nm">${esc(`${d.run.method} ${d.run.route}`)}</span></div>`;
-    if (n.lib) return `<div class="card libbox" ${at}><svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>library</em><b>${esc(n.lib)}</b></span></div>`;
-    const c = n.calls[0], no = n.calls.map((x) => x.order_no), lo = Math.min(...no), hi = Math.max(...no), nets = [...new Set(n.calls.flatMap((x) => [...(out.get(x.step) || [])]))];
-    return `<div class="card pill${n.calls.some((x) => x.error_no) ? " bad" : ""}${picked === c.step ? " sel" : ""}" data-steps="${d.run.id}:${n.calls.slice(0, 50).map((x) => x.step).join()}" title="${esc(`${shortFn(c.qualname)}\n${c.file}`)}" data-t="${n.calls.length > 1 ? `× ${n.calls.length}` : c.duration_us == null ? "Not finished" : ms(c.duration_us / 1000)}" ${at}>`
-      + `${nets.length ? `<span class="ext">${esc(nets[0])}${nets.length > 1 ? ` +${nets.length - 1}` : ""}</span>` : ""}<span class="nm">${esc(c.qualname.split(".").pop())}()</span><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span></div>`;
-  };
-  const curve = ([a, b]) => { const x0 = a.x + XW, y0 = a.y + XH / 2, y1 = b.y + XH / 2, m = XG / 2; return `<path d="M${x0},${y0} C${x0 + m},${y0} ${b.x - m},${y1} ${b.x - 6},${y1}"/><path class="head" d="M${b.x},${y1} l-7,-4 l0,8 z"/>`; };
-  return `<div class="xrow"><div class="xg" data-xg="${d.run.id}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges.map(curve).join("")}</svg>${nodes.map(box).join("")}</div><div class="xctl"><button class="btn icon" data-xz="out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="btn icon" data-xz="in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="btn icon" data-xz="fit" title="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div>${open ? pickPanel(d) : ""}</div>${shown < d.calls.length ? `<p class="none">+${(d.calls.length - shown).toLocaleString()} calls</p>` : ""}`;
+const XCTL = `<div class="xctl"><button class="btn icon" data-xz="out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="btn icon" data-xz="in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="btn icon" data-xz="fit" title="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>`;
+const XW = 210, XH = 44;
+function execGraph(d) {
+  const run = savedRun(d), { pos, links, box } = layout(run), open = LOG.pick?.run === d.run.id, at = open ? run.steps[LOG.pick.steps[0]]?.node : null;
+  const of = new Map(); for (const s of run.steps) if (s) (of.get(s.node) || of.set(s.node, []).get(s.node)).push(s.id);
+  const t = document.createElement("template"); t.innerHTML = [...pos.keys()].map(card).join("");
+  for (const el of t.content.children) {
+    const id = el.dataset.id, p = pos.get(id), steps = of.get(id); dress(el, id, run);
+    el.style.left = `${p.x - box.x}px`; el.style.top = `${p.y - box.y}px`; el.classList.toggle("sel", id === at); if (steps) el.dataset.steps = `${d.run.id}:${steps.slice(0, 50).join()}`;
+  }
+  return `<div class="xrow"><div class="xg" data-xg="${d.run.id}" data-w="${box.w}" data-h="${box.h}"><div class="xw same" style="width:${box.w}px;height:${box.h}px"><svg class="edges" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" width="${box.w}" height="${box.h}">${edgesHtml(pos, links, at)}</svg>${[...t.content.children].map((el) => el.outerHTML).join("")}</div>${XCTL}</div>${open ? pickPanel(d) : ""}</div>`;
 }
 // the view of each graph: {x, y, k} once the user moved it, else the whole graph
 const CAM = {}, fitOf = (x) => { const w = +x.dataset.w, h = +x.dataset.h, k = Math.min(1, Math.max(0.15, Math.min((x.clientWidth - 48) / w, (x.clientHeight - 76) / h))); return { k, x: Math.max(24, (x.clientWidth - w * k) / 2), y: Math.max(26, (x.clientHeight - h * k) / 2) }; };
 function place2(x) {
   const c = CAM[x.dataset.xg] || fitOf(x), sel = CAM[x.dataset.xg] && x.querySelector(".card.sel");
-  if (sel) { const at = (p, size, v, end) => (p * c.k + v < 20 ? 20 - p * c.k : (p + size) * c.k + v > end - 24 ? end - 24 - (p + size) * c.k : v); c.x = at(sel.offsetLeft, XW + 16, c.x, x.clientWidth); c.y = at(sel.offsetTop, XH, c.y, x.clientHeight - 36); }      // never hidden by the panel
+  if (sel) { const at = (p, size, v, end) => (p * c.k + v < 20 ? 20 - p * c.k : (p + size) * c.k + v > end - 24 ? end - 24 - (p + size) * c.k : v); c.x = at(sel.offsetLeft, sel.offsetWidth + 16, c.x, x.clientWidth); c.y = at(sel.offsetTop, sel.offsetHeight, c.y, x.clientHeight - 36); }      // never hidden by the panel
   x.firstChild.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`;
 }
 function zoom2(x, f, px = x.clientWidth / 2, py = x.clientHeight / 2) {
@@ -1382,9 +1448,10 @@ function zoom2(x, f, px = x.clientWidth / 2, py = x.clientHeight / 2) {
 }
 const show2 = (x) => { const c = CAM[x.dataset.xg] || fitOf(x); x.firstChild.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`; };
 const glide = (x) => { x.classList.add("glide"); setTimeout(() => x.classList.remove("glide"), 260); };
+const zoomKey = (z, x) => { glide(x); if (z.dataset.xz === "fit") { delete CAM[x.dataset.xg]; return show2(x); } zoom2(x, z.dataset.xz === "in" ? 1.2 : 1 / 1.2); };
 let pull = null, pulled = false;   // a graph being dragged
-$("#runs").addEventListener("pointerdown", (e) => {
-  pulled = false; const x = e.target.closest(".xg"); if (!x || e.button || e.target.closest(".card[data-steps], .xctl")) return;
+document.addEventListener("pointerdown", (e) => {
+  pulled = false; const x = e.target.closest(".xg"); if (!x || e.button || e.target.closest(".card[data-steps], .card[data-mid], .xctl")) return;
   const c = CAM[x.dataset.xg] || fitOf(x); pull = { id: x.dataset.xg, x: e.clientX - c.x, y: e.clientY - c.y, k: c.k, from: [e.clientX, e.clientY] }; e.preventDefault();
 });
 addEventListener("pointermove", (e) => {
@@ -1393,8 +1460,8 @@ addEventListener("pointermove", (e) => {
   const x = $(`.xg[data-xg="${pull.id}"]`); if (x) { x.classList.add("dragging"); show2(x); }
 });
 for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { if (pull) $(`.xg[data-xg="${pull.id}"]`)?.classList.remove("dragging"); pull = null; });
-$("#runs").addEventListener("wheel", (e) => {      // a pinch, or ctrl / cmd with the wheel: the wheel alone scrolls the page
-  const x = (e.ctrlKey || e.metaKey) && e.target.closest(".xg"); if (!x) return;
+document.addEventListener("wheel", (e) => {      // a pinch, or ctrl / cmd with the wheel: among the runs, the wheel alone scrolls the page
+  const x = e.target.closest?.(".xg"); if (!x || !(e.ctrlKey || e.metaKey || x.closest("#mapv"))) return;
   e.preventDefault(); const r = x.getBoundingClientRect(); zoom2(x, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
 addEventListener("resize", () => document.querySelectorAll(".xg").forEach(show2));
@@ -1420,9 +1487,11 @@ function runRow(r) {
     ${pills(r.external.map((x) => [place(x), x.count]), () => "#fbbf24")}
     <div class="num2"><b>${ms(r.duration_us / 1000)}</b></div></div>`;
 }
-function json(text) {            // JSON laid out and coloured; any other text as it is
+function json(text) {            // JSON laid out and coloured, a long line continuing under its own start; any other text as it is
   let d; try { d = JSON.parse(text); } catch { return esc(text); }
-  return JSON.stringify(d, null, 2).split(/("(?:[^"\\]|\\.)*"(?:: )?)/).map((t, i) => (i % 2 ? (t.endsWith(": ") ? `<span class="jk">${esc(t.slice(0, -2))}</span>: ` : `<span class="js">${esc(t)}</span>`) : esc(t).replace(/-?\d[\d.eE+-]*|true|false|null/g, (x) => `<span class="jn">${x}</span>`))).join("");
+  const colour = (line) => line.split(/("(?:[^"\\]|\\.)*"(?:: )?)/).map((t, i) => (i % 2 ? (t.endsWith(": ") ? `<span class="jk">${esc(t.slice(0, -2))}</span>: ` : `<span class="js">${esc(t)}</span>`)
+    : esc(t).replace(/-?\d[\d.eE+-]*|true|false|null/g, (x) => `<span class="${/\d/.test(x) ? "jn" : "jb"}">${x}</span>`))).join("");
+  return JSON.stringify(d, null, 2).split("\n").map((l) => `<span class="jl" style="--d:${l.search(/\S/)}">${colour(l)}</span>`).join("");
 }
 const VERB = { input: ["receives", "#60a5fa"], output: ["returns", "#34d399"], refused: ["refuses", "#fb923c"], raised: ["fails with", "#f87171"], caught: ["handles", "#a1a1aa"], external: ["calls outside", "#fbbf24"], call: ["calls", "#f472b6"] };
 const TYPE = { str: "text", int: "number", float: "number", bool: "true or false", null: "null", absent: "sometimes missing", object: "object", "object{}": "empty object", missing: "missing" };
@@ -1507,7 +1576,7 @@ $("#runs").addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-xclose]")) { LOG.pick = null; return renderRuns(); }
   const nth = e.target.closest("[data-nth]"); if (nth) { LOG.pick.nth = +nth.dataset.nth; return renderRuns(); }
-  const z = e.target.closest("[data-xz]"), xg = e.target.closest(".xg"); if (z) { glide(xg); if (z.dataset.xz === "fit") { delete CAM[xg.dataset.xg]; return show2(xg); } return zoom2(xg, z.dataset.xz === "in" ? 1.2 : 1 / 1.2); }
+  const z = e.target.closest("[data-xz]"), xg = e.target.closest(".xg"); if (z) return zoomKey(z, xg);
   if (xg) { if (!pulled && LOG.pick) { LOG.pick = null; renderRuns(); } return; }      // a click beside the cards closes the panel
   const on = e.target.closest("[data-only]"); if (on) { LOG.only = on.dataset.only; return loadRuns(); }
   if (e.target.closest("[data-more]")) return loadRuns(true);
@@ -1518,6 +1587,146 @@ $("#runs").addEventListener("click", async (e) => {
   LOG.full[id] ||= await fetch(`/api/saved?id=${id}`).then((x) => (x.ok ? x.json() : null)); if (LOG.full[id]) LOG.open.add(id); renderRuns();
 });
 $("#runs").addEventListener("change", (e) => { if (e.target.id === "rroute") { LOG.route = +e.target.value; loadRuns(); } });
+
+// ------------------------------------------------------------------ map: what all the runs of a route proved, each function once
+const MAP = { route: "", from: null, data: null, raw: "", pick: null, full: null, timer: 0 };
+async function showMap() {
+  closeSide(); current = null; apiMode = false;
+  document.body.classList.remove("api", "inv", "rv"); document.body.classList.add("ov", "mv");
+  document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "map"));
+  await loadApi();
+  MAP.data ||= await fetch("/api/known?route=0").then((x) => (x.ok ? x.json() : null)).catch(() => null) || { routes: [], functions: [], calls: [] };
+  const name = (r) => `${r.method} ${r.full_path}`, last = API.routes.find((r) => r.id === apiRoute);
+  if (last && MAP.from !== apiRoute) { MAP.from = apiRoute; if (MAP.route !== name(last)) Object.assign(MAP, { route: name(last), pick: null }); }      // the route last used in API
+  if (!MAP.route && API.routes.length) MAP.route = name(API.routes.find((r) => MAP.data.routes.some((x) => `${x.method} ${x.path}` === name(r))) || API.routes[0]);
+  await loadMap(); clearInterval(MAP.timer);
+  MAP.timer = setInterval(() => { if (!document.body.classList.contains("mv")) return clearInterval(MAP.timer); if (!document.hidden && !pull) loadMap(true); }, 2000);
+}
+async function loadMap(quiet) {
+  const at = MAP.route, find = (d) => d?.routes.find((r) => `${r.method} ${r.path}` === at)?.id, get = (id) => fetch(`/api/known?route=${id}`).then((x) => (x.ok ? x.text() : "")).catch(() => null);
+  let id = find(MAP.data), raw = await get(id || 0);
+  if (raw && !id && (id = find(JSON.parse(raw)))) raw = await get(id);      // its first run has just come in
+  if (raw == null || at !== MAP.route || (quiet && raw === MAP.raw)) return;
+  MAP.raw = raw; MAP.data = raw ? JSON.parse(raw) : { routes: [], functions: [], calls: [] };
+  if (!id) Object.assign(MAP.data, { functions: [], calls: [] });      // never called
+  if (MAP.pick && quiet) await loadPick(); renderMap();
+}
+async function loadPick() {
+  const f = MAP.data.functions.find((f) => f.id === MAP.pick?.fn), db = MAP.data.routes.find((r) => `${r.method} ${r.path}` === MAP.route)?.id || 0;
+  MAP.full = f ? await fetch(`/api/function?id=${f.id}&route=${db}`).then((x) => (x.ok ? x.json() : null)).catch(() => null) : null;
+}
+// A layered drawing of a directed graph (Sugiyama's method): ids, links [{a, b}] -> {at: id -> {col, y}, bends: link -> [{col, y}], crossings}
+// 1. cycles: the links that close one are found by a depth-first search and set aside                O(V + E)
+// 2. columns: the longest way from a start, so that every other link goes from left to right         O(V + E)
+// 3. a link over several columns holds a thin place in each, so it goes around the cards
+// 4. order in a column: near the neighbours (barycentre), back and forth; the order with the fewest crossings, counted with a Fenwick tree, O(E log V), is kept
+// 5. height: as near as possible to the neighbours without overlap: the exact least-squares answer, by pool adjacent violators, O(V)
+function layered(ids, links, { start = () => 0, high = 62, thin = 20 } = {}) {
+  const n = ids.length, ix = new Map(ids.map((id, i) => [id, i])), out = ids.map(() => []), deg = new Array(n).fill(0), bends = new Map();
+  for (const l of links) { const a = ix.get(l.a), b = ix.get(l.b); if (a !== b) { out[a].push({ b, l }); deg[b]++; } }
+  const state = new Uint8Array(n), post = [], back = new Set(), roots = [...Array(n).keys()].sort((x, y) => !!deg[x] - !!deg[y]);
+  for (const r of roots) { if (state[r]) continue; state[r] = 1; const st = [[r, 0]];
+    while (st.length) { const t = st[st.length - 1], e = out[t[0]][t[1]++];
+      if (!e) { state[t[0]] = 2; post.push(t[0]); st.pop(); } else if (state[e.b] === 1) back.add(e.l); else if (!state[e.b]) { state[e.b] = 1; st.push([e.b, 0]); } } }
+  const col = ids.map((id) => start(id)); for (let i = n - 1; i >= 0; i--) for (const e of out[post[i]]) if (!back.has(e.l)) col[e.b] = Math.max(col[e.b], col[post[i]] + 1);
+  const cols = [], up = [], down = [], size = [], place = (i, c, s) => { (cols[c] ||= []).push(i); up[i] = []; down[i] = []; size[i] = s; };
+  ids.forEach((_, i) => place(i, col[i], high)); let m = n; const edge = (a, b) => { down[a].push(b); up[b].push(a); };
+  for (let a = 0; a < n; a++) for (const { b, l } of out[a]) { if (back.has(l)) continue; let from = a; const way = [];
+    for (let c = col[a] + 1; c < col[b]; c++) { place(m, c, thin); col[m] = c; edge(from, m); way.push(m); from = m++; }
+    edge(from, b); if (way.length) bends.set(l, way); }
+  for (let c = 0; c < cols.length; c++) cols[c] ||= [];
+  const pos = new Float64Array(m), index = (c) => cols[c].forEach((v, i) => (pos[v] = i)); cols.forEach((_, c) => index(c));
+  const crossings = () => { let sum = 0;
+    for (let c = 1; c < cols.length; c++) { const w = cols[c].length, tree = new Int32Array(w + 1); let seen = 0;
+      for (const v of cols[c - 1]) { const t = down[v].map((b) => pos[b]); for (const p of t) { let s = 0; for (let i = p + 1; i; i -= i & -i) s += tree[i]; sum += seen - s; } for (const p of t) for (let i = p + 1; i <= w; i += i & -i) tree[i]++; seen += t.length; } }
+    return sum; };
+  let best = crossings(), kept = cols.map((c) => [...c]);
+  for (let round = 0, idle = 0; best && round < 30 && idle < 6; round++, idle++) { const fwd = round % 2 === 0;
+    for (let k = 1; k < cols.length; k++) { const c = fwd ? k : cols.length - 1 - k, near = fwd ? up : down, key = new Map(cols[c].map((v) => [v, near[v].length ? near[v].reduce((s, x) => s + pos[x], 0) / near[v].length : pos[v]]));
+      cols[c].sort((x, y) => key.get(x) - key.get(y) || pos[x] - pos[y]); index(c); }
+    const now = crossings(); if (now < best) { best = now; kept = cols.map((c) => [...c]); idle = 0; } }
+  kept.forEach((c, i) => { cols[i] = c; });
+  const y = new Float64Array(m); for (const c of cols) { let t = 0; for (const v of c) { y[v] = t + size[v] / 2; t += size[v]; } }
+  const settle = (c, want) => { const off = [], pools = []; let t = 0;
+    cols[c].forEach((v, i) => { if (i) t += (size[cols[c][i - 1]] + size[v]) / 2; off.push(t); const w = v < n ? 1 : 2; let p = { sum: (want(v) - t) * w, w, n: 1 };      // a bend weighs more: long links stay straight
+      while (pools.length && pools[pools.length - 1].sum / pools[pools.length - 1].w > p.sum / p.w) { const q = pools.pop(); p = { sum: p.sum + q.sum, w: p.w + q.w, n: p.n + q.n }; } pools.push(p); });
+    let i = 0; for (const p of pools) for (let k = 0; k < p.n; k++, i++) y[cols[c][i]] = p.sum / p.w + off[i]; };
+  for (let round = 0; round < 9; round++) for (let k = 0; k < cols.length; k++) { const c = round % 2 ? cols.length - 1 - k : k, near = round % 2 ? down : up, both = round === 8;
+    settle(c, (v) => { const t = both ? up[v].concat(down[v]) : near[v]; return t.length ? t.reduce((s, x) => s + y[x], 0) / t.length : y[v]; }); }
+  const top = y.reduce((s, v, i) => Math.min(s, v - size[i] / 2), Infinity), spot = (i) => ({ col: col[i], y: y[i] - top });
+  return { at: new Map(ids.map((id, i) => [id, spot(i)])), bends: new Map([...bends].map(([l, w]) => [l, w.map(spot)])), crossings: best, back };
+}
+// The map is the union of the graphs of all runs: a function is known by its file and name, a link by its two ends, so a run only adds what is missing.
+function mapGraph() {            // {nodes: id -> card, links: "a>b" -> {a, b}}
+  const nodes = new Map(), links = new Map(), D = MAP.data, idOf = {}, route = API.routes.find((r) => `${r.method} ${r.full_path}` === MAP.route), used = new Set();
+  if (route) nodes.set(route.id, { id: route.id, route: N[route.id].name });
+  for (const f of D.functions) {
+    const name = f.qualname.split(".").pop(), own = nodeOf({ file: f.file, line: f.line, name }), id = idOf[f.id] = own && !used.has(own) ? own : `f${f.id}`; used.add(id);
+    nodes.set(id, { id, fn: f, name, full: f.qualname.split("<locals>.").pop(), file: f.file });
+  }
+  const link = (a, b) => { const k = `${a}>${b}`; if (!links.has(k)) links.set(k, { a, b }); };
+  for (const c of D.calls) {
+    let a = c.route ? route?.id : idOf[c.a]; const b = idOf[c.b]; if (!a || !b) continue;
+    if (c.old && !linkFor(a, b)) continue;                     // seen before the caller was changed, and no longer in its code
+    if (c.via) { const box = `via:${a}:${c.via}`; nodes.set(box, { id: box, lib: c.via }); link(a, box); a = box; }
+    link(a, b);
+  }
+  const list = [...links.values()], g = layered([...nodes.keys()], list, { start: (id) => (nodes.get(id).route ? 0 : 1), high: XH + 18, thin: 20 });
+  for (const n of nodes.values()) { const at = g.at.get(n.id); n.x = at.col * (XW + 74); n.y = at.y - XH / 2 + 8; }
+  for (const l of list) { l.bends = (g.bends.get(l) || []).map((p) => ({ x: p.col * (XW + 74), y: p.y + 8 })); }
+  return { nodes, links };
+}
+function mapPanel(g) {
+  const n = g.nodes.get(MAP.pick.id); if (!n) return "";
+  const d = MAP.full, c = n.fn.errors.length ? "#f87171" : "#60a5fa", head = (sub) => `<aside class="xside" data-xside><header><i style="--c:${c}"></i><div><h5>${esc(n.full)}()</h5><small>${esc(n.file)} · ${sub}</small></div><button class="btn icon" data-xclose title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`;
+  if (!d) return "";
+  const k = `f${d.id}`, groups = learned({ run: {}, new: d.facts }), of = (verb) => groups.filter((x) => x.verb === verb).flatMap((x) => x.list), nothing = `<p class="none">Nothing</p>`, by = (a, b) => (a[0] < b[0] ? -1 : 1);
+  const callers = [...new Set(d.callers.map((c) => (c.qualname ? shortFn(c.qualname) : `${c.method} ${c.route}`)))], calls = [...new Map(of("calls").map((x) => [x[0], x])).values()];
+  return head(`${n.fn.runs.toLocaleString()} run${n.fn.runs === 1 ? "" : "s"}`) + menuBox("map", [["input", "Input"], ["output", "Returned"], ["errors", "Errors", d.errors.length], ["external", "External calls", d.external.reduce((a, x) => a + x.count, 0)], ["calls", "Calls", calls.length], ["callers", "Called by", callers.length], ["runs", "Last runs", d.recent.length]], {
+    input: () => of("receives").sort(by).map(pair).join("") || nothing,
+    output: () => of("returns").sort(by).map(([x, t]) => pair(x ? [x, t] : [t, ""])).join("") || (d.items ? pair(["Stream", ""]) : nothing),
+    errors: () => d.errors.map((e, i) => { const at = `${k}:e${i}`; return row(esc(shortErr(e)), esc(errText(e).split("\n")[0].slice(0, 160)), `${e.caught ? "Handled" : e.escaped ? "Not handled" : "Sent as answer"} × ${e.n}`, [], `fcall${e.caught ? "" : " bad"}" data-fcall="${at}`) + (LOG.calls.has(at) ? named2("Message", errText(e)) + (e.statement ? named2("Line", e.statement) : "") + (e.handler ? named2("Handled in", shortFn(e.handler)) : "") : ""); }).join(""),
+    external: () => d.external.map((x) => pair([place(x), `× ${x.count}`])).join(""),
+    calls: () => calls.map(pair).join(""),
+    callers: () => callers.map((c) => pair([c, ""])).join(""),
+    runs: () => d.recent.map((c) => { const at = `${k}:${c.run_id}.${c.step}`, [t, day] = at2(c.at); return row(esc(day === "Today" ? t : `${day}, ${t.slice(0, 5)}`), esc(`${c.method} ${c.route}`), c.duration_us == null ? "Not finished" : ms(c.duration_us / 1000), [], `fcall${c.exception ? " bad" : ""}" data-fcall="${at}`)
+      + (LOG.calls.has(at) ? c.input.map((a) => named2(a.name, a.value)).join("") + (c.exception ? named2(shortErr(c), errText(c), true) : c.output != null ? named2("Returned", c.output) : "") || nothing : ""); }).join(""),
+  }) + "</aside>";
+}
+const named2 = (n, t, err) => `<div class="vl">${esc(n)}</div><pre class="val${err ? " err" : ""}">${esc(t)}</pre>`;
+function renderMap() {
+  const el = $("#mapv"), g = mapGraph(), down = el.querySelector("[data-xside]")?.scrollTop || 0, key = `${MAP.pick?.id}:${LOG.tab.map}`, W = Math.max(0, ...[...g.nodes.values()].map((n) => n.x)) + XW + 24, H = Math.max(0, ...[...g.nodes.values()].map((n) => n.y)) + XH + 12;
+  const box = (n) => {
+    const at = `style="left:${n.x}px;top:${n.y}px;width:${XW}px;height:${XH}px"`;
+    if (n.route) return `<div class="card pill file" ${at}><span class="nm">${esc(n.route)}</span></div>`;
+    if (n.lib) return `<div class="card libbox" ${at}><svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>library</em><b>${esc(n.lib)}</b></span></div>`;
+    const f = n.fn, nets = [...new Set((f?.external || []).map(place))], errs = [...new Set((f?.errors || []).map(shortErr))];
+    return `<div class="card pill${MAP.pick?.id === n.id ? " sel" : ""}" data-mid="${esc(n.id)}" title="${esc(`${n.full}()\n${n.file}`)}" data-t="${f ? `${f.runs.toLocaleString()} run${f.runs === 1 ? "" : "s"}` : ""}" ${at}>${nets.length ? `<span class="ext">${esc(nets[0])}${nets.length > 1 ? ` +${nets.length - 1}` : ""}</span>` : ""}${errs.length ? `<span class="erx" title="${esc(errs.join(", "))}">${esc(errs[0])}${errs.length > 1 ? ` +${errs.length - 1}` : ""}</span>` : ""}<span class="nm">${esc(n.name)}()</span></div>`;
+  };
+  const curve = (l) => {
+    const a = g.nodes.get(l.a), b = g.nodes.get(l.b), y0 = a.y + XH / 2, y1 = b.y + XH / 2;
+    if (a === b) return `<path d="M${a.x + XW - 30},${a.y} c0,-26 -46,-26 -46,-4"/>`;
+    if (b.x > a.x) { let d = `M${a.x + XW},${y0}`, x = a.x + XW, y = y0; for (const p of [...l.bends, { x: b.x, y: y1 }]) { d += ` C${x + 37},${y} ${p.x - 37},${p.y} ${p.x - (p.y === y1 && p.x === b.x ? 6 : 0)},${p.y}`; x = p.x; y = p.y; if (x < b.x) d += ` H${x += XW}`; } return `<path d="${d}"/><path class="head" d="M${b.x},${y1} l-7,-4 l0,8 z"/>`; }
+    const r = b.x + XW, x0 = a.x === b.x ? a.x + XW : a.x, m = a.x === b.x ? 52 : -40;      // back, or within a column: into the right side
+    return `<path d="M${x0},${y0} C${x0 + m},${y0} ${r + 52},${y1} ${r + 6},${y1}"/><path class="head" d="M${r},${y1} l7,-4 l0,8 z"/>`;
+  };
+  const row = (r) => `<div class="rr${`${r.method} ${r.full_path}` === MAP.route ? " sel" : ""}" data-mroute="${esc(`${r.method} ${r.full_path}`)}"><span class="mth" style="--c:${MCOLOR[r.method] || "#a1a1aa"}">${esc(r.method)}</span><span class="rp"><b>${esc(r.full_path || "?")}</b><span>${esc(r.file.split("/").pop())}</span></span></div>`, left = el.querySelector(".mside")?.scrollTop || 0;
+  el.innerHTML = `<aside class="mside"><h2>Map</h2>${grouped(API.routes, row)}</aside><div class="mmain"><div class="marea">${g.nodes.size ? "" : `<div class="inone">No runs.</div>`}<div class="xrow"${g.nodes.size ? "" : " hidden"}><div class="xg" data-xg="map:${esc(MAP.route)}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${[...g.links.values()].map(curve).join("")}</svg>${[...g.nodes.values()].map(box).join("")}</div>${XCTL}</div>${MAP.pick ? mapPanel(g) : ""}</div></div></div>`;
+  el.querySelector(".mside").scrollTop = left;
+  el.querySelectorAll(".xg").forEach(place2);
+  const side = el.querySelector("[data-xside]"); if (side && key === MAP.sideAt) side.scrollTop = down; MAP.sideAt = key;
+}
+$("#mapv").addEventListener("click", async (e) => {
+  const z = e.target.closest("[data-xz]"), x = e.target.closest(".xg"); if (z) return zoomKey(z, x);
+  const rt = e.target.closest("[data-mroute]"); if (rt) { if (rt.dataset.mroute !== MAP.route) { Object.assign(MAP, { route: rt.dataset.mroute, pick: null }); loadMap(); } return; }
+  const m = e.target.closest("[data-tab]"); if (m) { LOG.tab.map = m.dataset.tab.split(":")[1]; return renderMap(); }
+  const c = e.target.closest("[data-fcall]"); if (c) { const k = c.dataset.fcall; LOG.calls.delete(k) || LOG.calls.add(k); return renderMap(); }
+  const n = e.target.closest("[data-mid]"); if (n) {
+    const id = n.dataset.mid; if (MAP.pick?.id === id) { MAP.pick = null; return renderMap(); }
+    MAP.pick = { id, fn: mapGraph().nodes.get(id)?.fn?.id }; await loadPick(); return renderMap();
+  }
+  if (e.target.closest("[data-xclose]") || (x && !pulled && MAP.pick)) { MAP.pick = null; renderMap(); }
+});
 
 // ------------------------------------------------------------------ navigation
 await loadApi();

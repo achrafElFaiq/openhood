@@ -112,7 +112,7 @@ CREATE TABLE fact (
   version_id    INTEGER REFERENCES function_version(id) ON DELETE SET NULL,      -- the last version that showed it
   kind          TEXT NOT NULL CHECK (kind IN ('input', 'output', 'refused', 'raised', 'caught', 'external', 'call')),
   place         TEXT NOT NULL DEFAULT '',                  -- input, output, refused: body.items[].price; raised, caught: the statement; external: the host
-  type          TEXT NOT NULL DEFAULT '',                  -- input, output, refused: str; raised, caught: the exception
+  type          TEXT NOT NULL DEFAULT '',                  -- input, output, refused: str; raised, caught: the exception; call: the library it went through
   number        INTEGER NOT NULL DEFAULT 0,                -- output of a route, raised, caught: the status; external: the port
   callee_id     INTEGER REFERENCES function(id) ON DELETE CASCADE,
   declared      INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1)),      -- the code already says it (declared.py): not news
