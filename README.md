@@ -60,4 +60,3 @@ is used to follow imports into its installed libraries. In this mode nothing fro
 - **Overview**: routes, lines, functions and files, then every route with its handler and dependencies.
 - **API**: every route laid out as in Swagger, from the app's `openapi.json`: parameters, request body, responses, schemas. Running one draws what the app really did, one card for each function, numbered in the order they ran. Nothing in this graph comes from reading the code. **‹** goes back to the route. The Runs page shows the same graph.
 - **Map**: one for each route: what all its runs showed, added together.
-- **Inventory**: every function, class and variable with its facts and its code. Test files are hidden until the Tests filter is on.

@@ -35,7 +35,7 @@
     --amber: #b45309;
   }
   * { box-sizing: border-box; }
-  #tree, .mside, .sbody, .xside, .ask textarea, .rfs, .rd, .sch, .ex pre.val, .schemas .kids, #runs, #overview, #inventory { scrollbar-width: none; } :is(#tree, .mside, .sbody, .xside, .ask textarea, .rfs, .rd, .sch, .ex pre.val, .schemas .kids, #runs, #overview, #inventory)::-webkit-scrollbar { display: none; }      /* they scroll, without showing a bar */
+  #tree, .mside, .sbody, .xside, .ask textarea, .rfs, .rd, .sch, .ex pre.val, .schemas .kids, #runs, #overview { scrollbar-width: none; } :is(#tree, .mside, .sbody, .xside, .ask textarea, .rfs, .rd, .sch, .ex pre.val, .schemas .kids, #runs, #overview)::-webkit-scrollbar { display: none; }      /* they scroll, without showing a bar */
   html, body { height: 100%; margin: 0; }
   body { background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased;
     display: grid; grid-template-rows: var(--top) minmax(0, 1fr); grid-template-columns: var(--lw) minmax(0, 1fr) 0; }
@@ -195,10 +195,10 @@
   .aroute .go { color: var(--muted); font-size: 18px; text-align: right; }
 
   /* runs: one row per call of a route */
-  #runs { display: none; position: absolute; inset: 0; overflow: auto; padding: calc(.75 * var(--m)) var(--m) calc(3 * var(--m)); background: var(--dbg); } body.rv #runs { display: block; } body.rv #overview, body.rv #inventory { display: none; }
+  #runs { display: none; position: absolute; inset: 0; overflow: auto; padding: calc(.75 * var(--m)) var(--m) calc(3 * var(--m)); background: var(--dbg); } body.rv #runs { display: block; } body.rv #overview { display: none; }
   #mapv { display: none; position: absolute; inset: 0; padding: 0 var(--m) var(--m); gap: var(--m); background: var(--dbg); }
   #mapv .mside { flex: none; width: calc(var(--lw) - var(--m)); overflow: auto; padding: 14px 10px 16px; background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); } #mapv .mmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  body.mv #mapv { display: flex; } body.mv #overview, body.mv #inventory, body.mv #runs { display: none; }
+  body.mv #mapv { display: flex; } body.mv #overview, body.mv #runs { display: none; }
   #mapv .mside h2 { margin: 2px 10px 8px; font: 500 26px/1.3 var(--font); } #mapv .marea { flex: 1; min-height: 0; background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; } #mapv .xrow { height: 100%; } #mapv .inone { padding: 20px; } #mapv .xrow[hidden] { display: none; }
   .card .erx { position: absolute; right: 8%; bottom: calc(100% - 4px); height: 18px; padding: 0 7px; border-radius: 9px; background: #ef4444; color: #fff; font: 600 10.5px/18px var(--font); max-width: 100px; overflow: hidden; text-overflow: ellipsis; } .xw .card.pill:has(.erx) { overflow: visible; }
   .rtable { background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
@@ -236,27 +236,12 @@
   select.isearch { margin-left: auto; width: auto; max-width: 320px; }
   @media (max-width: 900px) { .runrow { grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr); } .runrow.head { display: none; } }
 
-  /* inventory */
-  #inventory { display: none; position: absolute; inset: 0; overflow: auto; padding: calc(.75 * var(--m)) var(--m) calc(3 * var(--m)); background: var(--dbg); }
-  body.inv #inventory { display: block; } body.inv #overview { display: none; }
   .ihead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; }
   .ihead h2 { margin: 0 14px 0 0; font: 400 28px var(--font); letter-spacing: -.01em; }
   .ichip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line2); background: var(--dcard); cursor: pointer; font: 500 13px var(--font); color: var(--text); }
   .ichip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); } .ichip b { font: 500 12px var(--mono); color: var(--muted); }
   .ichip.on { background: var(--text); color: var(--dcard); border-color: transparent; } .ichip.on b { color: var(--dcard); opacity: .7; }
   .isearch { margin-left: auto; height: 36px; width: min(320px, 100%); padding: 0 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--dcard); color: var(--text); font: 13px var(--font); outline: none; }
-  .ifile { margin-bottom: 14px; background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-  .ifile > .fh { display: flex; align-items: baseline; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
-  .ifile > .fh b { font: 600 14px var(--mono); } .ifile > .fh span { font: 12px var(--mono); color: var(--muted); }
-  .ifile > .fh small { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
-  .irow { display: grid; grid-template-columns: 96px minmax(160px, 260px) minmax(0, 1fr) 130px; gap: 14px; align-items: baseline; padding: 9px 18px; border-top: 1px solid var(--line); cursor: pointer; }
-  .irow:first-of-type { border-top: 0; } .irow:hover { background: var(--hover); } .irow.open { background: var(--sel); }
-  .irow .k { display: flex; align-items: center; gap: 7px; font: 500 12px var(--font); color: var(--muted); } .irow .k i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
-  .irow .n { font: 600 13px var(--mono); overflow-wrap: anywhere; } .irow .n.in { padding-left: 14px; font-weight: 500; }
-  .irow .d { min-width: 0; font: 12.5px var(--mono); color: var(--text); overflow-wrap: anywhere; }
-  .irow .d .doc { display: block; font: 12.5px var(--font); color: var(--muted); margin-top: 2px; }
-  .irow .d .bd { display: inline-block; margin: 4px 6px 0 0; padding: 1px 7px; border-radius: 6px; background: var(--hover); font: 11px var(--mono); color: var(--muted); }
-  .irow .w { font: 12px var(--mono); color: var(--muted); text-align: right; }
   .icode { padding: 0 18px 12px; border-top: 0; } .icode pre.code { max-height: 420px; }
   .facts { display: grid; gap: 1px; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }
   .fs { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; padding: 9px 14px; background: var(--panel, var(--dbg)); }
@@ -374,6 +359,26 @@
   .fr.bad b, .fr.bad small { color: #f87171; }
   .calln { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; } .calln button { min-width: 28px; height: 26px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line2); background: none; font: 12px var(--mono); color: var(--muted); cursor: pointer; } .calln button.on { background: var(--sel); color: var(--text); }
   /* external: the line sent something over the network during a run */
+  .iocard.code pre.code { border: 0; border-radius: 0; border-top: 1px solid var(--line); } pre.code .vr { color: #22d3ee; border-radius: 4px; background: color-mix(in srgb, #22d3ee 10%, transparent); } pre.code .vr.on { background: color-mix(in srgb, #22d3ee 22%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, #22d3ee 45%, transparent); } pre.code .vr.on:hover { background: color-mix(in srgb, #22d3ee 38%, transparent); }
+  #vtip { --k: #22d3ee; --ax: 24px; position: fixed; z-index: 50; width: clamp(260px, 24vw, 520px); border: 1px solid color-mix(in srgb, var(--k) 38%, var(--line)); border-radius: 12px; background: var(--dcard);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .25); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px) scale(.985); transform-origin: var(--ax) top;
+    transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s, left .14s ease, top .14s ease; }
+  #vtip.on { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity .15s ease, transform .15s ease, visibility 0s, left .14s ease, top .14s ease; }
+  #vtip.up { transform-origin: var(--ax) bottom; } #vtip.up:not(.on) { transform: translateY(-4px) scale(.985); } #vtip[data-kind="call"] { --k: #a78bfa; }
+  #vtip::before { content: ""; position: absolute; left: calc(var(--ax) - 5px); top: -6px; width: 10px; height: 10px; background: var(--dcard); border: solid color-mix(in srgb, var(--k) 38%, var(--line)); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+  #vtip.up::before { top: auto; bottom: -6px; transform: rotate(225deg); }
+  #vtip .tb { position: relative; max-height: min(60vh, 560px); overflow: auto; scrollbar-width: none; border-radius: inherit; } #vtip .tb::-webkit-scrollbar { display: none; }
+  #vtip .vh { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; font: 600 12.5px var(--mono); } #vtip .vh b { color: var(--k); } #vtip .vk { font: 11.5px var(--font); color: var(--muted); }
+  #vtip .vp { display: flex; gap: 4px; margin-left: auto; } #vtip .vp button { min-width: 22px; height: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--muted); font: 11px var(--mono); cursor: pointer; transition: background .12s, color .12s; }
+  #vtip .vp button:hover { color: var(--text); } #vtip .vp button.on { color: var(--text); border-color: color-mix(in srgb, var(--k) 50%, var(--line)); background: color-mix(in srgb, var(--k) 16%, transparent); }
+  @media (prefers-reduced-motion: reduce) { #vtip, #vtip.on { transition: none; } }
+  .runfn pre.code { max-height: none; scrollbar-width: none; } .runfn pre.code::-webkit-scrollbar { display: none; } .xside .runfn { padding-top: 14px; }
+  .iocard.ext .sr { border-top: 1px solid var(--line); cursor: pointer; } .iocard.ext .sr em { margin-left: auto; font: 11.5px var(--font); color: var(--muted); font-style: normal; } .iocard.ext .xc0 { cursor: default; }
+  .iocard.ext .xc .ba { padding: 8px 16px 0; font: 11px var(--font); color: var(--muted); } .iocard.ext .xc pre.val { border-top: 0; max-height: 420px; }
+  pre.code .cl2 { color: #a78bfa; border-radius: 4px; cursor: pointer; background: color-mix(in srgb, #a78bfa 12%, transparent); } pre.code .cl2:hover { background: color-mix(in srgb, #a78bfa 30%, transparent); }
+  pre.code .lc { margin-left: 12px; padding: 0 6px; font-size: 11px; } #vtip .an { color: var(--text); font-family: var(--mono); } #vtip .tr { padding: 6px 12px; border-top: 1px solid var(--line); } #vtip .none { padding: 10px 12px; margin: 0; border-top: 1px solid var(--line); color: var(--muted); }
+  #vtip pre.val .l { display: block; } #vtip pre.val { margin: 0; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--dbg); max-height: none; overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 var(--mono); color: var(--text); } #vtip .ba { padding: 8px 12px 0; font: 11px var(--font); color: var(--muted); border-top: 1px solid var(--line); } #vtip .ba + pre.val { border-top: 0; padding-top: 2px; }
+  .runfn pre.val, #side pre.val { scrollbar-width: none; } :is(.runfn, #side) pre.val::-webkit-scrollbar { display: none; } .iocard.run .fr .bad { color: #f87171; }
   .iocard.ext { --k: #fbbf24; } pre.code .l.l.net { background: color-mix(in srgb, #fbbf24 14%, transparent); box-shadow: inset 2px 0 0 #fbbf24; }
   pre.code .l.net::after { content: attr(data-net); margin-left: 16px; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, #fbbf24 22%, transparent); font-size: 11px; }
   .card .ext { position: absolute; left: 6%; bottom: calc(100% - 4px); height: 18px; padding: 0 7px; border-radius: 9px; background: #fbbf24; color: #422006; font: 600 10.5px/18px var(--font); }
@@ -391,6 +396,7 @@
   .about { margin: -6px 0 18px; color: var(--muted); font: 13px/1.6 var(--font); } .about b { color: var(--text); font-weight: 600; } .about div + div { margin-top: 2px; }
   pre.code { margin: 0; padding: 12px 14px 12px 0; border-radius: var(--r); background: #0a0a0c; border: 1px solid var(--line); overflow: auto; max-height: 60vh;
     font: 12px/1.6 var(--mono); counter-reset: ln var(--start, 0); }
+  pre.code { display: grid; grid-template-columns: minmax(max-content, 1fr); }      /* every line as wide as the longest: a marked line stays marked when scrolled */
   pre.code .l { display: block; } pre.code .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 40px; margin-right: 14px; text-align: right; color: #45454c; }
   .tk-k { color: #c084fc; } .tk-s { color: #a3e635; } .tk-c { color: #6b6b73; font-style: italic; } .tk-n { color: #fbbf24; } .tk-d { color: #60a5fa; } .tk-b { color: #22d3ee; }
   html[data-theme="light"] pre.code { background: #fafafa; color: #27272a; }
@@ -401,7 +407,7 @@
 </head>
 <body>
 <header id="topbar">
-  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="map">Map</button><button data-view="runs">Runs</button><button data-view="inventory">Inventory</button></nav>
+  <nav class="tabs"><button data-view="overview">Overview</button><button data-view="api">API</button><button data-view="map">Map</button><button data-view="runs">Runs</button></nav>
   <div class="push">
     <button class="rbtn" id="theme-toggle" title="Switch light / dark mode">
       <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -429,7 +435,6 @@
     </div>
   </div>
   <div id="overview"></div>
-  <div id="inventory"></div>
   <div id="runs"></div>
   <div id="mapv"></div>
 </main>
@@ -730,161 +735,7 @@ function prepModel(raw) {
   return { ...raw, S, kidScopes, defOf, fileOfMod, desc };
 }
 
-// ------------------------------------------------------------------ inventory: every function, class and name, no relations
-let invTests = false, invKind = "all", invQ = "", invOpen = new Set(), INV = null;
-const IKIND = { function: ["#60a5fa", "Functions"], method: ["#22d3ee", "Methods"], class: ["#c084fc", "Classes"], variable: ["#fb923c", "Variables"] };
-function inventoryRows() {
-  const byPos = {};                      // the call-graph node of a definition: signature, docstring, measures
-  for (const n of G.nodes) if (n.file && n.line) byPos[`${n.file}:${n.line}:${n.name}`] = n;
-  const decos = (id) => (OUT[id] || []).filter((e) => e.kind === "decorated_by").map((e) => "@" + (e.sites?.[0]?.text || N[e.target]?.name || "").replace(/^@/, "")).filter((t) => t.length > 1);
-  const rows = [];
-  for (const sc of Object.values(M.S)) {
-    const parent = M.S[sc.parent];
-    if (FUNCS.has(sc.kind)) {
-      const g = byPos[`${sc.file}:${sc.line}:${sc.name}`];
-      rows.push({ fid: sc.id, kind: parent?.kind === "ClassDef" ? "method" : "function", name: sc.name, owner: parent?.kind === "Module" ? null : parent?.name,
-        file: sc.file, line: sc.line, end_line: sc.end_line, nested: parent?.kind !== "Module" && parent?.kind !== "ClassDef",
-        sig: `${sc.kind === "AsyncFunctionDef" ? "async " : ""}def ${sc.name}${g?.signature || "(…)"}`, doc: g?.doc, decorators: g ? decos(g.id) : [],
-        badges: [`${sc.end_line - sc.line + 1} lines`, g?.complexity != null && `complexity ${g.complexity}`, g?.params != null && `${g.params} params`].filter(Boolean) });
-    } else if (sc.kind === "ClassDef") {
-      const g = byPos[`${sc.file}:${sc.line}:${sc.name}`], bases = parent.bindings.find((b) => b.name === sc.name)?.bases || [];
-      const methods = (M.kidScopes[sc.id] || []).filter((k) => FUNCS.has(M.S[k].kind)).length;
-      const attrs = new Set([...sc.bindings.filter((b) => !M.defOf[sc.id + ":" + b.name]).map((b) => b.name),
-        ...(M.kidScopes[sc.id] || []).flatMap((k) => M.S[k].attributes.map((a) => a.target)).filter((t) => /^self\.\w+$/.test(t)).map((t) => t.slice(5))]);
-      rows.push({ fid: sc.id, kind: "class", name: sc.name, owner: parent.kind === "ClassDef" ? parent.name : null, file: sc.file, line: sc.line, end_line: sc.end_line,
-        sig: `class ${sc.name}${bases.length ? `(${bases.join(", ")})` : ""}`, doc: g?.doc, decorators: g ? decos(g.id) : [],
-        badges: [`${methods} methods`, `${attrs.size} attributes`, `${sc.end_line - sc.line + 1} lines`] });
-    }
-    if (sc.kind === "Module" || sc.kind === "ClassDef") {
-      const seen = new Set();
-      for (const b of sc.bindings) {
-        if (seen.has(b.name) || "imports" in b || M.defOf[sc.id + ":" + b.name]) continue;
-        seen.add(b.name);
-        rows.push({ fid: sc.id + ":" + b.name, kind: "variable", name: b.name, owner: sc.kind === "ClassDef" ? sc.name : null, file: sc.file, line: b.line, end_line: b.line,
-          sig: b.value ? `= ${b.value}` : `(${b.by})`, badges: sc.kind === "ClassDef" ? ["class attribute"] : [] });
-      }
-    }
-  }
-  return rows.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-}
-async function showInventory() {
-  closeSide();
-  current = null; apiMode = false;
-  document.body.classList.remove("api"); document.body.classList.add("ov", "inv");
-  document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "inventory"));
-  if (!M) { const r = await fetch("/api/model"); M = prepModel(await r.json()); }
-  FACTS ||= await fetch("/api/facts").then((x) => x.json());
-  INV ||= inventoryRows();
-  renderInventory();
-}
-function renderInventory() {
-  const q = invQ.toLowerCase();
-  const isTest = new Set(M.files.filter((f) => f.test).map((f) => f.file)), inv = INV.filter((r) => invTests || !isTest.has(r.file));
-  const nt = INV.filter((r) => isTest.has(r.file)).length;
-  const rows = inv.filter((r) => (invKind === "all" || r.kind === invKind) && (!q || (r.name + " " + (r.owner || "") + " " + r.file).toLowerCase().includes(q)));
-  const count = (k) => inv.filter((r) => k === "all" || r.kind === k).length;
-  let h = `<div class="ihead"><h2>Inventory</h2>`
-    + `<button class="ichip${invKind === "all" ? " on" : ""}" data-ik="all">All <b>${count("all")}</b></button>`
-    + Object.entries(IKIND).map(([k, [c, t]]) => `<button class="ichip${invKind === k ? " on" : ""}" data-ik="${k}" style="--c:${c}"><i></i>${t} <b>${count(k)}</b></button>`).join("")
-    + (nt ? `<button class="ichip${invTests ? " on" : ""}" data-itests title="Show or hide test files">Tests <b>${nt}</b></button>` : "")
-    + `<input class="isearch" id="isearch" placeholder="Filter by name or file" value="${esc(invQ)}"></div>`;
-  const files = new Map();
-  for (const r of rows) (files.get(r.file) || files.set(r.file, []).get(r.file)).push(r);
-  if (!files.size) h += `<div class="inone">Nothing matches.</div>`;
-  for (const [file, list] of files) {
-    const dir = file.split("/").slice(0, -1).join("/");
-    h += `<section class="ifile"><div class="fh"><b>${esc(file.split("/").pop())}</b><span>${esc(dir)}</span><small>${list.length}</small></div>`;
-    for (const r of list) {
-      const id = `${r.file}:${r.line}:${r.kind}:${r.name}`, c = IKIND[r.kind][0];
-      h += `<div class="irow${invOpen.has(id) ? " open" : ""}" data-inv="${esc(id)}">`
-        + `<span class="k" style="--c:${c}"><i></i>${r.kind}</span>`
-        + `<span class="n${r.owner ? " in" : ""}">${r.owner ? `<span style="color:var(--muted)">${esc(r.owner)}.</span>` : ""}${esc(r.name)}</span>`
-        + `<span class="d">${r.decorators?.length ? r.decorators.map((d) => `<span class="bd">${esc(d)}</span>`).join("") + "<br>" : ""}${esc(r.sig)}`
-        + `${r.doc ? `<span class="doc">${esc(r.doc.trim().split("\n")[0])}</span>` : ""}${(r.badges || []).map((b) => `<span class="bd">${esc(b)}</span>`).join("")}</span>`
-        + `<span class="w">${r.end_line > r.line ? `${r.line}–${r.end_line}` : r.line}</span></div>`;
-      if (invOpen.has(id)) h += `<div class="icode" data-code="${esc(id)}"></div>`;
-    }
-    h += `</section>`;
-  }
-  const el = $("#inventory"), sy = el.scrollTop;
-  el.innerHTML = h; el.scrollTop = sy;
-  for (const box of el.querySelectorAll(".icode")) fillCode(box, INV.find((r) => `${r.file}:${r.line}:${r.kind}:${r.name}` === box.dataset.code));
-}
-async function fillCode(box, r) {
-  SRC[r.file] ||= fetch(`/api/source?file=${encodeURIComponent(r.file)}`).then((x) => (x.ok ? x.text() : ""));
-  const lines = (await SRC[r.file]).split("\n");
-  box.innerHTML = factsHtml(r) + `<pre class="code" style="--start:${r.line - 1}">${highlightPy(lines.slice(r.line - 1, r.end_line).join("\n").replace(/\s+$/, ""))}</pre>`;
-}
-
-// ------------------------------------------------------------------ facts of one object, read from the code
-let FACTS = null;
-const TCOL = { function: "#3b82f6", method: "#3b82f6", class: "#a855f7", library: "#71717a", builtin: "#a1a1aa", unresolved: "#f59e0b" };
-const sid2name = (id) => (id && M.S[id] ? (M.S[M.S[id].parent]?.kind === "ClassDef" ? M.S[M.S[id].parent].name + "." : "") + M.S[id].name : id || "");
-const sec = (label, body) => (body ? `<div class="fs"><em>${label}</em><div>${body}</div></div>` : "");
-const tag = (t, cls = "") => `<span class="ft${cls}">${esc(t)}</span>`;
-function paramsHtml(ps) {
-  return ps.map((p) => `<div class="fl"><b>${esc((p.kind === "*args" ? "*" : p.kind === "**kwargs" ? "**" : "") + p.name)}</b>`
-    + `${p.annotation ? `<span>: ${esc(p.annotation)}</span>` : ""}${p.default ? `<span> = ${esc(p.default)}</span>` : ""}`
-    + `${p.type && p.type !== p.annotation ? tag(shortType(p.type)) : ""}${p.kind === "keyword-only" ? tag("keyword-only") : ""}</div>`).join("");
-}
-const shortType = (t) => (t || "").replace(/\b(instance of|class|function|module) ([\w.]+)/g, (_, k, p) => `${k} ${p.split(".").pop()}`);
-function callHtml(c) {
-  const t = c.target, col = TCOL[t.kind] || "#a1a1aa";
-  const where = t.kind === "unresolved" ? `<span class="fw">${esc(t.reason || "")}</span>`
-    : `<span class="fto">${["function", "method", "class"].includes(t.kind) ? esc(sid2name(t.id)) : esc(t.id || "")}</span>`
-      + (t.via && t.via !== "jedi" ? `<span class="fw">${esc(shortType(t.via))}</span>` : t.via === "jedi" ? `<span class="fw">resolved by Jedi</span>` : "")
-      + (t.implementations?.length && t.kind === "method" ? `<span class="fw">overridden in ${t.implementations.map(sid2name).map(esc).join(", ")}</span>` : "");
-  return `<div class="fc"><span class="fn">${c.line}</span><span class="fk" style="--c:${col}"><i></i>${t.kind}${t.package ? " · " + esc(t.package) : ""}</span>`
-    + `<span class="fx">${c.awaited ? '<span class="fa">await</span> ' : ""}${c.creates ? '<span class="fa">new</span> ' : ""}${esc(c.callee)}<span class="fg">(${esc([...c.args, ...Object.entries(c.kwargs).map(([k, v]) => k === "**" ? "**" + v : k + "=" + v)].join(", "))})</span></span><span class="ftg">${where}</span></div>`;
-}
-function factsHtml(r) {
-  if (!FACTS) return "";
-  if (r.kind === "variable") {
-    const v = FACTS.variables[r.fid]; if (!v) return "";
-    return `<div class="facts">` + sec("Value", v.value ? `<code>${esc(v.value)}</code>` : "") + sec("Annotation", v.annotation ? `<code>${esc(v.annotation)}</code>` : "")
-      + sec("Type", v.type ? tag(v.type) : "") + sec("Assigned at", v.assigned_lines.map((l) => tag("line " + l)).join(""))
-      + sec("Read by", v.read_by.map((x) => tag(sid2name(x) || x)).join("")) + `</div>`;
-  }
-  if (r.kind === "class") {
-    const c = FACTS.classes[r.fid]; if (!c) return "";
-    return `<div class="facts">` + sec("Bases", c.bases.map((b) => `<div class="fl"><b>${esc(b.text)}</b>${b.type ? tag(b.type) : ""}</div>`).join(""))
-      + sec("Subclasses", c.subclasses.map((x) => tag(sid2name(x))).join("")) + sec("Constructor", paramsHtml(c.init_params))
-      + sec("Instance attributes", c.instance_attributes.map((a) => `<div class="fl"><b>self.${esc(a.name)}</b>${a.value ? `<span> = ${esc(a.value)}</span>` : ""}${a.type ? tag(a.type) : ""}${tag("in " + a.method)}</div>`).join(""))
-      + sec("Class attributes", c.class_attributes.map((a) => `<div class="fl"><b>${esc(a.name)}</b>${a.value ? `<span> = ${esc(a.value)}</span>` : ""}</div>`).join(""))
-      + sec("Methods", c.methods.map((m) => tag(M.S[m]?.name + "()")).join("")) + `</div>`;
-  }
-  const f = FACTS.functions[r.fid]; if (!f) return "";
-  const lit = (k) => f.literals.filter((l) => l.kind === k);
-  const m = f.measures;
-  return `<div class="facts">`
-    + sec("Kind", [f.is_async && "async", f.is_generator && "generator", f.kind, f.owner && "in " + f.owner].filter(Boolean).map((x) => tag(x)).join(""))
-    + sec("Parameters", paramsHtml(f.params)) + sec("Returns type", f.returns_annotation ? `<code>${esc(f.returns_annotation)}</code>` : "")
-    + sec(`Calls <small>${f.calls.length}</small>`, f.calls.map(callHtml).join(""))
-    + sec("Creates", f.creates.map((x) => tag(sid2name(x))).join(""))
-    + sec("Reads", f.reads.map((x) => `<span class="ft">${esc(x.name)}${x.type ? `<small> ${esc(shortType(x.type))}</small>` : ""}</span>`).join(""))
-    + sec("Writes", [...f.writes.attributes.map((a) => `<div class="fl"><b>${esc(a.target)}</b>${a.value ? `<span> = ${esc(a.value)}</span>` : ""}</div>`),
-        f.writes.globals.length ? `<div class="fl">global ${f.writes.globals.map(esc).join(", ")}</div>` : "",
-        f.writes.locals.length ? `<div class="fl"><span>locals: ${f.writes.locals.map(esc).join(", ")}</span></div>` : ""].join(""))
-    + sec("Gives back", f.returns.map((x) => `<div class="fl"><span class="fn">${x.line}</span><b>${x.kind}</b><span> ${esc(x.value || "")}</span></div>`).join(""))
-    + sec("Raises", f.raises.map((x) => `<div class="fl"><span class="fn">${x.line}</span><span>${esc(x.value || "re-raise")}</span></div>`).join(""))
-    + sec("Catches", f.catches.map((x) => `<div class="fl"><span class="fn">${x.line}</span><span>${esc(x.type)}</span></div>`).join(""))
-    + sec("Env variables", lit("env").map((x) => tag(x.value)).join("")) + sec("URLs", lit("url").map((x) => tag(x.value)).join(""))
-    + sec("Strings", lit("string").slice(0, 12).map((x) => tag(x.value)).join("") + (lit("string").length > 12 ? tag(`+${lit("string").length - 12}`) : ""))
-    + sec("Measures", [`${m.lines} lines`, m.complexity != null && `complexity ${m.complexity}`, m.nesting != null && `nesting ${m.nesting}`,
-        `${m.branches} branches`, `${m.loops} loops`, `${m.calls} calls`].filter(Boolean).map((x) => tag(x)).join(""))
-    + `</div>`;
-}
-$("#inventory").addEventListener("click", (e) => {
-  if (e.target.closest("[data-itests]")) { invTests = !invTests; return renderInventory(); }
-  const chip = e.target.closest("[data-ik]"); if (chip) { invKind = chip.dataset.ik; return renderInventory(); }
-  const row = e.target.closest("[data-inv]"); if (!row) return;
-  const id = row.dataset.inv; invOpen.has(id) ? invOpen.delete(id) : invOpen.add(id); renderInventory();
-});
-$("#inventory").addEventListener("input", (e) => {
-  if (e.target.id !== "isearch") return;
-  invQ = e.target.value; const pos = e.target.selectionStart; renderInventory();
-  const s2 = $("#isearch"); s2.focus(); s2.setSelectionRange(pos, pos);
-});
+let FACTS = null;                // what reading the code says about each function
 
 // ------------------------------------------------------------------ API: FastAPI routes, each opening its call graph
 let API = null;
@@ -952,7 +803,7 @@ $("#topbar .tabs").addEventListener("click", (e) => {
   document.body.classList.remove("rv", "mv");
   if (b.dataset.view === "runs") return showRuns();
   if (b.dataset.view === "map") return showMap();
-  b.dataset.view === "overview" ? showOverview() : b.dataset.view === "inventory" ? showInventory() : showApi();
+  b.dataset.view === "overview" ? showOverview() : showApi();
 });
 
 function select(id) {
@@ -1116,15 +967,19 @@ async function openSide(id, back = false) {
   $("#s-sub").textContent = n.kind === "library" ? `${n.package} · library` : `${n.entry ? "Route" : KIND[n.kind][1]} · ${where(n)}`;
   $("#side").classList.add("open"); document.body.classList.add("side-open");
   $("#s-body").innerHTML = ""; $("#s-body").scrollTop = 0;
+  if (apiMode && FN(n) && stepsOf(id).length) {      // a function of the run's graph: what it did in this run, nothing else
+    $("#s-sub").textContent = `Run at ${new Date(RUN.at).toLocaleTimeString([], { hour12: false })} · ${where(n)}`;
+    $("#s-body").innerHTML = `<div class="runfn"></div>`; return showIn(n);
+  }
   if (FN(n)) FACTS ||= await fetch("/api/facts").then((x) => x.json());
   const code = n.kind === "library" || n.observed ? "" : await codeSection(n);
   if (panel !== me) return;      // something else was opened meanwhile
-  $("#s-body").innerHTML = (n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div id="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) && !n.observed ? sideFunction(n) : "")) + code;
+  $("#s-body").innerHTML = (n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div class="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) && !n.observed ? sideFunction(n) : "")) + code;
   markLines(n);
 }
 $("#s-back").onclick = () => { const p = trail.pop(); if (p) p.model ? openModel(p.model, true) : openSide(p.node, true); };
 $("#s-body").addEventListener("click", (e) => {
-  const cn = e.target.closest("[data-call]"); if (cn) { PICK[panel.node] = +cn.dataset.call; $("#runfn").innerHTML = runPart(N[panel.node]); return markLines(N[panel.node]); }
+  const cn = e.target.closest("[data-call]"); if (cn) { PICK[panel.node] = +cn.dataset.call; return fillRun(N[panel.node]); }
   inPanel(e); });
 function inPanel(e) {            // a model or a function named in a panel: open it
   const md = e.target.closest("[data-model]"); if (md) { openModel(md.dataset.model); return true; }
@@ -1259,7 +1114,7 @@ const playButtons = () => document.querySelectorAll("#tree [data-run]").forEach(
 // the play button of the open route: run it, or stop it
 const play = (id) => (RUN?.route === id && !RUN.done ? stopRun() : startRun(API.routes.find((x) => x.id === id)));
 const stopRun = () => post("/api/cancel", { id: RUN.id });
-const newRun = (route) => ({ route, steps: [], nodes: new Map(), links: new Map(), ids: new Map(), pos: new Map(), first: new Map(), used: new Set(), ext: new Set(), free: [], response: null, done: false, no: 0, top: 0, past: 0 });
+const newRun = (route, at = Date.now()) => ({ route, at, steps: [], nodes: new Map(), links: new Map(), ids: new Map(), pos: new Map(), first: new Map(), used: new Set(), ext: new Set(), free: [], response: null, done: false, no: 0, top: 0, past: 0 });
 async function startRun(r) {
   let req;
   try { req = await buildRequest(r); } catch (e) { $("#s-runmsg").textContent = e.message; return; }
@@ -1314,12 +1169,13 @@ function take(run, e) {
   if (e.t === "response") return void (run.response = e);
   if (e.t === "net") {
     const s = run.steps[e.id]; if (!s) return;
-    const at = e.port ? `${e.host}:${e.port}` : e.host; (s.net ||= new Set()).add(at); run.ext.add(s.node);
+    const at = e.port ? `${e.host}:${e.port}` : e.host; (s.net ||= new Set()).add(at); run.ext.add(s.node); ((s.netAt ||= {})[e.line] ||= new Set()).add(at);
     if (s.node) ((NET[s.node] ||= {})[e.line] ||= new Set()).add(at);
     return;
   }
+  if (e.t === "wire") return void (run.steps[e.id] && (run.steps[e.id].wire ||= []).push(e));
   if (e.t === "start") begin(run, e);
-  if (e.t === "end") Object.assign(run.steps[e.id], { ms: e.ms, value: e.value, error: e.error, lines: e.lines, items: e.items, over: true });
+  if (e.t === "end") Object.assign(run.steps[e.id], { ms: e.ms, value: e.value, error: e.error, lines: e.lines, items: e.items, vars: e.vars, seen: e.seen, texts: e.texts, spans: e.spans, own: e.own, head: e.head, caught: e.caught, over: true });
   if (e.t === "yield") run.steps[e.id].gave = true;
   if (e.t === "end" || e.t === "yield") rise(run, run.steps[e.id]);
   const id = run.steps[e.id]?.node; if (id) mark(run, id);
@@ -1344,15 +1200,18 @@ const answered = (run, status, took) => run.nodes.set(run.route, { state: !statu
 const SAVED = new Map();
 function savedRun(d) {
   if (SAVED.has(d.run.id)) return SAVED.get(d.run.id);
-  const name = `${d.run.method} ${d.run.route}`, route = API.routes.find((r) => `${r.method} ${r.full_path}` === name)?.id || `gone:${name}`, run = newRun(route);
+  const name = `${d.run.method} ${d.run.route}`, route = API.routes.find((r) => `${r.method} ${r.full_path}` === name)?.id || `gone:${name}`, run = newRun(route, d.run.started_at / 1000);
   N[route] ||= { id: route, kind: "run", entry: true, name, file: "", line: 0 };
   answered(run, d.run.status, d.run.duration_us / 1000);
   for (const c of d.calls) {
     const s = begin(run, { id: c.step, parent: run.steps[c.parent_step] ? c.parent_step : null, key: `${c.file}:${c.qualname}`, file: c.file, line: c.line, name: c.qualname.split(".").pop(), via: c.via_package && { package: c.via_package } });
-    Object.assign(s, { over: c.duration_us != null, ms: (c.duration_us || 0) / 1000, error: c.error_no });
+    const x = c.detail || {};
+    Object.assign(s, { over: c.duration_us != null, ms: (c.duration_us || 0) / 1000, error: c.error_no && (d.errors.find((e) => e.no === c.error_no)?.message || "Error"), args: c.input, value: c.output ?? undefined, items: c.items,
+      from_line: x.from_line, lines: x.lines || [], seen: x.seen, texts: x.texts, spans: x.spans, own: x.own, head: x.head, vars: x.vars, caught: x.caught, wire: x.wire });
   }
   for (const c of d.calls) run.steps[c.step].no = c.order_no;      // the number it got then
-  for (const x of d.external) if (run.steps[x.step]) run.ext.add(run.steps[x.step].node);
+  for (const x of d.external) { const s = run.steps[x.step]; if (!s) continue;
+    run.ext.add(s.node); (s.net ||= new Set()).add(place(x)); ((s.netAt ||= {})[s.line + x.line_offset] ||= new Set()).add(place(x)); }
   run.done = true; for (const id of new Set(run.steps.filter(Boolean).map((s) => s.node))) mark(run, id);
   SAVED.set(d.run.id, run); return run;
 }
@@ -1361,7 +1220,7 @@ function showRun() {
   const r = RUN.route; if (RUN.response) answered(RUN, RUN.response.status, RUN.response.ms); else RUN.nodes.set(r, { state: "now", text: "running" });
   if (current && !document.body.classList.contains("ov")) { renderFlow(false); }
   if (apiRoute === r && $("#runout")) $("#runout").innerHTML = runResult(API.routes.find((x) => x.id === r));
-  if (panel?.node && $("#runfn")) { $("#runfn").innerHTML = runPart(N[panel.node]); markLines(N[panel.node]); }
+  if (!inRuns() && panel?.node && box()) fillRun(N[panel.node]);
 }
 function runResult(r) {
   if (RUN?.route !== r.id) return "";
@@ -1370,23 +1229,146 @@ function runResult(r) {
   return `<div class="sh">Response${x.status ? `<em class="code" style="--c:${STATUS(x.status)}">${x.status}</em>` : ""}<small>${ms(x.ms)}</small></div>`
     + (x.body ? `<div class="ex"><pre class="val">${json(x.body)}</pre></div>` : x.error ? "" : `<p class="nop">No body</p>`) + (x.error ? `<div class="ex"><pre class="val err">${esc(x.error.text)}</pre></div>` : "");
 }
-const stepsOf = (id) => (RUN ? RUN.steps.filter((s) => s?.node === id) : []);
+// the run a panel shows: the live one in API, the saved one picked in Runs
+const inRuns = () => document.body.classList.contains("rv");
+const LOOK = { run: null, node: null, rid: 0 };
+const lookRun = () => (inRuns() ? LOOK.run : RUN), lookNode = () => N[inRuns() ? LOOK.node : panel?.node];
+const box = () => document.querySelector(inRuns() ? "#runs .runfn" : "#side .runfn");
+const nthOf = (n) => (inRuns() ? LOG.pick?.nth ?? 0 : PICK[n.id] ?? 0);
+const stepsOf = (id, run = lookRun()) => (run ? run.steps.filter((s) => s?.node === id) : []);
 const NET = {};                  // function -> line -> the addresses it sent something to, from every run since the page was opened
-function netCard(n) {
-  const at = Object.entries(NET[n.id] || {}); if (!at.length) return "";
-  return `<div class="io"><section class="iocard ext"><h4><i></i>External<span class="sp">${at.length}</span></h4>${at.map(([l, to]) => row(`line ${l}`, [...to].map(esc).join("<br>"))).join("")}</section></div>`;
-}
-const runPart = (n) => netCard(n) + runSteps(n);
-function runSteps(n) {           // what a function received and gave back in the last run
+const runPart = (n) => runSteps(n);
+function runSteps(n) {           // what a function did in the run: one call of it, picked when it ran several times
   const all = stepsOf(n.id); if (!all.length) return "";
-  const i = Math.min(PICK[n.id] ?? 0, all.length - 1), s = all[i], val = (name, v, err) => `<div class="vl">${esc(name)}</div><pre class="val${err ? " err" : ""}">${err ? esc(v) : highlightPy(v).replace(/<\/span>\n?<span class="l">/g, "</span>\n<span class=\"l\">")}</pre>`;
-  return `<div class="io"><section class="iocard run"><h4><i></i>Last run<span class="sp">${s.over ? ms(s.ms) : "running"}</span></h4>${all.length > 1 ? `<div class="calln">${all.slice(0, 60).map((_, k) => `<button data-call="${k}" class="${k === i ? "on" : ""}">${k + 1}</button>`).join("")}</div>` : ""}</section>
-    <section class="iocard"><h4><i></i>Received</h4>${s.args.map((a) => val(a.name, a.value)).join("") || `<p class="none">No arguments</p>`}</section>
+  const i = Math.min(nthOf(n), all.length - 1), s = all[i], run = lookRun(), val = (name, v) => `<div class="vl">${esc(name)}</div><pre class="val">${highlightPy(v).replace(/<\/span>\n?<span class="l">/g, "</span>\n<span class=\"l\">")}</pre>`;
+  const calls = run.steps.filter((x) => x && x.parent === s.id).length, out = [...(s.net || [])];
+  const facts = [["Time", s.over ? ms(s.ms) : run.done ? "Not finished" : "Running"], ["Ran", `${all.length} time${all.length > 1 ? "s" : ""}`], ["Function calls", String(calls)],
+    ["External calls", out.length ? out.map(esc).join("<br>") : "0"], ...(s.error ? [["Error", `<span class="bad">${esc(String(s.error).split("\n")[0])}</span>`]] : []),
+    ...(s.caught?.length ? [["Handled errors", s.caught.map((c) => `<span class="bad">${esc(c.error.split("\n")[0])}</span> · line ${c.line}`).join("<br>")]] : [])];
+  return `<div class="io"><section class="iocard run"><h4><i></i>Execution</h4>${all.length > 1 ? `<div class="calln">${all.slice(0, 60).map((_, k) => `<button data-call="${k}" class="${k === i ? "on" : ""}">${k + 1}</button>`).join("")}</div>` : ""}${facts.map(([a, b]) => row(a, b)).join("")}</section>
+    ${CODE[codeKey(n)] ? `<section class="iocard code"><h4><i></i>Code</h4>${CODE[codeKey(n)]}</section>` : ""}
+    ${outside(s)}
     ${s.over ? `<section class="iocard ${s.error ? "err" : "out"}"><h4><i></i>${s.error ? "Raised" : s.value === undefined ? "Yielded" : "Returned"}</h4>${s.error ? `<pre class="val err">${esc(s.error)}</pre>` : s.value === undefined ? `<p class="none">${s.items} item${s.items === 1 ? "" : "s"}</p>` : `<pre class="val">${esc(s.value)}</pre>`}</section>` : ""}</div>`;
 }
+function outside(s) {            // each external call: where to, from which line; what was sent and what came back, when Python code sent it
+  const lines = new Map(); for (const [l, to] of Object.entries(s.netAt || {})) lines.set(+l, [...to]);
+  for (const w of s.wire || []) if (!lines.has(w.line)) lines.set(w.line, []);
+  if (!lines.size) return "";
+  const size = (b) => (b >= 1024 ? `${(b / 1024).toFixed(b >= 10240 ? 0 : 1)} KB` : `${b} bytes`);
+  const items = [...lines].sort((a, b) => a[0] - b[0]).map(([l, to]) => { const ws = (s.wire || []).filter((w) => w.line === l), name = `<b>${esc(to.join(", ") || "connection")}</b><span>line ${l}</span>`;
+    if (!ws.length) return `<div class="sr xc0">${name}<em>content not seen: sent by code written in C</em></div>`;
+    return ws.map((w) => `<details class="sf xc"><summary class="sr">${name}<em>${size(w.sent)} sent · ${size(w.got)} back</em><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary>`
+      + `<div class="ba">Sent</div><pre class="val">${esc(w.out || "")}</pre><div class="ba">Received</div><pre class="val">${w.back ? esc(w.back) : "Nothing came back"}</pre></details>`).join(""); });
+  return `<section class="iocard ext"><h4><i></i>External calls<span class="sp">${lines.size}</span></h4>${items.join("")}</section>`;
+}
+// the code of the function, its variables coloured: a click on one shows its value before the function ran, and after
+const CODE = {};                 // function and its last line -> its code
+const codeKey = (n) => `${n.id}:${n.end_line || 0}`;
+const stepOf = (n) => { const all = stepsOf(n.id); return all[Math.min(nthOf(n), all.length - 1)]; };
+async function showIn(n) {       // fill the panel; the code comes once it is read
+  const s = stepOf(n); if (!n.end_line && s?.own?.length) n.end_line = Math.max(...s.own);
+  fillRun(n); if (CODE[codeKey(n)] !== undefined) return;
+  const k = codeKey(n); CODE[k] = ""; CODE[k] = (await codeSection(n)).replace(/^<h3>[\s\S]*?<\/h3>/, "");
+  if (lookNode() === n) fillRun(n);
+}
+const varsOf = (s) => new Map((s.over ? s.vars || [] : s.args.map((a) => ({ name: a.name, before: a.value }))).map((x) => [x.name, x]));
+function fillRun(n) {
+  const el = box(); if (!el) return; el.innerHTML = runPart(n); markLines(n); hideTip(); callsIn(n);
+  const s = stepOf(n), vars = varsOf(s), own = s.own && new Set(s.own); if (!vars.size) return;
+  el.querySelector("pre.code")?.querySelectorAll(".l").forEach((l, i) => { l.dataset.i = i;
+    if (own && !own.has(n.line + i) && n.line + i > s.head) return;      // a function written inside this one: its variables are its own
+    const walk = document.createTreeWalker(l, NodeFilter.SHOW_TEXT), texts = [];
+    while (walk.nextNode()) { const p = walk.currentNode.parentElement; if (p === l || p.matches(".tk-k, .tk-b")) texts.push(walk.currentNode); }
+    for (const t of texts) {
+      const parts = t.data.split(/(?<![.\w])([A-Za-z_]\w*)(?!\w|=(?!=))/); if (!parts.some((x, k) => k % 2 && vars.has(x))) continue;
+      const f = document.createDocumentFragment();
+      parts.forEach((x, k) => { if (k % 2 && vars.has(x)) { const b = document.createElement("span"); b.className = "vr"; b.dataset.v = x; b.textContent = x; f.append(b); } else if (x) f.append(x); });
+      t.replaceWith(f);
+    }
+  });
+}
+// the functions it called, on the line that called them: own colour, their run under the pointer, a click opens them
+function callsIn(n) {
+  const s = stepOf(n), code = box()?.querySelector("pre.code"); if (!s || !code) return;
+  const at = new Map(); for (const k of lookRun().steps) if (k && k.parent === s.id && k.from_line != null) (at.get(k.from_line) || at.set(k.from_line, []).get(k.from_line)).push(k);
+  for (const [ln, kids] of at) {
+    const l = code.querySelector(`.l[data-i="${ln - n.line}"]`) || code.querySelectorAll(".l")[ln - n.line]; if (!l) continue;
+    const left = [], byName = new Map();
+    for (const k of kids) (k.via ? left : (byName.get(k.name) || byName.set(k.name, []).get(k.name))).push(k);
+    for (const [name, ks] of byName) {
+      const walk = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); let hit = null;
+      while (!hit && walk.nextNode()) { const t = walk.currentNode, m = t.parentElement === l && new RegExp(`(?<![\\w])${name}(?=\\s*\\()`).exec(t.data); if (m) hit = [t, m.index]; }
+      if (!hit) { left.push(...ks); continue; }
+      const [t, i] = hit, rest = t.splitText(i); rest.splitText(name.length);
+      const b = document.createElement("span"); b.className = "cl2"; b.dataset.ks = ks.map((k) => k.id).join(); b.textContent = name; rest.replaceWith(b);
+    }
+    if (left.length) l.insertAdjacentHTML("beforeend", `<span class="cl2 lc" data-ks="${left.map((k) => k.id).join()}">${esc(left[0].via?.package || left[0].name)} · ${left.length} call${left.length > 1 ? "s" : ""}</span>`);
+  }
+}
+let tipAt = null, tipOn = 0, tipOff = 0;      // what the floating box is next to; timers to open and to close it
+const tipOpen = () => tip.classList.contains("on");
+function placeTip(b, kind, html) {     // under the word, its arrow on it; above when there is no room below. Sizes follow the line of code
+  const was = tipOpen() && tipAt?.isConnected; tipAt = b; tip.dataset.kind = kind; tip.innerHTML = `<div class="tb">${html}</div>`;
+  const r = b.getBoundingClientRect(), box = b.closest("#side, .xside").getBoundingClientRect(), gap = r.height * 0.6;
+  tip.style.maxWidth = `${box.width - 2 * gap}px`;      // inside the panel, and inside the window: on the side with more room when it does not fit
+  const down = box.bottom - r.bottom - 2 * gap, upward = r.top - box.top - 2 * gap, below = tip.offsetHeight <= down || down >= upward;
+  tip.firstChild.style.maxHeight = `${Math.min(below ? down : upward, innerHeight * 0.6)}px`;
+  const w = tip.offsetWidth, h = tip.offsetHeight, left = Math.max(box.left + gap, Math.min(r.left - gap, box.right - w - gap));
+  tip.style.setProperty("--ax", `${Math.max(gap, Math.min(r.left + r.width / 2 - left, w - gap))}px`);
+  tip.classList.toggle("up", !below);
+  if (!was) tip.style.transition = "none";      // a box that opens appears in place; one already open moves to the new word
+  tip.style.left = `${left}px`; tip.style.top = `${below ? r.bottom + gap : r.top - gap - h}px`;
+  if (!was) { void tip.offsetWidth; tip.style.transition = ""; }
+  tip.classList.add("on");
+}
+function showCall(b, k = 0) {    // one call: its time, what it received and gave back; several functions: one line each
+  const ks = b.dataset.ks.split(",").map((i) => lookRun().steps[i]).filter(Boolean); if (!ks.length) return;
+  const v = (t) => `<pre class="val">${highlightPy(t)}</pre>`, one = new Set(ks.map((x) => x.node)).size === 1;
+  let html;
+  if (!one) html = `<div class="vh"><b>${esc(ks[0].via?.package || "")}</b><span class="vk">${ks.length} calls</span></div>`
+    + ks.slice(0, 80).map((x) => `<div class="tr go" data-open="${x.id}"><span class="who"><code>${esc(x.name)}()</code></span><span class="meta">${x.over ? ms(x.ms) : "running"}</span></div>`).join("");
+  else { const x = ks[Math.min(k, ks.length - 1)];
+    html = `<div class="vh"><b>${esc(x.name)}()</b><span class="vk">${x.over ? ms(x.ms) : "running"}${x.net ? ` · ${[...x.net].map(esc).join(", ")}` : ""}</span>${ks.length > 1 ? `<span class="vp">${ks.slice(0, 60).map((_, i) => `<button data-ck="${i}" class="${i === k ? "on" : ""}">${i + 1}</button>`).join("")}</span>` : ""}</div>`
+      + `<div class="ba">Received</div>${x.args.length ? x.args.map((a) => `<div class="ba an">${esc(a.name)}</div>${v(a.value)}`).join("") : `<p class="none">No arguments</p>`}`
+      + (x.over ? `<div class="ba">${x.error ? "Raised" : "Returned"}</div>${x.error ? `<pre class="val err">${esc(x.error)}</pre>` : x.value === undefined ? `<p class="none">${x.items} items</p>` : v(x.value)}` : ""); }
+  tip.dataset.k = k; lightVar(null); placeTip(b, "call", html);
+}
+const openCall = (x) => { hideTip();
+  if (inRuns()) { const all = stepsOf(x.node); LOG.pick = { run: LOOK.rid, steps: all.map((k) => k.id), nth: all.indexOf(x) }; return renderRuns(); }
+  PICK[x.node] = stepsOf(x.node).indexOf(x); document.body.classList.add("side-open"); lit = true; select(x.node); pulse(); };
+document.addEventListener("click", (e) => {
+  const vp = e.target.closest?.("#vtip [data-vp]"); if (vp && tipAt) return showVar(tipAt, +vp.dataset.vp);
+  const ck = e.target.closest?.("#vtip [data-ck]"); if (ck && tipAt) return showCall(tipAt, +ck.dataset.ck);
+  const go = e.target.closest?.("#vtip [data-open]"); if (go) return openCall(lookRun().steps[go.dataset.open]);
+  const cl = e.target.closest?.(".runfn .cl2"); if (!cl) return;
+  const ks = cl.dataset.ks.split(",").map((i) => lookRun().steps[i]); if (new Set(ks.map((x) => x.node)).size === 1) openCall(ks[tipOpen() ? +tip.dataset.k || 0 : 0]);
+});
+// a variable under the pointer: its values float over the code, next to it
+const tip = document.body.appendChild(Object.assign(document.createElement("div"), { id: "vtip" }));
+function showVar(b, k = null) {     // its value at that line: after the statement it is in ran, each time it ran
+  const n = lookNode(), s = n && stepOf(n), name = b.dataset.v; if (!s) return;
+  const line = n.line + +b.closest(".l").dataset.i, v = (t) => `<pre class="val">${highlightPy(t)}</pre>`;
+  const at = Object.entries(s.spans || {}).map(([a, z]) => [+a, z]).filter(([a, z]) => a <= line && line <= z).sort((x, y) => y[0] - x[0])[0]?.[0];
+  const head = line <= (s.head ?? n.line), vals = head ? [varsOf(s).get(name)?.before].filter((x) => x != null) : (s.seen?.[at] || []).map((p) => s.texts[p[name]]).filter((x) => x != null);
+  const i = Math.min(k ?? vals.length - 1, vals.length - 1), many = vals.length > 1;
+  const note = head ? "when it was called" : !s.over ? "running" : !vals.length ? ((s.lines || []).includes(line) || at != null ? "" : "this line did not run") : many ? `after line ${at} · pass` : `after line ${at}`;
+  lightVar(name); placeTip(b, "var", `<div class="vh"><b>${esc(name)}</b><span class="vk">${note}</span>${many ? `<span class="vp">${vals.map((_, x) => `<button data-vp="${x}" class="${x === i ? "on" : ""}">${x + 1}</button>`).join("")}</span>` : ""}</div>`
+    + (vals.length ? v(vals[i]) : `<p class="none">${note ? "No value" : "Not recorded on this line"}</p>`));
+}
+const lightVar = (name) => document.querySelectorAll(".runfn .vr").forEach((x) => x.classList.toggle("on", x.dataset.v === name));      // the same variable, everywhere in the code
+const hideTip = () => { clearTimeout(tipOn); tip.classList.remove("on"); tipAt = null; lightVar(null); };
+document.addEventListener("pointerover", (e) => {     // a short wait before opening, so passing over the code opens nothing; once open, it follows the pointer
+  const b = e.target.closest?.(".runfn .vr, .runfn .cl2");
+  if (b) { clearTimeout(tipOff); clearTimeout(tipOn); if (b === tipAt && tipOpen()) return;
+    const show = () => (b.matches(".vr") ? showVar(b) : showCall(b)); return tipOpen() ? show() : (tipOn = setTimeout(show, 90)); }
+  clearTimeout(tipOn);
+  if (e.target.closest?.("#vtip")) return clearTimeout(tipOff);
+  if (tipOpen()) { clearTimeout(tipOff); tipOff = setTimeout(hideTip, 180); }      // time to move onto it, to scroll a long value
+});
+document.addEventListener("scroll", (e) => { if (!tip.contains(e.target)) hideTip(); }, true);
 function markLines(n) {          // the lines that ran, in the code of the panel
-  const s = stepsOf(n.id)[PICK[n.id] ?? 0], hit = new Set(s?.lines || []), net = NET[n.id] || {};
-  document.querySelectorAll("#s-body pre.code .l").forEach((el, i) => { const to = net[n.line + i]; el.classList.toggle("hit", hit.has(n.line + i)); el.classList.toggle("net", !!to); if (to) el.dataset.net = [...to].join(" · "); });
+  const s = stepOf(n), hit = new Set(s?.lines || []), net = s?.netAt || {};
+  document.querySelectorAll(inRuns() ? "#runs .runfn pre.code .l" : "#s-body pre.code .l").forEach((el, i) => { const to = net[n.line + i]; el.classList.toggle("hit", hit.has(n.line + i)); el.classList.toggle("net", !!to); if (to) el.dataset.net = [...to].join(" · "); });
 }
 
 // ------------------------------------------------------------------ runs: every call of a route, saved
@@ -1465,10 +1447,10 @@ document.addEventListener("wheel", (e) => {      // a pinch, or ctrl / cmd with 
   e.preventDefault(); const r = x.getBoundingClientRect(); zoom2(x, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
 addEventListener("resize", () => document.querySelectorAll(".xg").forEach(show2));
-function pickPanel(d) {          // next to the graph, in the same area: what happened in the picked function
-  const p = LOG.pick, c = d.calls.find((x) => x.step === p.steps[p.nth]);
-  return `<aside class="xside" data-xside><header><i style="--c:${c.error_no ? "#f87171" : "#60a5fa"}"></i><div><h5>${esc(shortFn(c.qualname))}</h5><small>${esc(c.file)} · ${c.duration_us == null ? "Not finished" : ms(c.duration_us / 1000)}</small></div><button class="btn icon" data-xclose title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`
-    + (p.steps.length > 1 ? `<div class="calln">${p.steps.map((_, i) => `<button class="${i === p.nth ? "on" : ""}" data-nth="${i}">${i + 1}</button>`).join("")}</div>` : "") + runParts(d).ofCall(c) + "</aside>";
+function pickPanel(d) {          // next to the graph, in the same area: the same panel as in API, for this saved run
+  const run = savedRun(d), p = LOG.pick, st = run.steps[p.steps[p.nth]]; if (!st) return "";
+  Object.assign(LOOK, { run, node: st.node, rid: d.run.id }); const n = N[st.node];
+  return `<aside class="xside" data-xside><header><i style="--c:${st.error ? "#f87171" : "#60a5fa"}"></i><div><h5>${esc(titleOf(n))}</h5><small>Run at ${new Date(run.at).toLocaleTimeString([], { hour12: false })} · ${esc(where(n))}</small></div><button class="btn icon" data-xclose title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="runfn"></div></aside>`;
 }
 function menuBox(id, menu, show) {      // a menu, and under it the one thing that is picked
   const on = show[LOG.tab[id]] && menu.find(([k]) => k === LOG.tab[id])[2] !== 0 ? LOG.tab[id] : "input";
@@ -1567,9 +1549,12 @@ function renderRuns() {
     ${LOG.more ? `<button class="ichip rmore" data-more>Older runs</button>` : ""}${LOG.file ? `<div class="rfile">${esc(LOG.file)}</div>` : ""}`;
   el.scrollTop = y;
   el.querySelectorAll(".xg").forEach(place2);
+  if (LOG.pick && box()) showIn(lookNode());
   const now = sideKey(), side = el.querySelector("[data-xside]"); if (side) { if (now === LOG.sideAt) side.scrollTop = down; LOG.sideAt = now; }
 }
 $("#runs").addEventListener("click", async (e) => {
+  const cn = e.target.closest(".runfn [data-call]"); if (cn) { LOG.pick.nth = +cn.dataset.call; return renderRuns(); }
+  if (e.target.closest(".runfn")) return;
   const g = e.target.closest("[data-steps]"); if (g) {
     const [run, steps] = g.dataset.steps.split(":"), list = steps.split(",").map(Number), again = LOG.pick?.run === +run && LOG.pick.steps[0] === list[0];
     LOG.pick = again ? null : { run: +run, steps: list, nth: 0 }; return renderRuns();

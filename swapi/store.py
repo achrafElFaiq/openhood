@@ -24,12 +24,13 @@ from .label import received, returned
 from .shape import learn, shape
 from .show import hide, hide_data, secret
 
-VERSION = 5
+VERSION = 6
 CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
            3: ["ALTER TABLE run ADD COLUMN input_label TEXT", "ALTER TABLE run ADD COLUMN output_label TEXT"],
            4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"],
            5: ["""UPDATE OR IGNORE fact SET type = coalesce((SELECT max(c.via_package) FROM call c JOIN function_version v ON v.id = c.version_id AND v.function_id = fact.callee_id
-                    JOIN call p ON p.run_id = c.run_id AND p.step = c.parent_step JOIN function_version w ON w.id = p.version_id AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""]}      # what brings a file to each version
+                    JOIN call p ON p.run_id = c.run_id AND p.step = c.parent_step JOIN function_version w ON w.id = p.version_id AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""],
+           6: ["ALTER TABLE call ADD COLUMN detail_id INTEGER REFERENCES payload(id) ON DELETE RESTRICT", "CREATE INDEX call_detail ON call(detail_id) WHERE detail_id IS NOT NULL"]}      # what brings a file to each version
 KEEP, WAITING, FACTS = 10_000, 1000, 300                         # runs kept, runs waiting to be written, facts of one kind about one thing
 
 
@@ -249,7 +250,7 @@ class Store:
         while last and db.execute("DELETE FROM run WHERE id IN (SELECT id FROM run WHERE id <= ? ORDER BY id LIMIT 100)", last).rowcount:
             pass
         if last:
-            db.execute("DELETE FROM payload WHERE NOT EXISTS (SELECT 1 FROM call WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE output_id = payload.id) "
+            db.execute("DELETE FROM payload WHERE NOT EXISTS (SELECT 1 FROM call WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE output_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE detail_id = payload.id) "
                        "AND NOT EXISTS (SELECT 1 FROM run WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM run WHERE output_id = payload.id)")
 
     # -------------------------------------------------------------- read by the page
@@ -285,12 +286,12 @@ class Store:
                             LEFT JOIN payload i ON i.id = r.input_id LEFT JOIN payload o ON o.id = r.output_id WHERE r.id = ?""", (rid,))
         if not run:
             return None
-        calls = self._read("""SELECT c.step, c.parent_step, c.order_no, v.function_id, fn.file, fn.qualname, v.is_current, c.via_package, c.via_name, c.start_us, c.duration_us, c.items, i.body AS input, o.body AS output, c.error_no
+        calls = self._read("""SELECT c.step, c.parent_step, c.order_no, v.function_id, fn.file, fn.qualname, v.is_current, c.via_package, c.via_name, c.start_us, c.duration_us, c.items, i.body AS input, o.body AS output, c.error_no, d.body AS detail
                               FROM call c JOIN function_version v ON v.id = c.version_id JOIN function fn ON fn.id = v.function_id JOIN payload i ON i.id = c.input_id LEFT JOIN payload o ON o.id = c.output_id
-                              WHERE c.run_id = ? ORDER BY c.step""", (rid,))
+                              LEFT JOIN payload d ON d.id = c.detail_id WHERE c.run_id = ? ORDER BY c.step""", (rid,))
         lines = {f: line for (_, line), (f, _) in self.lines.items()}
         for c in calls:
-            c["input"], c["line"] = json.loads(c["input"]), lines.get(c.pop("function_id"), 0)
+            c["input"], c["line"], c["detail"] = json.loads(c["input"]), lines.get(c.pop("function_id"), 0), json.loads(c["detail"]) if c["detail"] else {}
         return {"run": run[0], "calls": calls, "errors": self._read("SELECT * FROM error WHERE run_id = ? ORDER BY no", (rid,)),
                 "external": self._read("SELECT step, line_offset, host, port, times FROM external_call WHERE run_id = ? ORDER BY step, line_offset", (rid,)),
                 "new": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee FROM fact f LEFT JOIN function fn ON fn.id = f.function_id
@@ -476,7 +477,10 @@ class _Save:
                 rise(i)
             elif e["t"] == "end":
                 steps[i].update(over=True, ms=e["ms"], value=e.get("value"), items=e["items"])
+                steps[i]["detail"] = {**steps[i].get("detail", {}), **{k: e[k] for k in ("lines", "seen", "texts", "spans", "own", "head", "vars", "caught") if e.get(k)}}
                 rise(i)
+            elif e["t"] == "wire":
+                steps[i].setdefault("detail", {}).setdefault("wire", []).append({k: e[k] for k in ("line", "out", "back", "sent", "got")})
             elif e["t"] == "net":
                 places.append(e)
         for e in run.errors:
@@ -487,9 +491,10 @@ class _Save:
         for i, s in steps.items():
             at = self.store.lines.get((s["file"], s["line"])) or self._unknown(s["file"], run.names.get(i, s["name"]))
             who[i], via = at, s["via"] or {}
-            db.execute("INSERT INTO call VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            detail = {**s.get("detail", {}), **({"from_line": s["from_line"]} if s.get("from_line") is not None else {})}
+            db.execute("INSERT INTO call VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (self.id, i, s["parent"], at[1], no[i], via.get("package"), via.get("name"), int(s["at"] * 1000), int(s["ms"] * 1000) if "ms" in s else None, s.get("items") or None,
-                        self._text(json.dumps(s["args"], ensure_ascii=False)), self._text(s.get("value")) if i not in ended else None, ended.get(i)))
+                        self._text(json.dumps(s["args"], ensure_ascii=False)), self._text(s.get("value")) if i not in ended else None, ended.get(i), self._text(json.dumps(detail, ensure_ascii=False)) if detail else None))
             self._shapes("input", run.shapes.get((i, "input"), []), at)
             self._shapes("output", run.shapes.get((i, "output"), []), at)
             self._fact("call", who[s["parent"]] if s["parent"] is not None else None, type=via.get("package") or "" if s["parent"] is not None else "", callee=at[0])

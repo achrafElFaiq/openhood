@@ -67,6 +67,7 @@ CREATE TABLE call (
   input_id    INTEGER NOT NULL REFERENCES payload(id) ON DELETE RESTRICT,      -- JSON [{name, value}]
   output_id   INTEGER REFERENCES payload(id) ON DELETE RESTRICT,
   error_no    INTEGER,                                     -- the exception it ended with
+  detail_id   INTEGER REFERENCES payload(id) ON DELETE RESTRICT,      -- JSON: its line of call, the values after each statement, errors it handled, what its lines sent
   PRIMARY KEY (run_id, step),
   FOREIGN KEY (run_id, parent_step) REFERENCES call(run_id, step),      -- no CASCADE: a deep recursion could not be deleted
   FOREIGN KEY (run_id, error_no) REFERENCES error(run_id, no) DEFERRABLE INITIALLY DEFERRED,
@@ -76,6 +77,7 @@ CREATE TABLE call (
 CREATE INDEX call_by_version ON call(version_id);
 CREATE INDEX call_input      ON call(input_id);
 CREATE INDEX call_output     ON call(output_id) WHERE output_id IS NOT NULL;
+CREATE INDEX call_detail     ON call(detail_id) WHERE detail_id IS NOT NULL;
 
 CREATE TABLE error (                                       -- one exception, however many functions it crossed
   run_id      INTEGER NOT NULL REFERENCES run(id) ON DELETE CASCADE,

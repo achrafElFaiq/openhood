@@ -6,7 +6,11 @@ its connections are found by asking the system how many bytes each one has sent,
 
 from __future__ import annotations
 
+import gzip
+import json
 import os
+import re
+import zlib
 import socket
 import ssl
 import stat
@@ -21,6 +25,7 @@ NAMES: dict[str, str] = {}                                       # address -> th
 _here = threading.local()
 SERVING: set[int] = set()                                        # the app's own ports: an answer to its visitor is not a call
 _note = None                                                     # (host, port, connection) -> None, set by the recorder
+_data = None                                                     # ("out" or "in", which connection, bytes) -> None: what Python code sends and receives
 _ready = False
 
 
@@ -79,6 +84,56 @@ def _wrap(cls, name, before) -> None:
         pass
 
 
+def _tls(b) -> bool:
+    """Bytes already encrypted: their words are read where they are encrypted, not here."""
+    return len(b) > 2 and 0x14 <= b[0] <= 0x17 and b[1] == 3
+
+
+def _give(way: str, obj, data) -> None:
+    if not _data or not data:
+        return
+    data = bytes(data)
+    if isinstance(obj, ssl.SSLObject):
+        key = "o", id(obj)
+    else:
+        if _tls(data) and not isinstance(obj, ssl.SSLSocket):
+            return
+        try:
+            key = "s", obj.fileno()
+        except OSError:
+            return
+    _data(way, key, data)
+
+
+def _after(cls, name, then) -> None:
+    """Like _wrap, once the call returned: what was received is known only then."""
+    real = getattr(cls, name, None)
+    if real is None:
+        return
+
+    def call(self, *a, **k):
+        out = real(self, *a, **k)
+        if _data and not getattr(_here, "busy", False):
+            _here.busy = True
+            try:
+                then(self, a, out)
+            except Exception:
+                pass
+            finally:
+                _here.busy = False
+        return out
+    call.__name__, call.__doc__, call.__wrapped__ = name, getattr(real, "__doc__", None), real
+    try:
+        setattr(cls, name, call)
+    except TypeError:
+        pass
+
+
+def _filled(a, n):
+    """What a recv_into or a read into a buffer put there."""
+    return bytes(memoryview(a[0] if a and not isinstance(a[0], int) else a[1])[:n]) if isinstance(n, int) and n > 0 else b""
+
+
 def _socket(fd: int):
     """A second handle on an open connection, to close after use. None when it is a file or a pipe."""
     if not stat.S_ISSOCK(os.fstat(fd).st_mode):
@@ -97,19 +152,27 @@ def _fd_ends(fd):
             return _ends(s)
 
 
-def install(note) -> None:
-    """Start telling `note(host, port, connection)` about every send made by the code that runs now. Done once, at the first run."""
-    global _note, _ready
-    _note = note
+def install(note, data=None) -> None:
+    """Start telling `note(host, port, connection)` about every send made by the code that runs now, and `data` what goes out and comes back. Done once, at the first run."""
+    global _note, _data, _ready
+    _note, _data = note, data
     if _ready:
         return
     _ready = True
     for name in ("connect", "connect_ex"):
         _wrap(socket.socket, name, lambda s, a: _seen(a[0]) if s.family != getattr(socket, "AF_SYSTEM", -1) else None)
-    for name in ("send", "sendall", "sendmsg"):
-        _wrap(socket.socket, name, lambda s, a: _sends(_ends(s)))
+    for name in ("send", "sendall"):
+        _wrap(socket.socket, name, lambda s, a: (_sends(_ends(s)), _give("out", s, a[0] if a else b"")))
+    _wrap(socket.socket, "sendmsg", lambda s, a: _sends(_ends(s)))
     _wrap(socket.socket, "sendto", lambda s, a: _seen(a[-1]))
-    _wrap(ssl.SSLSocket, "send", lambda s, a: _sends(_ends(s)))
+    for name in ("send", "sendall", "write"):
+        _wrap(ssl.SSLSocket, name, lambda s, a: (_sends(_ends(s)), _give("out", s, a[0] if a else b"")))
+    _wrap(ssl.SSLObject, "write", lambda s, a: _give("out", s, a[0] if a else b""))      # asyncio encrypts here: the words before they are encrypted
+    for cls in (socket.socket, ssl.SSLSocket):
+        _after(cls, "recv", lambda s, a, out: _give("in", s, out))
+        _after(cls, "recv_into", lambda s, a, out: _give("in", s, _filled(a, out)))
+    _after(ssl.SSLSocket, "read", lambda s, a, out: _give("in", s, out if isinstance(out, bytes) else _filled(a, out)))
+    _after(ssl.SSLObject, "read", lambda s, a, out: _give("in", s, out if isinstance(out, bytes) else _filled(a, out)))
     loops = [selector_events.BaseSelectorEventLoop]
     if uv := sys.modules.get("uvloop"):
         loops.append(uv.Loop)
@@ -174,3 +237,62 @@ def connections() -> dict[tuple, int]:
 
 def place(peer) -> tuple[str, int | None] | None:
     return _place(peer)
+
+
+# ------------------------------------------------------------------ what was sent, made readable
+_HIDDEN = {"authorization", "proxy-authorization", "cookie", "set-cookie"}
+
+
+def readable(raw: bytes, limit: int = 20_000) -> str:
+    """HTTP: its first line, its headers (secrets hidden) and its body, unzipped and laid out when it is JSON. Other text as it is."""
+    from .show import hide, secret
+    if not raw:
+        return ""
+    head, sep, body = raw.partition(b"\r\n\r\n")
+    if sep and re.match(rb"(HTTP/\d[\d.]* \d{3}|[A-Z]+ \S+ HTTP/\d)", head):
+        lines = head.decode("latin-1").split("\r\n")
+        fields = [l.partition(":") for l in lines[1:]]
+        h = {k.strip().lower(): v.strip() for k, _, v in fields}
+        if "chunked" in h.get("transfer-encoding", ""):
+            body = _dechunk(body)
+        if any(z in h.get("content-encoding", "") for z in ("gzip", "deflate")):
+            try:
+                body = zlib.decompress(body, 47)
+            except zlib.error:
+                pass
+        shown = [lines[0]] + [f"{k.strip()}: {'•••' if k.strip().lower() in _HIDDEN or secret(k) else v.strip()}" for k, _, v in fields]
+        text = "\n".join(shown) + "\n\n" + _body(body)
+    else:
+        text = _body(raw)
+    text = hide(text)
+    return text if len(text) <= limit else text[:limit] + f"\n… {len(text) - limit:,} more characters"
+
+
+def _dechunk(b: bytes) -> bytes:
+    out = bytearray()
+    while b:
+        size, _, rest = b.partition(b"\r\n")
+        try:
+            n = int(size.split(b";")[0], 16)
+        except ValueError:
+            return bytes(out) + b
+        if n == 0:
+            break
+        out += rest[:n]
+        b = rest[n + 2:]
+    return bytes(out)
+
+
+def _body(b: bytes) -> str:
+    if not b:
+        return ""
+    try:
+        text = b.decode("utf-8")
+    except UnicodeDecodeError:
+        return f"{len(b):,} bytes, not text"
+    if sum(c < " " and c not in "\n\r\t" for c in text[:2000]) > 20:
+        return f"{len(b):,} bytes, not text"
+    try:
+        return json.dumps(json.loads(text), indent=2, ensure_ascii=False)
+    except ValueError:
+        return text

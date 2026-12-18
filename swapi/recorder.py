@@ -6,7 +6,9 @@ at its first event. A run is followed through tasks and threads by a context var
 
 from __future__ import annotations
 
+import ast
 import asyncio
+import dis
 import functools
 import inspect
 import itertools
@@ -22,6 +24,8 @@ from .shape import shape
 from .show import hide, secret, show, show_args
 
 MAX_STEPS, MAX_TEXT = 5000, 8_000_000                            # functions of one run, characters of all its values
+WIRE = 256_000                                                   # bytes kept of what one line sent, and of what came back
+PASSES = 20                                                      # times the values of a statement are kept, in a loop
 _mon = sys.monitoring
 _E = _mon.events
 _EVENTS = _E.PY_START | _E.PY_RESUME | _E.PY_RETURN | _E.PY_YIELD | _E.PY_UNWIND | _E.PY_THROW | _E.LINE | _E.EXCEPTION_HANDLED
@@ -67,6 +71,7 @@ class Run:
         self.done, self.dropped = False, 0
         self.out: set = set()                                    # (step, line, which time it ran, host, port) already told
         self.sent: dict | None = None                            # bytes sent on each connection when last looked at
+        self.wire: dict = {}                                      # (step, line, which time it ran) -> {"out", "in"}: bytes that Python code sent and got back
 
     def ms(self) -> float:
         return round((time.perf_counter() - self.t0) * 1000, 2)
@@ -81,6 +86,7 @@ class Recorder:
     def __init__(self, files: dict[str, str]):
         self.files, self.active, self.lock, self.tool = files, 0, threading.Lock(), None
         self.python: set = set()                                 # connections used by Python code: the others belong to libraries in C
+        self.owner: dict = {}                                    # connection -> what it last sent, to add what comes back
 
     def _open(self) -> None:
         if self.tool is None:
@@ -94,7 +100,7 @@ class Recorder:
 
     def begin(self, run: Run) -> None:
         """Record what the current task does from here on, and everything it starts."""
-        network.install(self._sends)
+        network.install(self._sends, self._wire)
         with self.lock:
             self._open()
             self.active += 1
@@ -138,17 +144,21 @@ class Recorder:
             run.dropped += 1
             return None
         parent = _step.get()
-        run.frames[frame] = [n, parent, run.ms(), {}, 0, {}]      # id, caller, start, lines, items given, exceptions handled
+        run.frames[frame] = [n, parent, run.ms(), {}, 0, {}, {}, {"at": None, "seen": {}, "texts": [], "ix": {}}]      # id, caller, start, lines, items given, exceptions handled, values before it ran, values after each statement
         run.at[n], run.names[n] = frame, code.co_qualname
         _step.set(n)
         self._check(run)
         names, values = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount + bool(code.co_flags & 4) + bool(code.co_flags & 8)], frame.f_locals
-        given = [(k, values[k]) for i, k in enumerate(names) if k in values and not (i == 0 and k in ("self", "cls"))]
-        args = show_args(given) if run.text < MAX_TEXT else []
-        run.text += sum(len(a["value"]) for a in args)
+        everything = [(k, values[k]) for k in names if k in values]
+        given = [(k, v) for i, (k, v) in enumerate(everything) if not (i == 0 and k in ("self", "cls"))]
+        before = show_args(everything) if run.text < MAX_TEXT else []
+        run.frames[frame][6] = {a["name"]: a["value"] for a in before}
+        args = [a for a in before if any(a["name"] == k for k, _ in given)]
+        run.text += sum(len(a["value"]) for a in before)
         if run.text < MAX_TEXT:
             run.shapes[n, "input"] = [shape(None if secret(k) and v is None else "" if secret(k) else v, k) for k, v in given]
-        run.add("start", id=n, parent=parent, via=self._via(frame.f_back), file=self.files[code.co_filename], line=code.co_firstlineno, name=code.co_name, args=args)
+        up = run.at.get(parent) if parent is not None else None      # the caller, on the line that led here
+        run.add("start", id=n, parent=parent, from_line=up.f_lineno if up is not None else None, via=self._via(frame.f_back), file=self.files[code.co_filename], line=code.co_firstlineno, name=code.co_name, args=args)
         return None
 
     def _via(self, frame) -> dict | None:
@@ -184,6 +194,25 @@ class Recorder:
             return
         if n is not None and (frame := run.at.get(n)):
             self._place(run, n, frame.f_lineno, run.frames[frame][3].get(frame.f_lineno, 0), host, port)
+
+    def _wire(self, way: str, key, data: bytes) -> None:
+        """What goes out belongs to the line that sends it; what comes back, to the line that sent last on that connection."""
+        if way == "out":
+            run, n = _run.get(), _step.get()
+            frame = run.at.get(n) if run is not None and not run.done and n is not None else None
+            if frame is None:
+                return
+            line = frame.f_lineno
+            rec = run.wire.setdefault((n, line, run.frames[frame][3].get(line, 0)), {"out": bytearray(), "in": bytearray()})
+            if len(self.owner) > 10_000:
+                self.owner.clear()
+            self.owner[key] = rec
+        else:
+            rec = self.owner.get(key)
+            if rec is None:
+                return
+        if len(rec[way]) < WIRE:
+            rec[way] += data[:WIRE - len(rec[way])]
 
     def _check(self, run) -> None:
         """A library in C says nothing: when the line before took some time without giving way, see which connection sent bytes."""
@@ -239,7 +268,29 @@ class Recorder:
             k[2][3][line] = k[2][3].get(line, 0) + 1
             self._check(k[0])
             _last.at = k[0], time.perf_counter(), k[2][0], line, k[2][3][line]
+            w, at = k[2][7], _statements(code.co_filename).get(line, (line, line))[0]
+            if w["at"] != at:                                     # the statement before is over: what its variables hold now
+                if w["at"] is not None:
+                    self._note(k[0], frame, w)
+                w["at"] = at
         return None
+
+    def _note(self, run, frame, w) -> None:
+        """After a statement: the value of each variable written in it. A loop keeps its first passes."""
+        passes = w["seen"].setdefault(w["at"], [])
+        if len(passes) >= PASSES or run.text >= MAX_TEXT:
+            return
+        now, entry = frame.f_locals, {}
+        for name in _names(frame.f_code).get(w["at"], ()):
+            if name in now:
+                text = "•••" if secret(name) and now[name] else show(now[name])
+                if text not in w["ix"]:
+                    w["ix"][text] = len(w["texts"])
+                    w["texts"].append(text)
+                    run.text += len(text)
+                entry[name] = w["ix"][text]
+        if not passes or passes[-1] != entry:                      # a `with` comes back to its line when it closes: nothing new
+            passes.append(entry)
 
     def _finish(self, known, **data) -> None:
         if known:
@@ -252,7 +303,26 @@ class Recorder:
             _step.set(step[1])
             up = run.at.get(step[1])
             _last.at = (run, time.perf_counter(), step[1], up.f_lineno, run.frames[up][3].get(up.f_lineno, 0)) if up and frame.f_back is up else None      # back on the caller's line
-            run.add("end", id=step[0], ms=round(run.ms() - step[2], 2), lines=list(step[3]), items=step[4], **data)
+            for key in [k for k in run.wire if k[0] == step[0]]:  # what its lines sent and got back
+                rec = run.wire.pop(key)
+                run.add("wire", id=step[0], line=key[1], out=network.readable(bytes(rec["out"])), back=network.readable(bytes(rec["in"])), sent=len(rec["out"]), got=len(rec["in"]))
+            caught = [{"error": hide(error_text(exc))[:2000], "line": line} for exc, line in step[5].values()]
+            w = step[7]
+            if w["at"] is not None and "error" not in data:     # the last statement, the one that returned
+                self._note(run, frame, w)
+            spans = _statements(frame.f_code.co_filename)
+            run.add("end", id=step[0], ms=round(run.ms() - step[2], 2), lines=list(step[3]), items=step[4], vars=self._values(run, frame, step[6]),
+                    seen=w["seen"], texts=w["texts"], spans={a: spans.get(a, (a, a))[1] for a in w["seen"]}, caught=caught, **_lines_of(frame.f_code), **data)
+
+    def _values(self, run, frame, before: dict) -> list[dict]:
+        """Each variable of the function: its value when it started (None: not set yet) and when it ended."""
+        if run.text >= MAX_TEXT:
+            return []
+        code, now = frame.f_code, frame.f_locals
+        names = [k for k in dict.fromkeys(code.co_varnames + code.co_cellvars) if k in now and k != "__class__"]
+        after = show_args([(k, now[k]) for k in names])
+        run.text += sum(len(a["value"]) for a in after)
+        return [{"name": a["name"], "before": before.get(a["name"]), "after": a["value"]} for a in after]
 
     def _return(self, frame, code, offset, value):
         if not self._mine(code):
@@ -308,6 +378,46 @@ class Recorder:
                 e["crossed"].append(step[0])
             self._finish(k, error=hide(error_text(exc)))
         return None
+
+
+@functools.lru_cache(500)
+def _statements(filename: str) -> dict[int, tuple[int, int]]:
+    """Each line of a file -> (first, last) line of the statement it belongs to. A block (if, for, with, def...) counts by its header only."""
+    try:
+        tree = ast.parse("".join(linecache.getlines(filename)))
+    except (SyntaxError, ValueError):
+        return {}
+    out = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.stmt):
+            body = [x for f in ("body", "orelse", "finalbody", "handlers", "cases") for x in (getattr(node, f, None) or []) if hasattr(x, "lineno")]
+            a = node.lineno
+            b = min(x.lineno for x in body) - 1 if body else (node.end_lineno or a)
+            for line in range(a, max(a, b) + 1):
+                if line not in out or out[line][0] < a:       # the innermost statement owns the line
+                    out[line] = (a, max(a, b))
+    return out
+
+
+@functools.lru_cache(2000)
+def _lines_of(code) -> dict:
+    """own: the lines whose code is this function's, not a function written inside it; head: last line of its `def`, parameters included."""
+    spans, first = _statements(code.co_filename), code.co_firstlineno
+    head = next((spans[n][1] for n in range(first, first + 60) if n in spans and spans[n][0] >= first), first)
+    return {"own": sorted({n for _, _, n in code.co_lines() if n}), "head": head}
+
+
+@functools.lru_cache(2000)
+def _names(code) -> dict[int, tuple[str, ...]]:
+    """First line of each statement -> the variables of the function it reads or writes."""
+    spans, out = _statements(code.co_filename), {}
+    for ins in dis.get_instructions(code):
+        if ("FAST" in ins.opname or "DEREF" in ins.opname) and ins.positions and ins.positions.lineno:
+            at = spans.get(ins.positions.lineno, (ins.positions.lineno,))[0]
+            for name in ins.argval if isinstance(ins.argval, tuple) else (ins.argval,):
+                if isinstance(name, str) and name != "__class__":
+                    out.setdefault(at, {})[name] = None
+    return {k: tuple(v) for k, v in out.items()}
 
 
 @functools.lru_cache(2000)
