@@ -16,6 +16,7 @@ import sqlite3
 import sys
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -297,6 +298,58 @@ class Store:
                 "new": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee FROM fact f LEFT JOIN function fn ON fn.id = f.function_id
                                      LEFT JOIN function g ON g.id = f.callee_id WHERE f.first_run_id = ? AND NOT f.declared ORDER BY f.id""", (rid,))}
 
+    def overview(self) -> dict:
+        """The first page: is recording working, what fails, what is new, what the app reaches outside, each route in numbers."""
+        base = {"file": str(self.file), "failed": self.failed, "lost": self.lost, "total": 0, "last": None, "routes": [], "failing": [], "new": [], "external": [], "warnings": {}}
+        if self.failed or not self.file.exists():
+            return base
+        runs = self._read("""SELECT r.id, r.route_id, r.started_at, r.duration_us, r.status, r.stopped, r.dropped, r.traced,
+              EXISTS (SELECT 1 FROM error e WHERE e.run_id = r.id AND e.caught_step IS NULL) AS unhandled, EXISTS (SELECT 1 FROM external_call x WHERE x.run_id = r.id) AS outside FROM run r ORDER BY r.started_at""")
+        bad = lambda r: (r["status"] is None and not r["stopped"]) or (r["status"] or 0) >= 400 or r["unhandled"]      # stopped from the page: not a failure
+        per = {}
+        for r in runs:
+            per.setdefault(r["route_id"], []).append(r)
+        routes = []
+        for t in self._read("SELECT id, method, path FROM route"):
+            mine = per.get(t["id"], [])
+            if not mine:
+                continue
+            took = sorted(r["duration_us"] for r in mine)
+            last = mine[-1]
+            routes.append({**t, "runs": len(mine), "failed": sum(map(bad, mine)), "median_us": took[len(took) // 2], "max_us": took[-1], "last_at": last["started_at"], "last_status": last["status"],
+                           "last_failed_at": max((r["started_at"] for r in mine if bad(r)), default=None)})
+        errors = self._read("""SELECT r.route_id, e.exception, e.code, count(*) AS n, max(r.started_at) AS last_at FROM error e JOIN run r ON r.id = e.run_id
+                               WHERE e.caught_step IS NULL GROUP BY 1, 2, 3 ORDER BY n DESC""")
+        failing = []
+        for t in routes:
+            if t["failed"]:
+                failing.append({"route_id": t["id"], "method": t["method"], "path": t["path"], "failed": t["failed"], "runs": t["runs"], "last_at": t["last_failed_at"],
+                                "errors": [{"exception": e["exception"], "code": e["code"], "n": e["n"]} for e in errors if e["route_id"] == t["id"]],
+                                "statuses": sorted(Counter("no answer" if r["status"] is None else r["status"] for r in per[t["id"]] if bad(r)).items(), key=lambda x: -x[1])})
+        failing.sort(key=lambda x: -x["last_at"])
+        new = self._read("""SELECT f.kind, f.place, f.type, f.number, f.first_seen_at, f.first_run_id, fn.file, fn.qualname, g.qualname AS callee, coalesce(t.method, u.method) AS method, coalesce(t.path, u.path) AS route,
+              coalesce(t.id, u.id) AS route_id FROM fact f LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN function g ON g.id = f.callee_id LEFT JOIN route t ON t.id = f.route_id
+              LEFT JOIN run x ON x.id = f.first_run_id LEFT JOIN route u ON u.id = x.route_id WHERE NOT f.declared ORDER BY f.first_seen_at DESC, f.id DESC LIMIT 40""")
+        external = self._read("""SELECT x.host, x.port, sum(x.times) AS times, count(DISTINCT x.run_id) AS runs, max(r.started_at) AS last_at,
+              (SELECT json_group_array(q) FROM (SELECT DISTINCT fn.qualname AS q FROM external_call y JOIN call c ON c.run_id = y.run_id AND c.step = y.step JOIN function_version v ON v.id = c.version_id
+                 JOIN function fn ON fn.id = v.function_id WHERE y.host = x.host AND y.port = x.port)) AS functions,
+              (SELECT json_group_array(json_object('id', t.id, 'method', t.method, 'path', t.path)) FROM (SELECT DISTINCT r2.route_id AS rid FROM external_call y JOIN run r2 ON r2.id = y.run_id
+                 WHERE y.host = x.host AND y.port = x.port) JOIN route t ON t.id = rid) AS routes
+            FROM external_call x JOIN run r ON r.id = x.run_id GROUP BY x.host, x.port ORDER BY times DESC""")
+        for x in external:
+            x["functions"], x["routes"] = json.loads(x["functions"]), json.loads(x["routes"])
+        overlap, end = set(), 0                                    # runs served while another one was: their calls outside may be missing
+        for i, r in enumerate(runs):                               # sorted by start: a run overlaps an earlier one if it starts before the latest end so far,
+            if r["started_at"] < end:                              # and the one before it then overlaps it too
+                overlap.add(r["id"])
+                overlap.add(runs[i - 1]["id"]) if runs[i - 1]["started_at"] + runs[i - 1]["duration_us"] > r["started_at"] else None
+            end = max(end, r["started_at"] + r["duration_us"])
+        warn = {"dropped": [r["id"] for r in runs if r["dropped"]], "untraced": [r["id"] for r in runs if not r["traced"]], "overlap": [r["id"] for r in runs if r["id"] in overlap and r["outside"]]}
+        took = sorted(r["duration_us"] for r in runs)
+        points = [[r["id"], r["route_id"], r["started_at"], r["duration_us"], int(bad(r)), r["status"]] for r in runs[-3000:]]      # one per run, for the charts
+        return {**base, "total": len(runs), "last": runs[-1]["started_at"] if runs else None, "last_status": runs[-1]["status"] if runs else None, "failed_total": sum(map(bad, runs)),
+                "median_us": took[len(took) // 2] if took else None, "max_us": took[-1] if took else None, "points": points, "routes": routes, "failing": failing, "new": new, "external": external, "warnings": warn}
+
     def known(self, route: int = 0) -> dict:
         """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
         if self.failed or not self.file.exists():
@@ -327,7 +380,16 @@ class Store:
                                ORDER BY c.run_id DESC, c.step DESC LIMIT 20""", n)
         for c in recent:
             c["input"] = json.loads(c["input"])
-        return {**found[0], "recent": recent,
+        # every call of it: how many, how long, when; the last ones one by one, for the strip
+        times = self._read("""SELECT c.run_id, c.step, c.duration_us AS us, c.error_no IS NOT NULL AS raised, r.started_at + c.start_us AS at FROM call c
+                              JOIN function_version v ON v.id = c.version_id AND v.function_id = :id JOIN run r ON r.id = c.run_id AND (:route = 0 OR r.route_id = :route)
+                              ORDER BY c.run_id, c.step""", n)
+        done = sorted(t["us"] for t in times if t["us"] is not None)
+        stats = {"calls": len(times), "runs": len({t["run_id"] for t in times}), "raised": sum(t["raised"] for t in times),
+                 "median_us": done[len(done) // 2] if done else None, "max_us": done[-1] if done else None,
+                 "first_at": times[0]["at"] if times else None, "last_at": max(t["at"] for t in times) if times else None,
+                 "last": [[t["run_id"], t["step"], t["us"], t["raised"]] for t in times[-60:]]}
+        return {**found[0], "recent": recent, "stats": stats,
                 "facts": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee FROM fact f JOIN function fn ON fn.id = f.function_id
                                        LEFT JOIN function g ON g.id = f.callee_id WHERE f.function_id = ? ORDER BY f.id""", (id,)),
                 "callers": self._read("""SELECT DISTINCT fn.qualname, t.method, t.path AS route FROM fact f LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN route t ON t.id = f.route_id
