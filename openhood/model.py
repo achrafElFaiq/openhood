@@ -489,7 +489,7 @@ def build(root: str | Path) -> dict:
     extra = sum(len(f["symtable"]["extra"]) for f in files)
     uses = sum(f["uses"] for f in files)
     return {
-        "tool": "swapi/model",
+        "tool": "openhood/model",
         "root": str(root),
         "python": sys.version.split()[0],
         "summary": {

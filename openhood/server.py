@@ -13,7 +13,7 @@ from .runs import _is_test_file
 
 STATIC = Path(__file__).parent / "static"
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
-WAIT = """<!DOCTYPE html><meta charset="utf-8"><title>swapi</title>{refresh}<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0c0c0e;color:#e8e8ea;font:15px/1.6 -apple-system,sans-serif">
+WAIT = """<!DOCTYPE html><meta charset="utf-8"><title>openhood</title>{refresh}<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0c0c0e;color:#e8e8ea;font:15px/1.6 -apple-system,sans-serif">
 <div style="max-width:720px;padding:24px">{text}</div>"""
 
 
@@ -133,7 +133,7 @@ def listen(site: Site, host: str, port: int) -> ThreadingHTTPServer:
         except OSError:
             if p == port + 19:
                 raise
-    threading.Thread(target=httpd.serve_forever, daemon=True, name="swapi-dashboard").start()
+    threading.Thread(target=httpd.serve_forever, daemon=True, name="openhood-dashboard").start()
     return httpd
 
 
@@ -142,7 +142,7 @@ def serve(graph: dict, model: dict, api: dict, host: str = "127.0.0.1", port: in
     site.load(graph, model, api)
     httpd = _Server((host, port), _handler(site, host))
     url = f"http://{host}:{port}/"
-    print(f"[swapi] {url}")
+    print(f"[openhood] {url}")
     if open_browser:
         webbrowser.open(url)
     try:

@@ -1,5 +1,5 @@
 [project]
-name = "swapi"
+name = "openhood"
 version = "0.2.0"
 description = "Swagger for FastAPI that shows your code run: every route, what it calls, and each step of a request"
 readme = "README.md"
@@ -7,14 +7,14 @@ requires-python = ">=3.12"
 dependencies = ["jedi>=0.19"]
 
 [project.scripts]
-swapi = "swapi.__main__:main"
+openhood = "openhood.__main__:main"
 
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["swapi", "swapi.frameworks"]
+packages = ["openhood", "openhood.frameworks"]
 
 [tool.setuptools.package-data]
-swapi = ["*.sql", "static/*.html", "static/fonts/*.woff2"]
+openhood = ["*.sql", "static/*.html", "static/fonts/*.woff2"]

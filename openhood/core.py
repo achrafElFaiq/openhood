@@ -423,7 +423,7 @@ def analyse(root: str | Path, python: str | None = None, progress: bool = True, 
         for r in refs:
             done += 1
             if progress and done % 500 == 0:
-                print(f"[swapi] resolving {done}/{total}", file=sys.stderr)
+                print(f"[openhood] resolving {done}/{total}", file=sys.stderr)
             if r["kind"] == "import":
                 _import(g, r, project_modules)
                 continue
@@ -457,7 +457,7 @@ def analyse(root: str | Path, python: str | None = None, progress: bool = True, 
     for e in edges:
         kinds_e[e["kind"]] += 1
     return {
-        "tool": "swapi",
+        "tool": "openhood",
         "root": str(root),
         "name": root.name,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),

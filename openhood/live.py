@@ -1,4 +1,4 @@
-"""swapi(app): the dashboard of a running FastAPI app, on its own port, in the same process.
+"""openhood(app): the dashboard of a running FastAPI app, on its own port, in the same process.
 
 The dashboard starts with the app (ASGI lifespan). The code is analysed in a separate process, so the app is not slowed down.
 A run goes through the app itself, middleware included, on the app's own event loop.
@@ -30,10 +30,10 @@ KEPT = 20                                                        # runs kept in 
 BODY = 200_000                                                   # bytes of a body kept
 
 
-def swapi(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True, save: bool = True) -> None:
+def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True, save: bool = True) -> None:
     """Serve the dashboard of `app` while it runs, and save each call of its routes on this machine (save=False: only show them).
-    `SWAPI=0` in the environment, or enabled=False, turns everything off; so does pytest."""
-    if not enabled or os.environ.get("SWAPI", "1").lower() in ("0", "false", "off", "no") or _testing():
+    `OPENHOOD=0` in the environment, or enabled=False, turns everything off; so does pytest."""
+    if not enabled or os.environ.get("OPENHOOD", "1").lower() in ("0", "false", "off", "no") or _testing():
         return
     file = Path(inspect.stack()[1].filename).resolve()
     live = Live(app, _root(file) if root is None else Path(root).resolve(), host, port)
@@ -64,7 +64,7 @@ class _Start:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "lifespan":
             self.live.start(scope.get("state"))                    # servers run without lifespan events
-            if scope["type"] not in ("http", "websocket") or "swapi.run" in scope:      # a run of the dashboard is already followed
+            if scope["type"] not in ("http", "websocket") or "openhood.run" in scope:      # a run of the dashboard is already followed
                 return await self.app(scope, receive, send)
             return await self.live.watch(Run(), self.app, scope, receive, send)
 
@@ -96,9 +96,9 @@ class Live:
             self.httpd = listen(self.site, self.host, self.port)
         except OSError as e:
             self.httpd = True
-            return print(f"[swapi] dashboard not started: {e}", file=sys.stderr, flush=True)
-        print(f"[swapi] http://{self.host}:{self.httpd.server_address[1]}", flush=True)
-        threading.Thread(target=self._analyse, daemon=True, name="swapi-analysis").start()
+            return print(f"[openhood] dashboard not started: {e}", file=sys.stderr, flush=True)
+        print(f"[openhood] http://{self.host}:{self.httpd.server_address[1]}", flush=True)
+        threading.Thread(target=self._analyse, daemon=True, name="openhood-analysis").start()
 
     def stop(self) -> None:
         if self.httpd not in (None, True):
@@ -109,9 +109,9 @@ class Live:
     def _analyse(self) -> None:
         from .frameworks.live import actual, served
         from .memory import settle
-        out = Path(tempfile.mkdtemp(prefix="swapi-")) / "map.json"
+        out = Path(tempfile.mkdtemp(prefix="openhood-")) / "map.json"
         try:
-            p = subprocess.run([sys.executable, "-m", "swapi", str(self.root), "--python", sys.executable, "--dump", str(out)], capture_output=True, text=True, cwd=out.parent,
+            p = subprocess.run([sys.executable, "-m", "openhood", str(self.root), "--python", sys.executable, "--dump", str(out)], capture_output=True, text=True, cwd=out.parent,
                                env={**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).parents[1]), os.environ.get("PYTHONPATH", "")]).strip(os.pathsep)})
             if p.returncode:
                 raise RuntimeError((p.stderr or p.stdout).strip()[-2000:])
@@ -120,7 +120,7 @@ class Live:
             try:
                 settle(data["graph"], self.root, self.app, self.state)
             except Exception as e:                                  # the map from the code alone still stands
-                print(f"[swapi] objects of the app not read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                print(f"[openhood] objects of the app not read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             self.served = served(self.app, data["api"])
             self.recorder = Recorder({str(self.root / f["file"]): f["file"] for f in data["model"]["files"]})
             self.site.load(**data)
@@ -128,7 +128,7 @@ class Live:
                 self.store.start([f["file"] for f in data["model"]["files"]], {(m, p): about for routes in self.served.values() for m, p, about in routes})
         except Exception as e:
             self.site.failed = f"{type(e).__name__}: {e}"
-            print(f"[swapi] analysis failed: {self.site.failed}", file=sys.stderr, flush=True)
+            print(f"[openhood] analysis failed: {self.site.failed}", file=sys.stderr, flush=True)
         finally:
             out.unlink(missing_ok=True)
             out.parent.rmdir()
@@ -164,11 +164,11 @@ class Live:
         path, query = req["path"], req.get("query", "")
         headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req.get("headers", [])]
         have = {k for k, _ in headers}
-        headers += [x for x in ((b"host", b"localhost"), (b"accept", b"*/*"), (b"user-agent", b"swapi"), *([(b"content-length", str(len(body)).encode())] if body else [])) if x[0] not in have]
+        headers += [x for x in ((b"host", b"localhost"), (b"accept", b"*/*"), (b"user-agent", b"openhood"), *([(b"content-length", str(len(body)).encode())] if body else [])) if x[0] not in have]
         scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1", "method": req["method"], "scheme": "http", "path": path,
                  "raw_path": quote(path, safe="/:@!$&'()*+,;=~-._").encode(), "query_string": query.encode(), "root_path": "", "headers": headers,
                  "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state)}
-        scope["swapi.run"] = given = False
+        scope["openhood.run"] = given = False
 
         async def receive():
             nonlocal given
@@ -224,7 +224,7 @@ class Live:
             except Exception as e:                                  # no free slot: the call itself is still kept
                 follow = None
                 run.add("status", status=None)
-                print(f"[swapi] functions not followed: {e}", file=sys.stderr, flush=True)
+                print(f"[openhood] functions not followed: {e}", file=sys.stderr, flush=True)
         try:
             await app(scope, reading, sending)
         except asyncio.CancelledError:
@@ -247,7 +247,7 @@ class Live:
             try:
                 self._save(run, scope)
             except Exception as e:
-                print(f"[swapi] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                print(f"[openhood] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     def _save(self, run: Run, scope) -> None:
         """Only the calls of the project's own routes. Those made while the code is being read are kept without their functions."""

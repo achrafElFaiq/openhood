@@ -37,14 +37,14 @@ KEEP, WAITING, FACTS = 10_000, 1000, 300                         # runs kept, ru
 
 def folder(root: Path, name: str) -> Path:
     """Out of the project, so it is never committed, copied into an image or synced with it."""
-    if own := os.environ.get("SWAPI_DATA"):
+    if own := os.environ.get("OPENHOOD_DATA"):
         base = Path(own).expanduser()
     elif sys.platform == "darwin":
-        base = Path.home() / "Library/Application Support/swapi"
+        base = Path.home() / "Library/Application Support/openhood"
     elif os.name == "nt":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "swapi"
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "openhood"
     else:
-        base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "swapi"
+        base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "openhood"
     return base / f"{root.name}-{hashlib.sha256(f'{root}:{name}'.encode()).hexdigest()[:10]}"
 
 
@@ -92,7 +92,7 @@ class Store:
 
     def start(self, files: list[str], about: dict) -> None:
         self.about = about
-        self.thread = threading.Thread(target=self._work, args=(files,), daemon=True, name="swapi-runs")
+        self.thread = threading.Thread(target=self._work, args=(files,), daemon=True, name="openhood-runs")
         self.thread.start()
         atexit.register(self.stop)
 
@@ -112,7 +112,7 @@ class Store:
             self._sync(db, files)
         except Exception as e:
             self.failed = f"{type(e).__name__}: {e}"
-            return print(f"[swapi] runs are not saved: {self.failed}", file=sys.stderr, flush=True)
+            return print(f"[openhood] runs are not saved: {self.failed}", file=sys.stderr, flush=True)
         count, problem = 0, None
         while (run := self.queue.get()) is not None:
             try:
@@ -129,7 +129,7 @@ class Store:
             except Exception as e:
                 self.lost += 1
                 if problem != (problem := type(e).__name__):       # once, not at every run
-                    print(f"[swapi] a run was not saved: {problem}: {e}", file=sys.stderr, flush=True)
+                    print(f"[openhood] a run was not saved: {problem}: {e}", file=sys.stderr, flush=True)
             if run.source != "dashboard":                          # the page still reads those
                 run.events.clear()
             run.shapes.clear()
@@ -139,7 +139,7 @@ class Store:
         if sqlite3.sqlite_version_info < (3, 37):
             raise RuntimeError(f"SQLite 3.37 is needed, this Python has {sqlite3.sqlite_version}")
         self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if os.environ.get("SWAPI_DATA") and not (self.dir / ".gitignore").exists():
+        if os.environ.get("OPENHOOD_DATA") and not (self.dir / ".gitignore").exists():
             (self.dir / ".gitignore").write_text("*\n")
         for _ in range(2):
             if not self.file.exists():
@@ -167,7 +167,7 @@ class Store:
                 if found <= VERSION:
                     return db
                 db.close()
-                self.file = self.dir / f"runs.v{VERSION}.db"       # written by a newer swapi: leave it alone
+                self.file = self.dir / f"runs.v{VERSION}.db"       # written by a newer openhood: leave it alone
             except sqlite3.DatabaseError as e:
                 db.close()
                 if isinstance(e, sqlite3.OperationalError):        # locked, disk full: nothing is wrong with the file

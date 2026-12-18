@@ -358,8 +358,8 @@ def compare_models(rep: Report, d: Document, project: str, models: dict, known, 
 
 
 def compare(folder: Path, python: str, rep: Report) -> None:
-    from swapi.frameworks.fastapi import routes
-    from swapi.model import build
+    from openhood.frameworks.fastapi import routes
+    from openhood.model import build
 
     e = {"apps": ["main:app"], "env": {}, "not_installed": []}
     if (folder / "expected.json").exists():
@@ -439,12 +439,12 @@ def main() -> None:
         return
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--python", default=sys.executable, help="interpreter that has FastAPI")
-    p.add_argument("--swapi", default=str(ROOT), help="folder that holds the swapi package")
+    p.add_argument("--openhood", default=str(ROOT), help="folder that holds the openhood package")
     p.add_argument("--json", type=Path, help="write every check here")
     p.add_argument("-v", action="store_true", help="print every difference")
     p.add_argument("folders", nargs="*")
     o = p.parse_args()
-    sys.path.insert(0, o.swapi)
+    sys.path.insert(0, o.openhood)
     folders = [PROJECTS / f if (PROJECTS / f).is_dir() else Path(f).resolve() for f in o.folders] or sorted(x.parent for x in PROJECTS.glob("*/expected.json"))
     held = [f for f in folders if f.parent == PROJECTS and (n := int(f.name[:2])) % 2 == 0 and 26 <= n <= 48]
     rep = Report()

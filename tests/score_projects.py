@@ -16,9 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from swapi.core import analyse                       # noqa: E402
-from swapi.frameworks.fastapi import routes          # noqa: E402
-from swapi.model import build                        # noqa: E402
+from openhood.core import analyse                       # noqa: E402
+from openhood.frameworks.fastapi import routes          # noqa: E402
+from openhood.model import build                        # noqa: E402
 
 PROJECTS = ROOT / "test_projects"
 # what index.html draws (ITEM) and the links it follows (FLOW)

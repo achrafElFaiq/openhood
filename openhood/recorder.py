@@ -30,9 +30,9 @@ _mon = sys.monitoring
 _E = _mon.events
 _EVENTS = _E.PY_START | _E.PY_RESUME | _E.PY_RETURN | _E.PY_YIELD | _E.PY_UNWIND | _E.PY_THROW | _E.LINE | _E.EXCEPTION_HANDLED
 _GEN = inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR
-_FRAMEWORK = {"fastapi", "starlette", "uvicorn", "anyio", "swapi"}      # what carries every request is not a library the code chose to go through
-_run: ContextVar["Run | None"] = ContextVar("swapi_run", default=None)
-_step: ContextVar[int | None] = ContextVar("swapi_step", default=None)      # the function running now, in this task or thread
+_FRAMEWORK = {"fastapi", "starlette", "uvicorn", "anyio", "openhood"}      # what carries every request is not a library the code chose to go through
+_run: ContextVar["Run | None"] = ContextVar("openhood_run", default=None)
+_step: ContextVar[int | None] = ContextVar("openhood_step", default=None)      # the function running now, in this task or thread
 
 
 _last = threading.local()                                        # the project line this thread is on: (run, since, step, line, which time it runs)
@@ -93,7 +93,7 @@ class Recorder:
             self.tool = next((i for i in (4, 3, 2, 1, 0) if _mon.get_tool(i) is None), None)
             if self.tool is None:
                 raise RuntimeError("no free sys.monitoring slot (a debugger, a profiler and coverage already use them)")
-            _mon.use_tool_id(self.tool, "swapi")
+            _mon.use_tool_id(self.tool, "openhood")
             for event, fn in ((_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw), (_E.PY_RETURN, self._return),
                               (_E.PY_YIELD, self._yield), (_E.PY_UNWIND, self._unwind), (_E.LINE, self._line), (_E.EXCEPTION_HANDLED, self._handled)):
                 _mon.register_callback(self.tool, event, _guard(fn))

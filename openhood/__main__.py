@@ -1,4 +1,4 @@
-"""python -m swapi PATH  —  map of a FastAPI backend: its routes and everything they run, served on localhost."""
+"""python -m openhood PATH  —  map of a FastAPI backend: its routes and everything they run, served on localhost."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ from .server import serve
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="python -m swapi", description=__doc__)
+    p = argparse.ArgumentParser(prog="python -m openhood", description=__doc__)
     p.add_argument("path", help="root folder of the codebase")
     p.add_argument("--python", help="the codebase's Python interpreter (default: PATH/.venv, venv or env if present)")
     p.add_argument("--out", help="write the graph JSON to this file")
@@ -24,7 +24,7 @@ def main() -> None:
     p.add_argument("--open", action="store_true", help="open the browser")
     a = p.parse_args()
     if not Path(a.path).is_dir():
-        sys.exit(f"[swapi] Not a folder: {a.path}")
+        sys.exit(f"[openhood] Not a folder: {a.path}")
     model = build(a.path)
     api = routes(Path(a.path).resolve(), model)
     if a.dump:
@@ -33,18 +33,18 @@ def main() -> None:
         return
     apps = [o for o in api["routers"] if o["kind"] == "app"]
     if not apps:
-        sys.exit(f"[swapi] No FastAPI app found in {a.path}")
+        sys.exit(f"[openhood] No FastAPI app found in {a.path}")
     if not api["routes"]:
-        sys.exit("[swapi] FastAPI app found, but no routes: " + ", ".join(f"{o['file']}:{o['line']}" for o in apps))
+        sys.exit("[openhood] FastAPI app found, but no routes: " + ", ".join(f"{o['file']}:{o['line']}" for o in apps))
     graph = analyse(a.path, python=a.python)
     out = Path(a.out) if a.out else Path("graphs") / f"{graph['name']}_{graph['generated_at'].replace(':', '-')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(graph, indent=1, default=str))
     s = graph["stats"]
-    print(f"[swapi] {s['files']} files, {sum(s['nodes'].values())} objects, {sum(s['edges'].values())} relations "
+    print(f"[openhood] {s['files']} files, {sum(s['nodes'].values())} objects, {sum(s['edges'].values())} relations "
           f"in {graph['duration_ms']} ms -> {out}")
     for o in apps:
-        print(f"[swapi]   {o['file']}:{o['line']}: {sum(r['app'] == o['id'] for r in api['routes'])} routes")
+        print(f"[openhood]   {o['file']}:{o['line']}: {sum(r['app'] == o['id'] for r in api['routes'])} routes")
     if not a.no_serve:
         serve(graph, model, api, a.host, a.port, a.open)
 
