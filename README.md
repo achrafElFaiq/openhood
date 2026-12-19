@@ -4,6 +4,10 @@ Swagger for FastAPI that shows your code run: every route, the functions it call
 
 ## In an app
 
+```bash
+pip install openhood
+```
+
 ```python
 from fastapi import FastAPI
 from openhood import openhood
@@ -73,3 +77,7 @@ How it is tested, with every bug found: `docs/testing.md`. How to run the tests:
 - **Overview**: routes, lines, functions and files, then every route with its handler and dependencies.
 - **API**: every route laid out as in Swagger, from the app's `openapi.json`: parameters, request body, responses, schemas. Running one draws what the app really did, one card for each function, numbered in the order they ran. Nothing in this graph comes from reading the code. **‹** goes back to the route. The Runs page shows the same graph.
 - **Map**: one for each route: what all its runs showed, added together.
+
+## Licence
+
+MIT. The dashboard includes the IBM Plex fonts, under the SIL Open Font License 1.1.

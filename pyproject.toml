@@ -5,12 +5,31 @@ description = "Swagger for FastAPI that shows your code run: every route, what i
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["jedi>=0.19"]
+license = "MIT AND OFL-1.1"                                      # the code, and the IBM Plex fonts of the dashboard
+license-files = ["LICENSE", "openhood/dashboard/static/fonts/OFL.txt"]
+authors = [{ name = "Achraf EL FAIQ" }]
+keywords = ["fastapi", "swagger", "openapi", "observability", "tracing", "debugging", "call graph", "llm", "ai agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Debuggers",
+    "Topic :: System :: Monitoring",
+]
+
+[project.urls]
+Repository = "https://github.com/achrafElFaiq/openhood"
+Issues = "https://github.com/achrafElFaiq/openhood/issues"
 
 [project.scripts]
 openhood = "openhood.__main__:main"
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
@@ -18,4 +37,4 @@ packages = ["openhood", "openhood.analysis", "openhood.recording", "openhood.sto
 
 [tool.setuptools.package-data]
 "openhood.storage" = ["*.sql"]
-"openhood.dashboard" = ["static/*.html", "static/*.css", "static/*.js", "static/fonts/*.woff2"]
+"openhood.dashboard" = ["static/*.html", "static/*.css", "static/*.js", "static/fonts/*.woff2", "static/fonts/OFL.txt"]
