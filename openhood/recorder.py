@@ -2,12 +2,16 @@
 
 Uses sys.monitoring (Python 3.12). Events are on only while a run is recorded, and code outside the project is switched off
 at its first event. A run is followed through tasks and threads by a context variable, so other requests are never recorded.
+A library written in C sends without Python seeing it: the connection is known by the object the project's line calls
+(it has `fileno()`, or it is a DB-API cursor), and the bytes that connection sent during that line are counted.
 """
 
 from __future__ import annotations
 
 import ast
 import asyncio
+import concurrent.futures
+import contextvars
 import dis
 import functools
 import inspect
@@ -17,6 +21,7 @@ import re
 import sys
 import threading
 import time
+import types
 from contextvars import ContextVar
 
 from . import network
@@ -28,15 +33,33 @@ WIRE = 256_000                                                   # bytes kept of
 PASSES = 20                                                      # times the values of a statement are kept, in a loop
 _mon = sys.monitoring
 _E = _mon.events
-_EVENTS = _E.PY_START | _E.PY_RESUME | _E.PY_RETURN | _E.PY_YIELD | _E.PY_UNWIND | _E.PY_THROW | _E.LINE | _E.EXCEPTION_HANDLED
+_EVENTS = _E.CALL | _E.PY_START | _E.PY_RESUME | _E.PY_RETURN | _E.PY_YIELD | _E.PY_UNWIND | _E.PY_THROW | _E.LINE | _E.EXCEPTION_HANDLED
 _GEN = inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR
 _FRAMEWORK = {"fastapi", "starlette", "uvicorn", "anyio", "openhood"}      # what carries every request is not a library the code chose to go through
 _run: ContextVar["Run | None"] = ContextVar("openhood_run", default=None)
 _step: ContextVar[int | None] = ContextVar("openhood_step", default=None)      # the function running now, in this task or thread
 
 
-_last = threading.local()                                        # the project line this thread is on: (run, since, step, line, which time it runs)
-QUICK = 60e-6                                                    # seconds: nothing is sent and answered faster
+
+
+def _carry() -> None:
+    """A thread started during a run belongs to it: it gets the run's context, as asyncio.to_thread already does. Done once."""
+    if getattr(threading.Thread.start, "_openhood", False):
+        return
+    start, submit = threading.Thread.start, concurrent.futures.ThreadPoolExecutor.submit
+
+    def started(self):
+        if _run.get() is not None:
+            ctx, real = contextvars.copy_context(), self.run
+            self.run = lambda: ctx.run(real)
+        return start(self)
+
+    def submitted(self, fn, /, *args, **kwargs):
+        if _run.get() is not None:
+            return submit(self, contextvars.copy_context().run, fn, *args, **kwargs)
+        return submit(self, fn, *args, **kwargs)
+    started._openhood = submitted._openhood = True
+    threading.Thread.start, concurrent.futures.ThreadPoolExecutor.submit = started, submitted
 
 
 def _guard(fn):
@@ -70,7 +93,7 @@ class Run:
         self.ids = itertools.count()
         self.done, self.dropped = False, 0
         self.out: set = set()                                    # (step, line, which time it ran, host, port) already told
-        self.sent: dict | None = None                            # bytes sent on each connection when last looked at
+        self.claims: dict = {}                                   # frame -> the connections its line is using: [(socket, bytes sent before, step, line, which time)]
         self.wire: dict = {}                                      # (step, line, which time it ran) -> {"out", "in"}: bytes that Python code sent and got back
 
     def ms(self) -> float:
@@ -85,7 +108,6 @@ class Recorder:
 
     def __init__(self, files: dict[str, str]):
         self.files, self.active, self.lock, self.tool = files, 0, threading.Lock(), None
-        self.python: set = set()                                 # connections used by Python code: the others belong to libraries in C
         self.owner: dict = {}                                    # connection -> what it last sent, to add what comes back
 
     def _open(self) -> None:
@@ -94,22 +116,25 @@ class Recorder:
             if self.tool is None:
                 raise RuntimeError("no free sys.monitoring slot (a debugger, a profiler and coverage already use them)")
             _mon.use_tool_id(self.tool, "openhood")
-            for event, fn in ((_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw), (_E.PY_RETURN, self._return),
+            for event, fn in ((_E.CALL, self._call), (_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw), (_E.PY_RETURN, self._return),
                               (_E.PY_YIELD, self._yield), (_E.PY_UNWIND, self._unwind), (_E.LINE, self._line), (_E.EXCEPTION_HANDLED, self._handled)):
                 _mon.register_callback(self.tool, event, _guard(fn))
 
     def begin(self, run: Run) -> None:
         """Record what the current task does from here on, and everything it starts."""
         network.install(self._sends, self._wire)
+        _carry()
         with self.lock:
             self._open()
             self.active += 1
             _mon.set_events(self.tool, _EVENTS)
-        run.sent, run.traced = network.connections(), True
+        run.traced = True
         run.tokens = _run.set(run), _step.set(None)
 
     def end(self, run: Run) -> None:
         run.done = True
+        for frame in list(run.claims):
+            self._settle(run, frame)
         run.frames.clear()
         run.at.clear()
         if run.tokens:                                             # a run started inside another one gives it back its place
@@ -147,7 +172,6 @@ class Recorder:
         run.frames[frame] = [n, parent, run.ms(), {}, 0, {}, {}, {"at": None, "seen": {}, "texts": [], "ix": {}}]      # id, caller, start, lines, items given, exceptions handled, values before it ran, values after each statement
         run.at[n], run.names[n] = frame, code.co_qualname
         _step.set(n)
-        self._check(run)
         names, values = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount + bool(code.co_flags & 4) + bool(code.co_flags & 8)], frame.f_locals
         everything = [(k, values[k]) for k in names if k in values]
         given = [(k, v) for i, (k, v) in enumerate(everything) if not (i == 0 and k in ("self", "cls"))]
@@ -185,10 +209,6 @@ class Recorder:
 
     def _sends(self, host: str, port, ends) -> None:
         """Called at the moment Python code sends: the project line being run is the one to mark."""
-        if ends:
-            if len(self.python) > 10_000:
-                self.python.clear()
-            self.python.add(ends)
         run, n = _run.get(), _step.get()
         if run is None or run.done:
             return
@@ -214,20 +234,47 @@ class Recorder:
         if len(rec[way]) < WIRE:
             rec[way] += data[:WIRE - len(rec[way])]
 
-    def _check(self, run) -> None:
-        """A library in C says nothing: when the line before took some time without giving way, see which connection sent bytes."""
-        now, last = time.perf_counter(), getattr(_last, "at", None)
-        _last.at = None
-        if last is None or last[0] is not run or now - last[1] < QUICK:
-            return
-        if self.active > 1:                                        # the bytes may be another run's: nobody can tell
-            run.sent = None
-            return
-        new = network.connections()
-        for k, n in new.items() if run.sent is not None else ():
-            if n > run.sent.get(k, 0) and k not in self.python and (p := network.place(k[1])):
-                self._place(run, last[2], last[3], last[4], *p)
-        run.sent = new
+    def _call(self, frame, code, offset, func, arg0):
+        """A project line calls into a library: if what it calls holds a connection, that connection is this line's until the line is over."""
+        if not self._mine(code):
+            return _mon.DISABLE
+        if type(func) is types.FunctionType and func.__code__.co_filename in self.files:      # the project's own function: followed by its own events
+            return None
+        if not (k := self._known(frame)):
+            return None
+        s = network.held(self._receiver(func, arg0)) or (network.held(arg0, int) if network.foreign(func) else None)
+        if s is not None:
+            line = frame.f_lineno
+            run, step = k[0], k[2]
+            claims = run.claims.setdefault(frame, [])
+            if len(claims) < 50:
+                claims.append((s, network.sent(s), step[0], line, step[3].get(line, 0)))
+            else:
+                s.close()
+        return None
+
+    @staticmethod
+    def _receiver(func, arg0):
+        """The object a method is called on. `conn.query(x)` arrives as the function `query` with `conn` first; a bound method carries it.
+        A plain function given an object is not that object's method: `pool.put(conn)` does not use the connection."""
+        if (own := getattr(func, "__self__", None)) is not None and not isinstance(own, type(sys)):
+            return own
+        name = getattr(func, "__name__", None)
+        if name and arg0 is not None and arg0 is not _mon.MISSING:
+            try:
+                if getattr(type(arg0), name, None) is func:
+                    return arg0
+            except Exception:
+                pass
+        return None
+
+    def _settle(self, run, frame) -> None:
+        """The line is over: each connection it used and that sent something since is a call of that line."""
+        for s, before, step, line, time_ in run.claims.pop(frame, ()):
+            with s:
+                after, peer = network.sent(s), network.peer(s)
+            if (before is None or after is None or after > before) and peer and (p := network.place(peer)):
+                self._place(run, step, line, time_, *p)
 
     def _known(self, frame):
         """(run, frame, step) of the project function this event belongs to."""
@@ -251,7 +298,6 @@ class Recorder:
     def _yield(self, frame, code, offset, value):
         if not self._mine(code):
             return _mon.DISABLE
-        _last.at = None                                           # others run while it waits
         # a generator hands an item to its reader; a coroutine, or an async generator that awaits, only waits
         if code.co_flags & inspect.CO_GENERATOR or type(value).__name__ == "async_generator_wrapped_value":
             if k := self._known(frame):
@@ -265,9 +311,9 @@ class Recorder:
         if not self._mine(code):
             return _mon.DISABLE
         if k := self._known(frame):
+            if frame in k[0].claims:
+                self._settle(k[0], frame)
             k[2][3][line] = k[2][3].get(line, 0) + 1
-            self._check(k[0])
-            _last.at = k[0], time.perf_counter(), k[2][0], line, k[2][3][line]
             w, at = k[2][7], _statements(code.co_filename).get(line, (line, line))[0]
             if w["at"] != at:                                     # the statement before is over: what its variables hold now
                 if w["at"] is not None:
@@ -295,14 +341,13 @@ class Recorder:
     def _finish(self, known, **data) -> None:
         if known:
             run, frame, step = known
-            self._check(run)
+            if frame in run.claims:
+                self._settle(run, frame)
             run.frames.pop(frame, None)                            # the run may have ended while a thread still works
             run.at.pop(step[0], None)
             for exc, line in step[5].values():                     # handled here, and not raised again
                 self._error(run, frame.f_code, exc, line, step[0])["caught"] = step[0]
             _step.set(step[1])
-            up = run.at.get(step[1])
-            _last.at = (run, time.perf_counter(), step[1], up.f_lineno, run.frames[up][3].get(up.f_lineno, 0)) if up and frame.f_back is up else None      # back on the caller's line
             for key in [k for k in run.wire if k[0] == step[0]]:  # what its lines sent and got back
                 rec = run.wire.pop(key)
                 run.add("wire", id=step[0], line=key[1], out=network.readable(bytes(rec["out"])), back=network.readable(bytes(rec["in"])), sent=len(rec["out"]), got=len(rec["in"]))
@@ -423,8 +468,7 @@ def _names(code) -> dict[int, tuple[str, ...]]:
 @functools.lru_cache(2000)
 def _statement(code, line: int) -> str:
     """The statement on a line, without layout: it tells two `raise` of a function apart and stays the same when the code moves."""
-    spans = [(p[0], p[1]) for p in code.co_positions() if p[0] and p[1] and p[0] <= line <= p[1]]
-    a, b = max(spans, key=lambda p: p[1] - p[0], default=(line, line))
+    a, b = _statements(code.co_filename).get(line, (line, line))      # the innermost statement: in a `try`, the line that raised, not the whole block
     if b - a > 12:
         a = b = line
     return hide(re.sub(r"\s+", " ", "".join(linecache.getlines(code.co_filename)[a - 1:b])).strip()[:300])

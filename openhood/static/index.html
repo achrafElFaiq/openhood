@@ -870,9 +870,10 @@ $("#overview").addEventListener("pointermove", (e) => {
 addEventListener("pointerup", () => { if (opull) setTimeout(() => { opull = null; }, 0); $("#overview .oscatter")?.classList.remove("dragging"); });
 addEventListener("resize", () => { if (document.body.classList.contains("ov") && !current) drawTimes(); });
 // from the overview to the page that has the details
-async function goRuns(only = "", route = 0, open = 0) {
+async function goRuns(only = "", route = 0, open = 0, step = null) {      // step: the call of the run to show
   Object.assign(LOG, { only, route }); LOG.open.clear(); LOG.pick = null;
   if (open) { LOG.full[open] ||= await fetch(`/api/saved?id=${open}`).then((x) => (x.ok ? x.json() : null)); if (LOG.full[open]) LOG.open.add(open); }
+  if (step != null && LOG.full[open]) { const run = savedRun(LOG.full[open]), all = stepsOf(run.steps[step]?.node, run).map((s) => s.id); if (all.includes(step)) { LOG.tab[open] = "graph"; LOG.pick = { run: open, steps: all, nth: all.indexOf(step) }; } }
   await showRuns(); if (!open) return;
   if (!$(`#runs [data-run-id="${open}"]`)) {      // older than the first page: the list starts at it
     const x = await fetch(logUrl(`&before=${open + 1}`)).then((r) => r.json()); Object.assign(LOG, { runs: x.runs, more: x.runs.length === 100 }); renderRuns(); }
@@ -1130,7 +1131,7 @@ function sideLibrary(n) {
   const links = [...(RUN?.links.values() || [])];
   return block("Called from", links.filter((l) => l.b === n.id).map((l) => linkRow(name(l.a)))) + block("Functions it ran", links.filter((l) => l.a === n.id).map((l) => linkRow(name(l.b))));
 }
-const closeSide = () => { $("#side").classList.remove("open"); document.body.classList.remove("side-open"); };
+const closeSide = () => { panel = null; $("#side").classList.remove("open"); document.body.classList.remove("side-open"); };
 async function openSide(id, back = false) {
   const n = N[id]; if (!n || n.entry) return;
   if (!back) trail = [];
@@ -1450,7 +1451,8 @@ async function showIn(n) {       // fill the panel; the code comes once it is re
 const varsOf = (s) => new Map((s.over ? s.vars || [] : s.args.map((a) => ({ name: a.name, before: a.value }))).map((x) => [x.name, x]));
 function fillRun(n) {
   const el = box(); if (!el) return; el.innerHTML = runPart(n); markLines(n); hideTip(); callsIn(n);
-  const s = stepOf(n), vars = varsOf(s), own = s.own && new Set(s.own); if (!vars.size) return;
+  const s = stepOf(n); if (!s) return;      // it has not run yet in this run
+  const vars = varsOf(s), own = s.own && new Set(s.own); if (!vars.size) return;
   el.querySelector("pre.code")?.querySelectorAll(".l").forEach((l, i) => { l.dataset.i = i;
     if (own && !own.has(n.line + i) && n.line + i > s.head) return;      // a function written inside this one: its variables are its own
     const walk = document.createTreeWalker(l, NodeFilter.SHOW_TEXT), texts = [];
@@ -1915,7 +1917,7 @@ function mapPanel(g) {          // one function, from every run of the route: th
   const tile = (label, value, cls = "") => `<div class="mtile ${cls}"><span>${label}</span><b>${value}</b></div>`;
   const tiles = `<div class="mtiles">${tile("Calls", fmt(st.calls))}${tile("Raised", fmt(st.raised), st.raised ? "bad" : "")}${tile("Median time", st.median_us == null ? "–" : ms(st.median_us / 1000))}${tile("Last call", st.last_at ? ago(st.last_at) : "–")}</div>`;
   const last = (st.last || []).filter((t) => t[2] != null), us = last.map((t) => t[2]), lo = Math.max(1, Math.min(...us)), hi = Math.max(...us), hgt = (v) => (hi > lo ? 3 + ((Math.log(Math.max(v, 1)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * 21 : 12);
-  const times = last.length ? `<section class="mcard"><div class="mch"><h4>Time<span>${last.length}</span></h4></div><svg class="mstrip" viewBox="0 0 ${Math.max(60, last.length) * 5} 24" preserveAspectRatio="xMinYMax meet">${last.map(([run, , v, bad], i) => `<rect data-mrun="${run}" x="${i * 5}" y="${24 - hgt(v)}" width="3" height="${hgt(v)}" rx="1" class="${bad ? "f" : ""}"><title>${esc(`${ms(v / 1000)}${bad ? " · raised" : ""}`)}</title></rect>`).join("")}</svg></section>` : "";
+  const times = last.length ? `<section class="mcard"><div class="mch"><h4>Time<span>${last.length}</span></h4></div><svg class="mstrip" viewBox="0 0 ${Math.max(60, last.length) * 5} 24" preserveAspectRatio="xMinYMax meet">${last.map(([run, step, v, bad], i) => `<rect data-mrun="${run}:${step}" x="${i * 5}" y="${24 - hgt(v)}" width="3" height="${hgt(v)}" rx="1" class="${bad ? "f" : ""}"><title>${esc(`${ms(v / 1000)}${bad ? " · raised" : ""}`)}</title></rect>`).join("")}</svg></section>` : "";
   const fields = (key, list) => {      // an argument; its fields under it once it is clicked
     const tops = new Map(); for (const [a, t] of list) { const top = (a || "").split(/[.[]/)[0]; (tops.get(top) || tops.set(top, []).get(top)).push([a, t]); }
     return [...tops].map(([top, xs]) => {
@@ -1933,7 +1935,7 @@ function mapPanel(g) {          // one function, from every run of the route: th
   const errs = d.errors.flatMap((e, i) => { const at = `${k}:e${i}`;
     return [`<div class="obl" data-fcall="${at}"><div class="lbl"><b class="ec"${e.caught ? ` style="color:var(--muted)"` : ""}>${esc(shortErr(e))}</b><small>${e.caught ? "handled" : e.escaped ? "not handled" : "sent as answer"}</small></div>${bar(e.n, emost, e.caught ? "#a1a1aa" : "#ef4444")}<span class="n">${fmt(e.n)}</span></div>`
       + (LOG.calls.has(at) ? `<div class="mdet">${named2("Message", errText(e))}${e.statement ? named2("Line", e.statement) : ""}${e.handler ? named2("Handled in", shortFn(e.handler)) : ""}</div>` : "")]; });
-  const runs = d.recent.map((c) => `<div class="mrun" data-mrun="${c.run_id}"><span>${esc(dayTime(c.at))}</span>${c.exception ? `<b class="ec">${esc(shortErr(c))}</b>` : `<small>${esc(`${c.method} ${c.route}`)}</small>`}<span class="n">${c.duration_us == null ? "–" : ms(c.duration_us / 1000)}</span></div>`);
+  const runs = d.recent.map((c) => `<div class="mrun" data-mrun="${c.run_id}:${c.step}"><span>${esc(dayTime(c.at))}</span>${c.exception ? `<b class="ec">${esc(shortErr(c))}</b>` : `<small>${esc(`${c.method} ${c.route}`)}</small>`}<span class="n">${c.duration_us == null ? "–" : ms(c.duration_us / 1000)}</span></div>`);
   const outRows = fields("out", outs); if (!outRows.length && d.items) outRows.push(`<div class="mfd"><code>value</code><em>stream</em></div>`);
   return `<aside class="xside mpanel" data-xside><header><i style="--c:${st.raised ? "#ef4444" : "#3b82f6"}"></i><div><h5>${esc(n.full)}()</h5><small>${esc(n.file)}</small></div><button class="btn icon" data-xclose title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     ${tiles}${times}${card("in", "Receives", null, fields("in", ins))}${card("out", "Returns", null, outRows)}
@@ -1943,7 +1945,7 @@ function mapPanel(g) {          // one function, from every run of the route: th
 }
 const named2 = (n, t, err) => `<div class="vl">${esc(n)}</div><pre class="val${err ? " err" : ""}">${esc(t)}</pre>`;
 function renderMap() {
-  const el = $("#mapv"), g = mapGraph(), down = el.querySelector("[data-xside]")?.scrollTop || 0, key = `${MAP.pick?.id}:${LOG.tab.map}`, W = Math.max(0, ...[...g.nodes.values()].map((n) => n.x)) + XW + 24, H = Math.max(0, ...[...g.nodes.values()].map((n) => n.y)) + XH + 12;
+  const el = $("#mapv"), g = mapGraph(), ran = MAP.data.routes.some((r) => `${r.method} ${r.path}` === MAP.route), down = el.querySelector("[data-xside]")?.scrollTop || 0, key = `${MAP.pick?.id}:${LOG.tab.map}`, W = Math.max(0, ...[...g.nodes.values()].map((n) => n.x)) + XW + 24, H = Math.max(0, ...[...g.nodes.values()].map((n) => n.y)) + XH + 12;
   const box = (n) => {
     const at = `style="left:${n.x}px;top:${n.y}px;width:${XW}px;height:${XH}px"`;
     if (n.route) return `<div class="card pill file" ${at}><span class="nm">${esc(n.route)}</span></div>`;
@@ -1959,7 +1961,7 @@ function renderMap() {
     return `<path d="M${x0},${y0} C${x0 + m},${y0} ${r + 52},${y1} ${r + 6},${y1}"/><path class="head" d="M${r},${y1} l7,-4 l0,8 z"/>`;
   };
   const row = (r) => `<div class="rr${`${r.method} ${r.full_path}` === MAP.route ? " sel" : ""}" data-mroute="${esc(`${r.method} ${r.full_path}`)}"><span class="mth" style="--c:${MCOLOR[r.method] || "#a1a1aa"}">${esc(r.method)}</span><span class="rp"><b>${esc(r.full_path || "?")}</b><span>${esc(r.file.split("/").pop())}</span></span></div>`, left = el.querySelector(".mside")?.scrollTop || 0;
-  el.innerHTML = `<aside class="mside"><h2>Map</h2>${grouped(API.routes, row)}</aside><div class="mmain"><div class="marea">${g.nodes.size ? "" : `<div class="inone">No runs.</div>`}<div class="xrow"${g.nodes.size ? "" : " hidden"}><div class="xg" data-xg="map:${esc(MAP.route)}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${[...g.links.values()].map(curve).join("")}</svg>${[...g.nodes.values()].map(box).join("")}</div>${XCTL}</div>${MAP.pick ? mapPanel(g) : ""}</div></div></div>`;
+  el.innerHTML = `<aside class="mside"><h2>Map</h2>${grouped(API.routes, row)}</aside><div class="mmain"><div class="marea">${ran ? "" : `<div class="inone">No runs.</div>`}<div class="xrow"${ran ? "" : " hidden"}><div class="xg" data-xg="map:${esc(MAP.route)}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${[...g.links.values()].map(curve).join("")}</svg>${[...g.nodes.values()].map(box).join("")}</div>${XCTL}</div>${MAP.pick ? mapPanel(g) : ""}</div></div></div>`;
   el.querySelector(".mside").scrollTop = left;
   el.querySelectorAll(".xg").forEach(place2);
   const side = el.querySelector("[data-xside]"); if (side && key === MAP.sideAt) side.scrollTop = down; MAP.sideAt = key;
@@ -1969,7 +1971,7 @@ $("#mapv").addEventListener("click", async (e) => {
   const ms_ = e.target.closest("[data-msec]"); if (ms_) { const f = (MAP.fold ||= new Map()), on = ms_.getAttribute("aria-expanded") === "true"; f.set(ms_.dataset.msec, !on); return renderMap(); }
   const go = e.target.closest("[data-mgo]"); if (go) { MAP.pick = { id: go.dataset.mgo, fn: mapGraph().nodes.get(go.dataset.mgo)?.fn?.id }; await loadPick(); return renderMap(); }
   const mm = e.target.closest("[data-mmore]"); if (mm) { const m = (MAP.more ||= new Set()), key = mm.dataset.mmore; m.has(key) ? m.delete(key) : m.add(key); return renderMap(); }
-  const mr = e.target.closest("[data-mrun]"); if (mr) return goRuns("", 0, +mr.dataset.mrun);
+  const mr = e.target.closest("[data-mrun]"); if (mr) return goRuns("", 0, ...mr.dataset.mrun.split(":").map(Number));
   const rt = e.target.closest("[data-mroute]"); if (rt) { if (rt.dataset.mroute !== MAP.route) { Object.assign(MAP, { route: rt.dataset.mroute, pick: null }); loadMap(); } return; }
   const m = e.target.closest("[data-tab]"); if (m) { LOG.tab.map = m.dataset.tab.split(":")[1]; return renderMap(); }
   const c = e.target.closest("[data-fcall]"); if (c) { const k = c.dataset.fcall; LOG.calls.delete(k) || LOG.calls.add(k); return renderMap(); }

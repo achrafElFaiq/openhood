@@ -25,13 +25,14 @@ from .label import received, returned
 from .shape import learn, shape
 from .show import hide, hide_data, secret
 
-VERSION = 6
+VERSION = 7
 CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
            3: ["ALTER TABLE run ADD COLUMN input_label TEXT", "ALTER TABLE run ADD COLUMN output_label TEXT"],
            4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"],
            5: ["""UPDATE OR IGNORE fact SET type = coalesce((SELECT max(c.via_package) FROM call c JOIN function_version v ON v.id = c.version_id AND v.function_id = fact.callee_id
                     JOIN call p ON p.run_id = c.run_id AND p.step = c.parent_step JOIN function_version w ON w.id = p.version_id AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""],
-           6: ["ALTER TABLE call ADD COLUMN detail_id INTEGER REFERENCES payload(id) ON DELETE RESTRICT", "CREATE INDEX call_detail ON call(detail_id) WHERE detail_id IS NOT NULL"]}      # what brings a file to each version
+           6: ["ALTER TABLE call ADD COLUMN detail_id INTEGER REFERENCES payload(id) ON DELETE RESTRICT", "CREATE INDEX call_detail ON call(detail_id) WHERE detail_id IS NOT NULL"],
+           7: ["ALTER TABLE error ADD COLUMN line INTEGER"]}      # what brings a file to each version
 KEEP, WAITING, FACTS = 10_000, 1000, 300                         # runs kept, runs waiting to be written, facts of one kind about one thing
 
 
@@ -461,6 +462,8 @@ class _Save:
     def _request(self) -> None:
         run, self.known = self.run, {}
         given, seen, sent = {}, [], None
+        if params := run.request.get("params"):                    # the values in the address
+            given["path"] = {k: "•••" if secret(k) else hide(v) for k, v in params.items()}
         query = parse_qsl(run.request["query"], keep_blank_values=True)
         if query:
             given["query"] = {k: "•••" if secret(k) else hide(v) for k, v in query}
@@ -502,7 +505,7 @@ class _Save:
                         self._fact("refused", None, *x)
         else:
             self._shapes("input", seen)
-            if status:
+            if status and not run.about["socket"]:
                 self._shapes("output", [shape(data[0], "response") if data is not None else ({("response", kind.split(";")[0] or "empty")}, {})], number=status)
 
     def _returned(self) -> str | None:
@@ -561,7 +564,7 @@ class _Save:
             self._shapes("output", run.shapes.get((i, "output"), []), at)
             self._fact("call", who[s["parent"]] if s["parent"] is not None else None, type=via.get("package") or "" if s["parent"] is not None else "", callee=at[0])
         for n, e in enumerate(run.errors, 1):
-            db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?)", (self.id, n, e["exception"], e["code"], e["message"], e["statement"], e["raised"], e["caught"], int(e["escaped"] and e["caught"] is None)))
+            db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?,?)", (self.id, n, e["exception"], e["code"], e["message"], e["statement"], e["raised"], e["caught"], int(e["escaped"] and e["caught"] is None), e.get("line") or None))
             for kind, step in (("raised", e["raised"]), ("caught", e["caught"])):
                 if step is not None and not (kind == "raised" and e["raised"] == e["caught"]):      # an error handled where it happens is not given to the caller
                     self._fact(kind, who[step], e["statement"] or e["exception"], e["exception"], e["code"] or 0)

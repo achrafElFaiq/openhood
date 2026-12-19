@@ -125,14 +125,11 @@ class _Server(ThreadingHTTPServer):
 
 
 def listen(site: Site, host: str, port: int) -> ThreadingHTTPServer:
-    """Serve in the background, on the first free port from `port`."""
-    for p in range(port, port + 20):
-        try:
-            httpd = _Server((host, p), _handler(site, host))
-            break
-        except OSError:
-            if p == port + 19:
-                raise
+    """Serve in the background, on `port`; when it is taken, on a port the system gives, never one the app may be about to use."""
+    try:
+        httpd = _Server((host, port), _handler(site, host))
+    except OSError:
+        httpd = _Server((host, 0), _handler(site, host))
     threading.Thread(target=httpd.serve_forever, daemon=True, name="openhood-dashboard").start()
     return httpd
 

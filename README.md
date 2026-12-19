@@ -13,7 +13,7 @@ openhood(app)      # dashboard on http://127.0.0.1:8770 while the app runs
 ```
 
 Python 3.12 or later. Options: `port`, `host`, `root` (the project's folder, found from the file that calls it), `enabled`, `save`.
-`OPENHOOD=0` in the environment turns it off. It is also off under pytest. If the port is taken, the next free one is used.
+`OPENHOOD=0` in the environment turns it off. It is also off under pytest. If the port is taken, the system gives a free one; the address is printed at start.
 
 Every call of one of the project's routes, from the dashboard or from any client, is saved as a run: input, output, errors, external calls, functions,
 and what it showed for the first time. Runs are kept in a SQLite file of the user's own folder (`OPENHOOD_DATA` changes it), never in the project. Its path is at the

@@ -89,6 +89,7 @@ CREATE TABLE error (                                       -- one exception, how
   raised_step INTEGER,                                     -- NULL: outside the project's functions
   caught_step INTEGER,                                     -- NULL: no function of the project handled it
   escaped     INTEGER NOT NULL CHECK (escaped IN (0, 1)),  -- 1: it left the app
+  line        INTEGER,                                     -- the line it came out of
   PRIMARY KEY (run_id, no),
   FOREIGN KEY (run_id, raised_step) REFERENCES call(run_id, step),
   FOREIGN KEY (run_id, caught_step) REFERENCES call(run_id, step),

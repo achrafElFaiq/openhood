@@ -205,6 +205,59 @@ def _sent(s) -> int | None:
     return None
 
 
+_NONE: set = set()                                               # kinds of objects that hold no connection
+
+
+def foreign(func) -> bool:
+    """A function of a C library called through ctypes: its first argument may be a connection's number."""
+    return any(c.__name__ == "CFuncPtr" for c in type(func).__mro__)
+
+
+def held(obj, kind=None):
+    """The connection an object holds, as a second handle to close after use; None when it holds none.
+    Python's own convention: an object that is a connection has `fileno()`. A DB-API cursor (PEP 249) holds its `connection`."""
+    if obj is None or (kind and type(obj) is not kind):
+        return None
+    t = type(obj)
+    if t in _NONE:
+        return None
+    try:
+        if t is int:
+            if kind is not int:                                    # a number is a connection only for a C function that takes one
+                return None
+            fd = obj
+        elif callable(getattr(t, "fileno", None)):
+            fd = obj.fileno()
+        elif callable(getattr(t, "execute", None)) and callable(getattr(t, "fetchone", None)) and (c := getattr(obj, "connection", None)) is not None and callable(getattr(type(c), "fileno", None)):
+            fd = c.fileno()
+        else:
+            if len(_NONE) < 5000:
+                _NONE.add(t)
+            return None
+        if type(fd) is not int or fd < 0:
+            return None
+        s = _socket(fd)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    if s is None:
+        return None
+    try:
+        if s.family in (socket.AF_INET, socket.AF_INET6, socket.AF_UNIX) and s.type & socket.SOCK_STREAM and _peer(s) and not (s.family != socket.AF_UNIX and s.getsockname()[1] in SERVING):
+            return s
+    except OSError:
+        pass
+    s.close()
+    return None
+
+
+def sent(s) -> int | None:
+    return _sent(s) if s.family in (socket.AF_INET, socket.AF_INET6) else None
+
+
+def peer(s):
+    return _peer(s)
+
+
 def connections() -> dict[tuple, int]:
     """(local address, remote address) -> bytes sent, for the connections this process opened."""
     try:

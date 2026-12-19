@@ -60,23 +60,19 @@ Nothing comes from reading the code: a function is on the map only if it ran at 
 ## 3. Function panel (click a function card)
 - Opens on the right, in the same area.
 - Clicking the same card again, the ×, or the empty background closes it.
-- **Header:**
-  - `name()`, with a red dot if it ever raised an error, else blue;
-  - `file · N runs`.
+- **Header:** `name()` and its file, with a red dot if it ever raised an error, else blue.
 - It describes **what this function did across all runs of this route** (unlike the API and Runs panels, which describe one run).
 
-| Tab | Content |
+| Part | Content |
 |---|---|
-| Input | each argument/field it received, and every kind of value seen (e.g. `text · null`) |
-| Returned | the shapes it returned. "Stream" for a generator |
-| Errors (N) | each error class: its first line, **Handled** / **Not handled** / **Sent as answer**, and `× count`. Click: the full message, line, raised in, handled in |
-| External calls (N) | each address `× count` |
-| Calls (N) | your functions it called |
+| Tiles | Calls, Raised, Median time, Last call |
+| Time | one bar per call (the last 60). Red if it raised. Click: that call |
+| Receives | each argument, with every kind of value seen (e.g. `text · null`). Fields are folded |
+| Returns | the shapes it returned. "stream" for a generator |
+| Calls (N) | your functions it called. Click: that function |
 | Called by (N) | the functions (or the route) that called it |
-| Last runs (N) | its recent calls: time, route, duration (red if it failed). Click one: its arguments, then what it returned or its error |
+| External calls (N) | each address and its count |
+| Errors (N) | each error class, **handled** / **not handled** / **sent as answer**, and its count. Click: the details |
+| Last calls | its recent calls: time, route, duration, or the error it raised. Click: the run opens in Runs, on its execution graph, with this call in the panel |
 
-**Not in this panel yet:**
-- the code view with values per line;
-- the Sent / Received content of external calls.
-
-Those exist only per run (API and Runs).
+A part with nothing to show is left out. Long lists open with **All**.

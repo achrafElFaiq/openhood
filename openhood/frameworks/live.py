@@ -21,6 +21,30 @@ def _walk(routes, prefix: str = ""):
             yield from _walk(inner, path)
 
 
+def routed(app, scope: dict):
+    """(function, values in the path) of the route a request is for, found as the app's router finds it; (None, {}) when it has none."""
+    import fastapi.routing
+    from starlette.routing import Match, compile_path, get_route_path
+    expand = getattr(fastapi.routing, "iter_route_contexts", None)
+
+    def find(routes, scope):
+        for r in routes:
+            match, child = r.matches(dict(scope))
+            if match != Match.FULL:
+                continue
+            if inner := getattr(r, "routes", None):                # an app mounted in this one
+                return find(inner, {**scope, **child})
+            if child.get("endpoint") or not expand:
+                return child.get("endpoint"), {k: str(v) for k, v in child.get("path_params", {}).items()}
+            for c in expand([r]):                                  # an included router says only that one of its routes matches
+                methods = getattr(c, "methods", None)
+                if (scope["type"] == "websocket") == (not methods) and (not methods or scope["method"] in methods) and (m := compile_path(c.path)[0].match(get_route_path(scope))):
+                    return getattr(c, "endpoint", None), m.groupdict()
+            return None, {}
+        return None, {}
+    return find(app.routes, {**scope, "root_path": getattr(app, "root_path", "") or scope.get("root_path", "")})
+
+
 def _where(fn):
     """(absolute file, first line, name) of the function behind an endpoint or a dependency."""
     while isinstance(fn, functools.partial):
