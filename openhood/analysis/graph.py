@@ -19,7 +19,7 @@ import time
 from collections import defaultdict
 
 from .metrics import hotspots
-from .runs import detect_commands, entries, follow, parse_command
+from .commands import detect_commands, entries, follow, parse_command
 from pathlib import Path
 from typing import Any
 
@@ -54,7 +54,8 @@ def find_python_files(root: Path) -> list[Path]:
     return sorted(out)
 
 
-_BRANCH = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.With, ast.AsyncWith, ast.Assert, ast.comprehension, ast.match_case)
+_BRANCH = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.With, ast.AsyncWith, ast.Assert,
+           ast.comprehension, ast.match_case)
 
 
 def _complexity(fn: ast.AST) -> int:
@@ -72,7 +73,8 @@ def _complexity(fn: ast.AST) -> int:
     return n
 
 
-_BLOCK = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match) + ((ast.TryStar,) if hasattr(ast, "TryStar") else ())
+_BLOCK = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith,
+          ast.Match) + ((ast.TryStar,) if hasattr(ast, "TryStar") else ())
 
 
 def _nesting(fn: ast.AST) -> int:
@@ -174,7 +176,8 @@ class Graph:
     def add_edge(self, source: str, target: str, kind: str, site: dict | None = None) -> None:
         if source == target and kind != "calls":
             return
-        e = self.edges.setdefault((source, target, kind), {"source": source, "target": target, "kind": kind, "count": 0, "sites": []})
+        e = self.edges.setdefault((source, target, kind),
+                                  {"source": source, "target": target, "kind": kind, "count": 0, "sites": []})
         e["count"] += 1
         if site and len(e["sites"]) < MAX_SITES:
             e["sites"].append(site)
@@ -219,7 +222,8 @@ class _Extractor(ast.NodeVisitor):
 
     # -- definitions
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        nid = self._def(f"{self.scope[-1]}.{node.name}", node.lineno, node.name, kind="class", end_line=node.end_lineno, doc=_doc(node),
+        nid = self._def(f"{self.scope[-1]}.{node.name}", node.lineno, node.name, kind="class", end_line=node.end_lineno,
+                        doc=_doc(node),
                   bases=[_text(b) for b in node.bases] or None)
         self._decorators(node, nid)
         for b in node.bases:
@@ -232,8 +236,10 @@ class _Extractor(ast.NodeVisitor):
 
     def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         in_class = self.scope_kind[-1] == "class"
-        nid = self._def(f"{self.scope[-1]}.{node.name}", node.lineno, node.name, kind="method" if in_class else "function", end_line=node.end_lineno,
-                  doc=_doc(node), signature=f"({_text(node.args) or ''})" + (f" -> {_text(node.returns)}" if node.returns else ""),
+        nid = self._def(f"{self.scope[-1]}.{node.name}", node.lineno, node.name, kind="method" if in_class else "function",
+                        end_line=node.end_lineno,
+                  doc=_doc(node), signature=f"({_text(node.args) or ''})" + (f" -> {_text(node.returns)}" if node.returns
+                          else ""),
                   is_async=isinstance(node, ast.AsyncFunctionDef) or None, complexity=_complexity(node), nesting=_nesting(node),
                   params=len([a for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs if a.arg not in ("self", "cls")])
                   + bool(node.args.vararg) + bool(node.args.kwarg))
@@ -332,12 +338,15 @@ class _Extractor(ast.NodeVisitor):
     def visit_If(self, node: ast.If) -> None:
         # if __name__ == "__main__": the module is run as a script
         t = node.test
-        if (self.scope_kind[-1] == "module" and isinstance(t, ast.Compare) and isinstance(t.left, ast.Name) and t.left.id == "__name__"
-                and len(t.comparators) == 1 and isinstance(t.comparators[0], ast.Constant) and t.comparators[0].value == "__main__"):
+        if (self.scope_kind[-1] == "module" and isinstance(t, ast.Compare) and isinstance(t.left, ast.Name)
+            and t.left.id == "__name__"
+                and len(t.comparators) == 1 and isinstance(t.comparators[0], ast.Constant)
+                and t.comparators[0].value == "__main__"):
             # its body only runs when the file is run as a script: its own node, so importing the module does not run it
             self.g.nodes[self.mod]["main_block"] = node.lineno
             mid = f"{self.mod}:__main__"
-            self.g.add_node(mid, kind="main", name="__main__", module=self.mod, file=self.file, line=node.lineno, end_line=node.end_lineno)
+            self.g.add_node(mid, kind="main", name="__main__", module=self.mod, file=self.file, line=node.lineno,
+                            end_line=node.end_lineno)
             self.g.add_edge(self.mod, mid, "contains")
             self.scope.append(mid); self.scope_kind.append("module"); self.class_of.append(None)
             self.locals.append(set()); self.self_name.append(None)
@@ -549,7 +558,8 @@ def _relate(g: Graph, r: dict, target: tuple[str, str] | None, stats: dict) -> N
             g.unresolved.append({"source": r["source"], "kind": kind, "text": r["text"], **r["site"]})
         return
     tid, typ = target
-    if tid == "local" and kind == "call":                         # step(): a parameter or a local variable, the code alone does not say which function
+    # step(): a parameter or a local variable, the code alone does not say which function
+    if tid == "local" and kind == "call":
         g.unresolved.append({"source": r["source"], "kind": kind, "text": r["text"], **r["site"]})
     if tid in ("builtin", "local"):
         return
@@ -559,7 +569,8 @@ def _relate(g: Graph, r: dict, target: tuple[str, str] | None, stats: dict) -> N
     elif kind == "value_of":
         g.add_edge(r["source"], tid, "instance_of" if typ == "class" else "assigned_from", site)
     elif kind == "use":
-        if g.nodes.get(tid, {}).get("kind") in ("variable", "attribute", "external") and typ not in ("function", "class", "module"):
+        if (g.nodes.get(tid, {}).get("kind") in ("variable", "attribute", "external")
+            and typ not in ("function", "class", "module")):
             g.add_edge(r["source"], tid, "uses", site)
     elif kind in ("inherits", "decorated_by"):
         g.add_edge(r["source"], tid, kind, site)
@@ -618,17 +629,19 @@ def _indirect(g: Graph) -> None:
     for f, site, text in decorated:
         if g.nodes.get(f, {}).get("kind") in ("function", "method", "class"):
             g.add_edge(module_of(f), f, "registers", {"line": site.get("line") or g.nodes[f].get("line"), "text": f"@{text}"})
-    from .runs import _is_test_file
+    from .commands import _is_test_file
     for m in [n for n in g.nodes.values() if n["kind"] == "module" and _is_test_file(n["file"])]:
         for f in [c for (s_, c, k) in list(g.edges) if s_ == m["id"] and k == "contains"]:
             fn = g.nodes[f]
-            targets = [f] if fn["kind"] == "function" else [c for (s_, c, k) in list(g.edges) if s_ == f and k == "contains"] if fn["kind"] == "class" and fn["name"].startswith("Test") else []
+            targets = ([f] if fn["kind"] == "function" else [c for (s_, c, k) in list(g.edges) if s_ == f and k == "contains"]
+                       if fn["kind"] == "class" and fn["name"].startswith("Test") else [])
             for t in targets:
                 if g.nodes[t]["kind"] in ("function", "method") and g.nodes[t]["name"].startswith("test"):
                     g.add_edge(m["id"], t, "registers", {"line": g.nodes[t].get("line"), "text": "collected by the test runner"})
     for (src, tgt, kind), e in list(g.edges.items()):
         if kind == "overridden_by" and src.startswith("ext:") and tgt in parent:
-            g.add_edge(parent[tgt], tgt, "implicit", {"line": g.nodes[tgt].get("line"), "text": f"overrides {g.nodes[src].get('full_name', src[4:])}"})
+            g.add_edge(parent[tgt], tgt, "implicit",
+                       {"line": g.nodes[tgt].get("line"), "text": f"overrides {g.nodes[src].get('full_name', src[4:])}"})
     for n in list(g.nodes.values()):
         if n["kind"] == "method" and re.fullmatch(r"__\w+__", n["name"]) and n["id"] in parent:
             g.add_edge(parent[n["id"]], n["id"], "implicit", {"line": n.get("line"), "text": "special method"})
@@ -652,9 +665,11 @@ def _boxes(g: Graph) -> None:
     for src, fn, x in g.through:
         if fn in made_by and g.nodes.get(src, {}).get("kind") in ("function", "method"):
             name = (x.get("text") or "").rpartition(".")[2]
-            box = g.add_node(f"lib:{src}:{made_by[fn]}.{name}", kind="library", name=f"{name}()", file=g.nodes[src].get("file"), line=x.get("line"), package=made_by[fn], full_name=f"{made_by[fn]}.{name}")
+            box = g.add_node(f"lib:{src}:{made_by[fn]}.{name}", kind="library", name=f"{name}()", file=g.nodes[src].get("file"),
+                             line=x.get("line"), package=made_by[fn], full_name=f"{made_by[fn]}.{name}")
             g.add_edge(src, box, "into_library", {"line": x.get("line"), "text": x.get("text")})
-            g.add_edge(box, fn, "library_runs", {"line": x.get("line"), "file": x.get("file"), "text": f"decorated by {made_by[fn]}"})
+            g.add_edge(box, fn, "library_runs", {"line": x.get("line"), "file": x.get("file"),
+                                                 "text": f"decorated by {made_by[fn]}"})
     for (src, tgt, kind), e in list(g.edges.items()):
         if kind != "passes" or g.nodes.get(src, {}).get("kind") not in ("function", "method"):
             continue
@@ -665,10 +680,12 @@ def _boxes(g: Graph) -> None:
                 left.append(x)
                 continue
             n = g.nodes[lib]
-            box = g.add_node(f"lib:{src}:{n['full_name']}", kind="library", name=f"{n['name']}()", file=g.nodes[src].get("file"), line=x.get("line"),
+            box = g.add_node(f"lib:{src}:{n['full_name']}", kind="library", name=f"{n['name']}()", file=g.nodes[src].get("file"),
+                             line=x.get("line"),
                              package=n["package"], full_name=n["full_name"])
             g.add_edge(src, box, "into_library", {"line": x.get("line"), "text": x.get("text")})
-            g.add_edge(box, tgt, "library_runs", {"line": x.get("line"), "file": x.get("file"), "text": f"handed to {x.get('text')}"})
+            g.add_edge(box, tgt, "library_runs", {"line": x.get("line"), "file": x.get("file"),
+                                                  "text": f"handed to {x.get('text')}"})
         e["sites"], e["count"] = left, len(left)
         if not left:
             del g.edges[src, tgt, kind]
@@ -680,7 +697,8 @@ def runs_it(text: str) -> bool:
 
 
 def _through_library(g: Graph) -> None:
-    """Project functions a library object runs later, with the library shown as one black box. Three facts, all read from the code:
+    """Project functions a library object runs later, with the library shown as one black box. Three facts,
+         all read from the code:
       1. a project function is handed to a library method on a project object     graph.add_node("x", classify_intent)
       2. another project object is made from that one (any number of steps)       compiled_graph = graph.compile()
       3. project code calls a library method on either object                      compiled_graph.astream(...)
@@ -733,13 +751,15 @@ def _through_library(g: Graph) -> None:
 
     done: set = set()
     for (src, tgt, kind), e in list(g.edges.items()):
-        if kind != "calls" or not tgt.startswith("ext:") or g.nodes.get(src, {}).get("kind") not in ("function", "method", "module", "main"):
+        if (kind != "calls" or not tgt.startswith("ext:")
+            or g.nodes.get(src, {}).get("kind") not in ("function", "method", "module", "main")):
             continue
         for site in e["sites"]:
             m = re.fullmatch(r"(\w+)\.\w+", site.get("text") or "")
             obj = m and resolve(src, m.group(1))
             fns = obj and runs_of(obj)
-            if not fns or not runs_it(site.get("text") or "") or src in {h for _, _, h in fns}:   # the code that hands the functions over is setting the object up, not running it
+            # the code that hands the functions over is setting the object up, not running it
+            if not fns or not runs_it(site.get("text") or "") or src in {h for _, _, h in fns}:
                 continue
             o = g.nodes[obj]
             box = g.add_node(f"lib:{obj}", kind="library", name=o["name"], file=o.get("file"), line=o.get("line"),
@@ -748,7 +768,8 @@ def _through_library(g: Graph) -> None:
             for f, hs, _ in fns:
                 if (box, f, hs.get("line")) not in done:
                     done.add((box, f, hs.get("line")))
-                    g.add_edge(box, f, "library_runs", {"line": hs.get("line"), "file": hs.get("file"), "text": f"handed to {hs.get('text')}"})
+                    g.add_edge(box, f, "library_runs",
+                               {"line": hs.get("line"), "file": hs.get("file"), "text": f"handed to {hs.get('text')}"})
 
 
 def _library_overrides(g: Graph, project, env) -> None:
@@ -761,10 +782,12 @@ def _library_overrides(g: Graph, project, env) -> None:
         if full not in members:
             mod, _, cls = full.rpartition(".")
             try:
-                comps = jedi.Script(f"from {mod} import {cls}\n{cls}.", project=project, environment=env).complete(2, len(cls) + 1)
+                comps = jedi.Script(f"from {mod} import {cls}\n{cls}.", project=project, environment=env).complete(2,
+                        len(cls) + 1)
                 members[full] = {c.name for c in comps}
             except Exception:
                 members[full] = set()
         for (s2, t2, k2) in list(g.edges):
-            if s2 == src and k2 == "contains" and g.nodes.get(t2, {}).get("kind") == "method" and g.nodes[t2]["name"] in members[full]:
+            if (s2 == src and k2 == "contains" and g.nodes.get(t2, {}).get("kind") == "method"
+                and g.nodes[t2]["name"] in members[full]):
                 g.add_edge(tgt, t2, "overridden_by")

@@ -18,11 +18,11 @@ Python 3.12 or later. Options: `port`, `host`, `root` (the project's folder, fou
 Every call of one of the project's routes, from the dashboard or from any client, is saved as a run: input, output, errors, external calls, functions,
 and what it showed for the first time. Runs are kept in a SQLite file of the user's own folder (`OPENHOOD_DATA` changes it), never in the project. Its path is at the
 bottom of the Runs page. Real values are saved; those of secret names (`password`, `api_key`, ...) and recognisable keys are replaced by `•••`, but a secret
-written as plain text cannot be recognised. `openhood(app, save=False)` saves nothing. The tables are in `openhood/store.sql`.
+written as plain text cannot be recognised. `openhood(app, save=False)` saves nothing. The tables are in `openhood/storage/schema.sql`.
 
 - **Run** sends a real request through the app: middleware, dependencies, database and paid APIs included.
 - The graph shows the path while it runs. Each function shows what it received, what it returned or raised, its time and the lines that ran.
-- Only the project's own functions are recorded, and only during a run started from the dashboard. The last 20 runs stay in memory.
+- Only the project's own functions are recorded, while a request of one of its routes runs.
 - Values named like a password, a token or a key are hidden. Other values are shown as they are: keep the dashboard on your machine.
 - Not covered yet: running a WebSocket route.
 
@@ -45,6 +45,19 @@ is used to follow imports into its installed libraries. In this mode nothing fro
 
 - **Routes**: apps and routers are found at module level, inside functions such as `create_app()`, on `self`, and when passed to
   another function. Apps in test files are ignored.
+
+## The code
+
+| Folder | Content |
+|---|---|
+| `app.py` | `openhood(app)`: starts and stops everything, sends the requests of the dashboard |
+| `analysis/` | reads the project: names and links, statements, commands, and the objects of the running app |
+| `frameworks/` | the routes of FastAPI and what Swagger says about them, from the code and from the running app |
+| `recording/` | follows each request: functions, values, external calls |
+| `storage/` | the SQLite file: writes the runs, answers the dashboard |
+| `dashboard/` | the server, and the page: `index.html`, `style.css`, `page.js` |
+
+How it is tested, with every bug found: `docs/testing.md`. How to run the tests: `tests/README.md`.
 
 ## Output (`graph.json`)
 

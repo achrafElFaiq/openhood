@@ -59,7 +59,7 @@
 - Python only.
 
 ## v0.7 — hotspots
-- Per function: cyclomatic complexity, nesting depth, parameter count (`core.py`).
+- Per function: cyclomatic complexity, nesting depth, parameter count (`analysis/metrics.py`).
 - `metrics.py`: fan-in / fan-out (distinct callers, tests left out), betweenness (Brandes) on the call graph,
   git history (commits per file, last 90 days, authors, files changed together).
 - Score = importance (callers, betweenness, commits) × difficulty (complexity, lines, nesting), each a percentile; 0–100.

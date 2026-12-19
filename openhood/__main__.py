@@ -5,11 +5,11 @@ import json
 import sys
 from pathlib import Path
 
-from .core import analyse
-from .facts import build as build_facts
+from .analysis.graph import analyse
+from .analysis.facts import build as build_facts
 from .frameworks.fastapi import routes
-from .model import build
-from .server import serve
+from .analysis.model import build
+from .dashboard.server import serve
 
 
 def main() -> None:

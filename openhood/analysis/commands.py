@@ -133,7 +133,8 @@ def parse_command(g, root: Path, command: str) -> dict:
         run["error"] = err
         return run
 
-    if head == "streamlit" and args[:1] == ["run"] and len(args) > 1 or head == "fastapi" and args[:1] in (["run"], ["dev"]) and len(args) > 1:
+    if (head == "streamlit" and args[:1] == ["run"] and len(args) > 1 or head == "fastapi" and args[:1] in (["run"], ["dev"])
+        and len(args) > 1):
         mid = _file_module(g, root, args[1])
         run["kind"] = "server"
         if mid:
@@ -226,7 +227,8 @@ def detect_commands(g, root: Path) -> list[str]:
     if not cmds:
         for n in sorted(g.nodes.values(), key=lambda n: n.get("file", "")):
             if n["kind"] == "module" and n.get("main_block"):
-                cmds.append(f"python {n['file']}" if not n["file"].endswith("__main__.py") else f"python -m {n['id'].rsplit('.', 1)[0]}")
+                cmds.append(f"python {n['file']}" if not n["file"].endswith("__main__.py")
+                            else f"python -m {n['id'].rsplit('.', 1)[0]}")
     return list(dict.fromkeys(cmds))
 
 
@@ -256,7 +258,8 @@ def follow(g, runs: list[dict]) -> dict:
             nid = parent[nid]
         return nid
 
-    lib_decorated = {src for (src, tgt, kind) in g.edges if kind == "decorated_by" and tgt.startswith("ext:") and not g.nodes[tgt].get("stdlib")}
+    lib_decorated = {src for (src, tgt, kind) in g.edges if kind == "decorated_by" and tgt.startswith("ext:")
+                     and not g.nodes[tgt].get("stdlib")}
     lib_decorated |= {u["source"] for u in g.unresolved if u["kind"] == "decorated_by"}
     registers: dict[str, list[str]] = defaultdict(list)                     # module -> functions a library decorator registers
     for f in lib_decorated:
@@ -312,7 +315,8 @@ def follow(g, runs: list[dict]) -> dict:
                     for f in registers.get(cur, []):
                         reach(cur, f, "registers")
                 if run["tests"] is not None and _is_test_file(n["file"]):
-                    for f in contains.get(cur, []) + [m for c in contains.get(cur, []) if g.nodes[c]["kind"] == "class" and c.split(".")[-1].startswith("Test") for m in contains.get(c, [])]:
+                    for f in contains.get(cur, []) + [m for c in contains.get(cur, []) if g.nodes[c]["kind"] == "class"
+                                                      and c.split(".")[-1].startswith("Test") for m in contains.get(c, [])]:
                         if g.nodes[f]["kind"] in ("function", "method") and g.nodes[f]["name"].startswith("test"):
                             reach(cur, f, "collects")
             elif n["kind"] == "class":
@@ -385,7 +389,8 @@ def entries(g, root: Path, given: list[str]) -> dict:
         has_main = mid in main_of
         if not has_main and (mid in imported or m["file"].endswith("__init__.py")):
             continue
-        run = {"command": "", "kind": "script" if has_main else "module", "starts": [(mid, "script" if has_main else "module")], "tests": None}
+        run = {"command": "", "kind": "script" if has_main else "module", "starts": [(mid, "script" if has_main else "module")],
+               "tests": None}
         links = follow(g, [run])["links"]
         reached = {n["id"] for n in fns if n.get("reached")}
         first = []
@@ -416,7 +421,8 @@ def entries(g, root: Path, given: list[str]) -> dict:
         reached = {n["id"] for n in fns if n.get("reached")}
         reached_any |= reached
         collected = [b for a, b, k in links if k == "collects" and is_fn(b)]
-        out.append({"id": "tests", "file": "", "kind": "tests", "commands": [], "first": [{"id": b, "how": "test", "text": ""} for b in collected],
+        out.append({"id": "tests", "file": "", "kind": "tests", "commands": [],
+                    "first": [{"id": b, "how": "test", "text": ""} for b in collected],
                     "reached": len(reached), "files": len({g.nodes[b]["file"] for b in collected})})
     for n in g.nodes.values():
         n.pop("runs", None)

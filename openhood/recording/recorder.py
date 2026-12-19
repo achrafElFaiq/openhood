@@ -9,26 +9,23 @@ When a library makes that call for the project, the bytes are counted during the
 
 from __future__ import annotations
 
-import ast
 import asyncio
 import concurrent.futures
 import contextvars
-import dis
 import functools
 import inspect
 import itertools
-import json
-import linecache
 import re
 import sys
 import threading
-import time
 import types
 from contextvars import ContextVar
 
 from . import network
+from .run import Run
 from .shape import shape
-from .show import hide, secret, show, show_args
+from .statements import lines_of, statement, statements, variables
+from .values import hide, secret, show, show_args
 
 MAX_STEPS, MAX_TEXT = 5000, 8_000_000                            # functions of one run, characters of all its values
 WIRE = 256_000                                                   # bytes kept of what one line sent, and of what came back
@@ -39,11 +36,10 @@ _EVENTS = _E.CALL | _E.PY_START | _E.PY_RESUME | _E.PY_RETURN | _E.PY_YIELD | _E
 _ENDS = StopIteration, StopAsyncIteration
 _REQUEST = re.compile(rb"[A-Z]{3,10} [^\r\n]* HTTP/1\.[01]\r\n")
 _GEN = inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR
-_FRAMEWORK = {"fastapi", "starlette", "uvicorn", "anyio", "openhood"}      # what carries every request is not a library the code chose to go through
+# what carries every request is not a library the code chose to go through
+_FRAMEWORK = {"fastapi", "starlette", "uvicorn", "anyio", "openhood"}
 _run: ContextVar["Run | None"] = ContextVar("openhood_run", default=None)
 _step: ContextVar[int | None] = ContextVar("openhood_step", default=None)      # the function running now, in this task or thread
-
-
 
 
 def _carry() -> None:
@@ -77,50 +73,6 @@ def _guard(fn):
     return call
 
 
-class Run:
-    """One recorded request. `events` only grows: the page asks for what it has not seen yet."""
-
-    def __init__(self, route: str = "", source: str = "http"):
-        self.route, self.source, self.events, self.t0, self.started = route, source, [], time.perf_counter(), time.time_ns() // 1000
-        self.at: dict[int, object] = {}                          # step -> its running frame
-        self.shapes: dict[tuple[int, str], list] = {}            # (step, "input" or "output") -> what the values are made of
-        self.names: dict[int, str] = {}                          # step -> qualified name
-        self.errors: list[dict] = []                             # each exception once, however many functions it crossed
-        self.error_of: dict[int, int] = {}                       # id of an exception -> its place in `errors`
-        self.text, self.traced, self.tokens = 0, False, None
-        self.served: tuple[str, str] | None = None               # (method, path template) of the route that answered
-        self.about: dict = {}                                    # what the code says about this route
-        self.request = {"path": "", "query": "", "type": "", "body": b"", "size": 0, "names": set()}
-        self.answer = {"status": None, "type": "", "headers": [], "body": b"", "size": 0}
-        self.took, self.stopped = 0.0, False
-        self.frames: dict = {}                                   # running frame -> its step
-        self.ids = itertools.count()
-        self.done, self.dropped = False, 0
-        self.hidden: set[str] = set()                            # values that a secret name held: hidden wherever they go next
-        self.out: set = set()                                    # (step, line, which time it ran, host, port) already told
-        self.claims: dict = {}                                   # frame -> the connections its line is using: [(socket, bytes sent before, step, line, which time)]
-        self.inside: dict = {}                                   # calls a library is making on a connection: a number -> (object, connection, (socket, bytes sent before, step, line, which time))
-        self.wire: dict = {}                                     # (step, line, which time it ran) -> [{"key", "out", "in"}]: each exchange of bytes by Python code
-
-    def keep_hidden(self, name, value) -> None:
-        """`api_key` held this value: `return api_key` gives it to a caller under another name. A short or plain word, or a number, is left out: it would hide ordinary text."""
-        if secret(name) and isinstance(value, str) and len(self.hidden) < 200:
-            v = str.__str__(value)
-            if not re.search(r"\s", v) and re.search(r"[^\d.,+-]", v) and (len(v) >= 16 or len(v) >= 8 and re.search(r"\d", v)):
-                self.hidden |= {v, json.dumps(v)[1:-1], json.dumps(v, ensure_ascii=False)[1:-1], repr(v)[1:-1]}
-
-    def mask(self, text: str) -> str:
-        for v in sorted(self.hidden, key=len, reverse=True):
-            text = text.replace(v, "•••")
-        return text
-
-    def ms(self) -> float:
-        return round((time.perf_counter() - self.t0) * 1000, 2)
-
-    def add(self, kind: str, **data) -> None:
-        self.events.append({"t": kind, "at": self.ms(), **data})
-
-
 class Recorder:
     """Records the functions written in `files` (absolute path -> path shown)."""
 
@@ -137,8 +89,11 @@ class Recorder:
             if self.tool is None:
                 raise RuntimeError("no free sys.monitoring slot (a debugger, a profiler and coverage already use them)")
             _mon.use_tool_id(self.tool, "openhood")
-            for event, fn in ((_E.CALL, self._call), (_E.C_RETURN, self._called), (_E.C_RAISE, self._called), (_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw), (_E.PY_RETURN, self._return),
-                              (_E.PY_YIELD, self._yield), (_E.PY_UNWIND, self._unwind), (_E.LINE, self._line), (_E.EXCEPTION_HANDLED, self._handled)):
+            for event, fn in ((_E.CALL, self._call), (_E.C_RETURN, self._called), (_E.C_RAISE, self._called),
+                              (_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw),
+                              (_E.PY_RETURN, self._return),
+                              (_E.PY_YIELD, self._yield), (_E.PY_UNWIND, self._unwind), (_E.LINE, self._line),
+                              (_E.EXCEPTION_HANDLED, self._handled)):
                 _mon.register_callback(self.tool, event, _guard(fn))
 
     def begin(self, run: Run) -> None:
@@ -175,12 +130,14 @@ class Recorder:
             run.errors[run.error_of[id(exc)]]["escaped"] = True
         elif len(run.errors) < 1000:
             t = type(exc)
-            run.errors.append({"exception": ("" if t.__module__ == "builtins" else t.__module__ + ".") + t.__qualname__, "message": hide(error_text(exc))[:2000], "code": None,
+            run.errors.append({"exception": ("" if t.__module__ == "builtins" else t.__module__ + ".") + t.__qualname__,
+                               "message": hide(error_text(exc))[:2000], "code": None,
                                "statement": "", "line": 0, "raised": None, "caught": None, "escaped": True, "crossed": []})
 
     # -------------------------------------------------------------- events; `frame` is the project's
     def _mine(self, code) -> bool:
-        return code.co_filename in self.files and code.co_name[0] != "<" and bool(code.co_flags & inspect.CO_OPTIMIZED)      # not a module, a class body, a lambda
+        # not a module, a class body, a lambda
+        return code.co_filename in self.files and code.co_name[0] != "<" and bool(code.co_flags & inspect.CO_OPTIMIZED)
 
     def _start(self, frame, code, offset):
         if not self._mine(code):
@@ -193,7 +150,8 @@ class Recorder:
             run.dropped += 1
             return None
         parent = _step.get()
-        run.frames[frame] = [n, parent, run.ms(), {}, 0, {}, {}, {"at": None, "seen": {}, "texts": [], "ix": {}}]      # id, caller, start, lines, items given, exceptions handled, values before it ran, values after each statement
+        # id, caller, start, lines, items given, exceptions handled, values before it ran, values after each statement
+        run.frames[frame] = [n, parent, run.ms(), {}, 0, {}, {}, {"at": None, "seen": {}, "texts": [], "ix": {}}]
         run.at[n], run.names[n] = frame, code.co_qualname
         _step.set(n)
         names, values = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount + bool(code.co_flags & 4) + bool(code.co_flags & 8)], frame.f_locals
@@ -208,7 +166,8 @@ class Recorder:
         if run.text < MAX_TEXT:
             run.shapes[n, "input"] = [shape(None if secret(k) and v is None else "" if secret(k) else v, k) for k, v in given]
         up = run.at.get(parent) if parent is not None else None      # the caller, on the line that led here
-        run.add("start", id=n, parent=parent, from_line=up.f_lineno if up is not None else None, via=self._via(frame.f_back), file=self.files[code.co_filename], line=code.co_firstlineno, name=code.co_name, args=args)
+        run.add("start", id=n, parent=parent, from_line=up.f_lineno if up is not None else None, via=self._via(frame.f_back),
+                file=self.files[code.co_filename], line=code.co_firstlineno, name=code.co_name, args=args)
         return None
 
     def _via(self, frame) -> dict | None:
@@ -271,7 +230,8 @@ class Recorder:
         self._driver(func)
         if not self._mine(code):
             return self._library(func, arg0)
-        if type(func) is types.FunctionType and func.__code__.co_filename in self.files:      # the project's own function: followed by its own events
+        # the project's own function: followed by its own events
+        if type(func) is types.FunctionType and func.__code__.co_filename in self.files:
             return None
         if not (k := self._known(frame)):
             return None
@@ -288,9 +248,11 @@ class Recorder:
 
     def _driver(self, func) -> None:
         """`connect` of a database driver: the connection it returns has just been opened, so something was sent."""
-        if getattr(func, "__name__", None) != "connect" or (own := getattr(func, "__code__", None)) is None or own in self.opens or own.co_filename in self.files:
+        if (getattr(func, "__name__", None) != "connect" or (own := getattr(func, "__code__", None)) is None or own in self.opens
+            or own.co_filename in self.files):
             return
-        if hasattr(sys.modules.get(str(getattr(func, "__module__", "")).split(".")[0]), "apilevel"):      # what PEP 249 asks of every driver
+        # what PEP 249 asks of every driver
+        if hasattr(sys.modules.get(str(getattr(func, "__module__", "")).split(".")[0]), "apilevel"):
             self.opens.add(own)
             _mon.restart_events()
 
@@ -320,7 +282,8 @@ class Recorder:
                 self._place(run, n, line, time_, *p)
             return None
         conn = obj if callable(getattr(type(obj), "cursor", None)) else getattr(obj, "connection", None)
-        if len(run.inside) > 50 or any(c is conn and x[2] == n for _, c, x in list(run.inside.values())):      # the driver's own calls, inside the one already followed
+        # the driver's own calls, inside the one already followed
+        if len(run.inside) > 50 or any(c is conn and x[2] == n for _, c, x in list(run.inside.values())):
             return None
         own = getattr(func, "__code__", None)
         if own is not None and own.co_filename in self.files:
@@ -329,7 +292,8 @@ class Recorder:
         if s is None:
             return None
         before = network.sent(s)
-        if before is None and not name.startswith("execute"):      # a local socket does not count its bytes: only what surely sends
+        # a local socket does not count its bytes: only what surely sends
+        if before is None and not name.startswith("execute"):
             s.close()
             return None
         if own is not None and own not in self.watched:
@@ -411,7 +375,8 @@ class Recorder:
             if k := self._known(frame):
                 _step.set(k[2][1])
                 k[2][4] += 1
-                if k[2][4] == 1:                                  # from now on it waits for its reader: what follows is not parallel to it
+                # from now on it waits for its reader: what follows is not parallel to it
+                if k[2][4] == 1:
                     k[0].add("yield", id=k[2][0])
         return None
 
@@ -422,7 +387,7 @@ class Recorder:
             if frame in k[0].claims:
                 self._settle(k[0], frame)
             k[2][3][line] = k[2][3].get(line, 0) + 1
-            w, at = k[2][7], _statements(code.co_filename).get(line, (line, line))[0]
+            w, at = k[2][7], statements(code.co_filename).get(line, (line, line))[0]
             if w["at"] != at:                                     # the statement before is over: what its variables hold now
                 if w["at"] is not None:
                     self._note(k[0], frame, w)
@@ -435,7 +400,7 @@ class Recorder:
         if len(passes) >= PASSES or run.text >= MAX_TEXT:
             return
         now, entry = frame.f_locals, {}
-        for name in _names(frame.f_code).get(w["at"], ()):
+        for name in variables(frame.f_code).get(w["at"], ()):
             if name in now:
                 run.keep_hidden(name, now[name])
                 text = "•••" if secret(name) and now[name] else show(now[name])
@@ -466,9 +431,11 @@ class Recorder:
             w = step[7]
             if w["at"] is not None and "error" not in data:     # the last statement, the one that returned
                 self._note(run, frame, w)
-            spans = _statements(frame.f_code.co_filename)
-            run.add("end", id=step[0], ms=round(run.ms() - step[2], 2), lines=list(step[3]), items=step[4], vars=self._values(run, frame, step[6]),
-                    seen=w["seen"], texts=w["texts"], spans={a: spans.get(a, (a, a))[1] for a in w["seen"]}, caught=caught, **_lines_of(frame.f_code), **data)
+            spans = statements(frame.f_code.co_filename)
+            run.add("end", id=step[0], ms=round(run.ms() - step[2], 2), lines=list(step[3]), items=step[4],
+                    vars=self._values(run, frame, step[6]),
+                    seen=w["seen"], texts=w["texts"], spans={a: spans.get(a, (a, a))[1] for a in w["seen"]}, caught=caught,
+                    **lines_of(frame.f_code), **data)
 
     def _values(self, run, frame, before: dict) -> list[dict]:
         """Each variable of the function: its value when it started (None: not set yet) and when it ended."""
@@ -501,7 +468,8 @@ class Recorder:
 
     def _handled(self, frame, code, offset, exc):
         """Also told for `finally` and `with`: what is raised again afterwards is taken back by _unwind."""
-        if self._mine(code) and not isinstance(exc, (GeneratorExit, asyncio.CancelledError)) and (not isinstance(exc, _ENDS) or self._deeper(exc, code)) and (k := self._known(frame)) and len(k[2][5]) < 50:
+        if (self._mine(code) and not isinstance(exc, (GeneratorExit, asyncio.CancelledError))
+            and (not isinstance(exc, _ENDS) or self._deeper(exc, code)) and (k := self._known(frame)) and len(k[2][5]) < 50):
             k[2][5][id(exc)] = exc, frame.f_lineno
 
     def _deeper(self, exc, code) -> bool:
@@ -527,14 +495,16 @@ class Recorder:
         while tb:                                                  # the line of this function it came out of
             line, tb = tb.tb_lineno if tb.tb_frame.f_code is code else line, tb.tb_next
         run.error_of[id(exc)] = len(run.errors)
-        run.errors.append({"exception": mod + t.__qualname__, "message": hide(error_text(exc))[:2000], "code": status if type(status) is int else None, "statement": _statement(code, line),
+        run.errors.append({"exception": mod + t.__qualname__, "message": hide(error_text(exc))[:2000],
+                           "code": status if type(status) is int else None, "statement": statement(code, line),
                            "line": line, "raised": step, "caught": None, "escaped": False, "crossed": []})
         return run.errors[-1]
 
     def _unwind(self, frame, code, offset, exc):
         if self._mine(code):
             k = self._known(frame)
-            if not k or isinstance(exc, GeneratorExit) or isinstance(exc, _ENDS) and code.co_name in ("__next__", "__anext__"):      # the reader stopped reading, or there is nothing more to read
+            # the reader stopped reading, or there is nothing more to read
+            if not k or isinstance(exc, GeneratorExit) or isinstance(exc, _ENDS) and code.co_name in ("__next__", "__anext__"):
                 return self._finish(k)
             run, step = k[0], k[2]
             step[5].pop(id(exc), None)
@@ -545,55 +515,6 @@ class Recorder:
         else:
             self._left(frame, code)
         return None
-
-
-@functools.lru_cache(500)
-def _statements(filename: str) -> dict[int, tuple[int, int]]:
-    """Each line of a file -> (first, last) line of the statement it belongs to. A block (if, for, with, def...) counts by its header only."""
-    try:
-        tree = ast.parse("".join(linecache.getlines(filename)))
-    except (SyntaxError, ValueError):
-        return {}
-    out = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.stmt):
-            body = [x for f in ("body", "orelse", "finalbody", "handlers", "cases") for x in (getattr(node, f, None) or []) if hasattr(x, "lineno")]
-            a = node.lineno
-            b = min(x.lineno for x in body) - 1 if body else (node.end_lineno or a)
-            for line in range(a, max(a, b) + 1):
-                if line not in out or out[line][0] < a:       # the innermost statement owns the line
-                    out[line] = (a, max(a, b))
-    return out
-
-
-@functools.lru_cache(2000)
-def _lines_of(code) -> dict:
-    """own: the lines whose code is this function's, not a function written inside it; head: last line of its `def`, parameters included."""
-    spans, first = _statements(code.co_filename), code.co_firstlineno
-    head = next((spans[n][1] for n in range(first, first + 60) if n in spans and spans[n][0] >= first), first)
-    return {"own": sorted({n for _, _, n in code.co_lines() if n}), "head": head}
-
-
-@functools.lru_cache(2000)
-def _names(code) -> dict[int, tuple[str, ...]]:
-    """First line of each statement -> the variables of the function it reads or writes."""
-    spans, out = _statements(code.co_filename), {}
-    for ins in dis.get_instructions(code):
-        if ("FAST" in ins.opname or "DEREF" in ins.opname) and ins.positions and ins.positions.lineno:
-            at = spans.get(ins.positions.lineno, (ins.positions.lineno,))[0]
-            for name in ins.argval if isinstance(ins.argval, tuple) else (ins.argval,):
-                if isinstance(name, str) and name != "__class__":
-                    out.setdefault(at, {})[name] = None
-    return {k: tuple(v) for k, v in out.items()}
-
-
-@functools.lru_cache(2000)
-def _statement(code, line: int) -> str:
-    """The statement on a line, without layout: it tells two `raise` of a function apart and stays the same when the code moves."""
-    a, b = _statements(code.co_filename).get(line, (line, line))      # the innermost statement: in a `try`, the line that raised, not the whole block
-    if b - a > 12:
-        a = b = line
-    return hide(re.sub(r"\s+", " ", "".join(linecache.getlines(code.co_filename)[a - 1:b])).strip()[:300])
 
 
 def error_text(exc: BaseException) -> str:

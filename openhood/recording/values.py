@@ -11,7 +11,8 @@ import uuid
 from itertools import islice
 from pathlib import PurePath
 
-TEXT, ITEMS, DEPTH, TOTAL = 2000, 20, 6, 8000                   # characters of one text, items of one list, nesting, characters in all
+# characters of one text, items of one list, nesting, characters in all
+TEXT, ITEMS, DEPTH, TOTAL = 2000, 20, 6, 8000
 _NAMES = re.compile(r"password|passwd|pwd|passphrase|secret(?!ar)|credential|apikey|authorization|cookie|(private|access|stripe|signing|encryption)key|signature|jwt|ssn$|cardnumber|^cvv|^cvc|^dsn$|databaseurl|connectionstring|sessionid|(^|[a-z])token$|^otp$|^pin$")
 _HIDE = [(re.compile(p, re.S), r) for p, r in (
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)", "•••"),
@@ -47,7 +48,8 @@ def hide_data(v):
 def show(value) -> str:
     try:
         out = hide(_show(value, 0, "", frozenset()))
-    except Exception as e:                                         # an int too long to print: the project's function must not see it
+    # an int too long to print: the project's function must not see it
+    except Exception as e:
         return f"<{type(value).__name__}: {type(e).__name__}>"
     return out if len(out) <= TOTAL else out[:TOTAL] + f"… +{len(out) - TOTAL:,} characters"
 
@@ -97,7 +99,8 @@ def _show(v, depth: int, pad: str, above: frozenset) -> str:
 
     def pair(k, x, sep: str) -> str:
         masked = secret(k) and x not in (None, "", b"")
-        return f"{k if sep == '=' else _show(k, DEPTH, inner, above)}{sep}" + ("•••" if masked else _show(x, depth + 1, inner, above))
+        return f"{k if sep == '=' else _show(k, DEPTH, inner, above)}{sep}" + ("•••" if masked
+                else _show(x, depth + 1, inner, above))
 
     if isinstance(v, dict):
         items = list(dict.items(v))
@@ -113,5 +116,6 @@ def _show(v, depth: int, pad: str, above: frozenset) -> str:
     fields = _fields(v) if data else None                       # other objects (clients, sessions...) by their class only
     if fields is None:
         return f"<{name}>"
-    items = [(k, x) for k, x in fields.items() if x is not None and not (isinstance(x, (dict, list)) and not x)]      # what is set
+    # what is set
+    items = [(k, x) for k, x in fields.items() if x is not None and not (isinstance(x, (dict, list)) and not x)]
     return block(f"{name}(", [pair(k, x, "=") for k, x in items[:ITEMS * 2]], ")", max(0, len(items) - ITEMS * 2))

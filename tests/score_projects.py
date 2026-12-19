@@ -16,9 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from openhood.core import analyse                       # noqa: E402
+from openhood.analysis.graph import analyse                       # noqa: E402
 from openhood.frameworks.fastapi import routes          # noqa: E402
-from openhood.model import build                        # noqa: E402
+from openhood.analysis.model import build                        # noqa: E402
 
 PROJECTS = ROOT / "test_projects"
 # what index.html draws (ITEM) and the links it follows (FLOW)

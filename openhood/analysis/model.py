@@ -22,7 +22,7 @@ import sys
 import tokenize
 from pathlib import Path
 
-from .core import find_python_files, module_name
+from .graph import find_python_files, module_name
 
 MAX_TEXT = 120
 _SCOPES = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda, ast.GeneratorExp)

@@ -9,9 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .runs import _is_test_file
+from ..analysis.commands import _is_test_file
 
 STATIC = Path(__file__).parent / "static"
+PAGE = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
+        "/page.js": ("page.js", "text/javascript")}
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 WAIT = """<!DOCTYPE html><meta charset="utf-8"><title>openhood</title>{refresh}<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0c0c0e;color:#e8e8ea;font:15px/1.6 -apple-system,sans-serif">
 <div style="max-width:720px;padding:24px">{text}</div>"""
@@ -36,7 +38,7 @@ class Site:
 
     def get_facts(self) -> bytes:                                 # facts per function, class and variable
         if self.facts is None:
-            from .facts import build
+            from ..analysis.facts import build
             self.facts = json.dumps(build(self.root, self._sources[1], self._sources[0])).encode()
         return self.facts
 
@@ -78,11 +80,15 @@ def _handler(site: Site, host: str):
             if not site.ready:
                 from html import escape
                 text = f"The code could not be analysed.<pre style='white-space:pre-wrap;color:#f87171'>{escape(site.failed)}</pre>" if site.failed else "Reading the code…"
-                return self._send(WAIT.format(text=text, refresh="" if site.failed else '<meta http-equiv="refresh" content="1">').encode(), "text/html; charset=utf-8", 503 if u.path != "/" else 200)
-            if u.path in ("/", "/index.html"):
-                return self._send((STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+                return self._send(WAIT.format(text=text,
+                                              refresh="" if site.failed else '<meta http-equiv="refresh" content="1">').encode(),
+                                              "text/html; charset=utf-8", 503 if u.path != "/" else 200)
+            if u.path in PAGE:
+                name, kind = PAGE[u.path]
+                return self._send((STATIC / name).read_bytes(), f"{kind}; charset=utf-8")
             if u.path == "/api/source":
-                return self._send((site.root / q["file"]).read_bytes(), "text/plain; charset=utf-8") if q.get("file") in site.files else self._send(b"not found", "text/plain", 404)
+                return (self._send((site.root / q["file"]).read_bytes(), "text/plain; charset=utf-8")
+                        if q.get("file") in site.files else self._send(b"not found", "text/plain", 404))
             if u.path in ("/api/graph", "/api/routes", "/api/model"):
                 return self._send({"/api/graph": site.graph, "/api/routes": site.api, "/api/model": site.model}[u.path])
             if u.path == "/api/facts":
@@ -94,13 +100,15 @@ def _handler(site: Site, host: str):
             if u.path == "/api/runs" and site.live and site.live.store:
                 n = {k: int(q[k]) for k in ("before", "after", "route") if q.get(k, "").isdigit()}
                 return self._json(site.live.store.list(only=q.get("only", ""), **n))
-            if u.path == "/api/saved" and site.live and site.live.store and q.get("id", "").isdigit() and (found := site.live.store.one(int(q["id"]))):
+            if (u.path == "/api/saved" and site.live and site.live.store and q.get("id", "").isdigit()
+                and (found := site.live.store.one(int(q["id"])))):
                 return self._json(found)
             if u.path == "/api/overview" and site.live and site.live.store:
                 return self._json(site.live.store.overview())
             if u.path == "/api/known" and site.live and site.live.store:
                 return self._json(site.live.store.known(int(q["route"]) if q.get("route", "").isdigit() else 0))
-            if u.path == "/api/function" and site.live and site.live.store and q.get("id", "").isdigit() and (found := site.live.store.function(int(q["id"]), int(q["route"]) if q.get("route", "").isdigit() else 0)):
+            if (u.path == "/api/function" and site.live and site.live.store and q.get("id", "").isdigit()
+                and (found := site.live.store.function(int(q["id"]), int(q["route"]) if q.get("route", "").isdigit() else 0))):
                 return self._json(found)
             self._send(b"not found", "text/plain", 404)
 

@@ -9,11 +9,15 @@ import ast
 import re
 
 SURE = "sure"                                                    # said somewhere else: a class of a library, an alias
-_LIST = {"list", "List", "set", "Set", "frozenset", "FrozenSet", "tuple", "Tuple", "Sequence", "MutableSequence", "Iterable", "Collection", "AbstractSet", "deque"}
+_LIST = {"list", "List", "set", "Set", "frozenset", "FrozenSet", "tuple", "Tuple", "Sequence", "MutableSequence", "Iterable",
+         "Collection", "AbstractSet", "deque"}
 _DICT = {"dict", "Dict", "Mapping", "MutableMapping", "defaultdict", "OrderedDict"}
 _SAME = {"Annotated", "Required", "NotRequired", "ReadOnly", "Final", "ClassVar"}
-_PLAIN = {"str": {"str"}, "int": {"int"}, "float": {"float", "int"}, "complex": {"complex", "float", "int"}, "bool": {"bool"}, "bytes": {"bytes"}}
-_ROOTS = {"BaseModel", "TypedDict", "Enum", "str", "int", "Protocol", "ABC", "Generic", "object", "NamedTuple", "StrEnum", "IntEnum"}      # bases that add no field
+_PLAIN = {"str": {"str"}, "int": {"int"}, "float": {"float", "int"}, "complex": {"complex", "float", "int"}, "bool": {"bool"},
+          "bytes": {"bytes"}}
+# bases that add no field
+_ROOTS = {"BaseModel", "TypedDict", "Enum", "str", "int", "Protocol", "ABC", "Generic", "object", "NamedTuple", "StrEnum",
+          "IntEnum"}
 _STEP = re.compile(r"\.([^.\[\]{}<>]+)|(\[\])|(\{\})|<([^<>]+)>")
 
 
@@ -43,14 +47,16 @@ def types_of(node) -> list:
         if name in _SAME:
             return types_of(_args(node)[0])
         if name == "Literal":
-            return [ast.Name(type(a.value).__name__) if isinstance(a, ast.Constant) and a.value is not None else a for a in _args(node)]
+            return [ast.Name(type(a.value).__name__) if isinstance(a, ast.Constant) and a.value is not None else a
+                    for a in _args(node)]
     return [] if node is None or _name(node) in ("Any", "object") else [node]
 
 
 class Declared:
     def __init__(self):
         self.classes: dict[str, tuple[dict, list]] = {}          # name -> (its fields, its bases)
-        self.functions: dict[tuple[str, str, int], tuple[dict, list]] = {}      # (file, name, nth) -> (its arguments, what it returns)
+        # (file, name, nth) -> (its arguments, what it returns)
+        self.functions: dict[tuple[str, str, int], tuple[dict, list]] = {}
 
     def read(self, file: str, tree) -> None:
         seen: dict[str, int] = {}
@@ -61,14 +67,20 @@ class Declared:
                     q, a = pre + c.name, c.args
                     seen[q] = seen.get(q, 0) + 1
                     plain = [*a.posonlyargs, *a.args]
-                    default = dict(zip([x.arg for x in plain][len(plain) - len(a.defaults):], a.defaults)) | {x.arg: d for x, d in zip(a.kwonlyargs, a.kw_defaults) if d}
-                    self.functions[file, q, seen[q]] = {x.arg: self._with(x.annotation, default.get(x.arg)) for x in [*plain, *a.kwonlyargs]}, types_of(c.returns)
+                    default = dict(zip([x.arg for x in plain][len(plain) - len(a.defaults):], a.defaults)) | {x.arg: d
+                            for x, d in zip(a.kwonlyargs, a.kw_defaults) if d}
+                    self.functions[file, q, seen[q]] = {x.arg: self._with(x.annotation, default.get(x.arg))
+                                                        for x in [*plain, *a.kwonlyargs]}, types_of(c.returns)
                     walk(c, f"{q}.<locals>.")
                 elif isinstance(c, ast.ClassDef):
-                    fields = {x.target.id: self._with(x.annotation, x.value) for x in c.body if isinstance(x, ast.AnnAssign) and isinstance(x.target, ast.Name)}
+                    fields = {x.target.id: self._with(x.annotation, x.value) for x in c.body if isinstance(x, ast.AnnAssign)
+                              and isinstance(x.target, ast.Name)}
                     for k in {c.name, (pre + c.name).replace("<locals>.", "")}:
                         old = self.classes.get(k, ({}, []))      # two classes of one name: what either says
-                        self.classes[k] = {n: old[0].get(n, []) + fields.get(n, []) for n in {**old[0], **fields}}, old[1] + [_name(b.value if isinstance(b, ast.Subscript) else b) for b in c.bases]
+                        self.classes[k] = {n: old[0].get(n, []) + fields.get(n, [])
+                                           for n in {**old[0],
+                                                     **fields}}, old[1] + [_name(b.value if isinstance(b, ast.Subscript) else b)
+                                                             for b in c.bases]
                     walk(c, f"{pre}{c.name}.")
                 else:
                     walk(c, pre)
@@ -83,7 +95,8 @@ class Declared:
         if cls not in self.classes:
             return [] if cls in _ROOTS else [SURE]
         fields, bases = self.classes[cls]
-        return fields[name] if name in fields else [x for b in bases if b not in above for x in self._field(b, name, (*above, cls))]
+        return fields[name] if name in fields else [x for b in bases if b not in above
+                                                    for x in self._field(b, name, (*above, cls))]
 
     def _into(self, t, step) -> list:
         """The types of what is inside a value of type `t`."""
@@ -96,7 +109,8 @@ class Declared:
         if own in _LIST | _DICT | set(_PLAIN) or isinstance(t, ast.Constant):
             if not isinstance(t, ast.Subscript):
                 return []
-            return [x for a in _args(t) for x in types_of(a)] if own in _LIST and items else types_of(_args(t)[-1]) if own in _DICT and not items else []
+            return ([x for a in _args(t) for x in types_of(a)] if own in _LIST and items else types_of(_args(t)[-1])
+                    if own in _DICT and not items else [])
         if name:
             return self._field(own, name)
         return [] if own in self.classes else [SURE]
@@ -126,4 +140,5 @@ class Declared:
             return data
         if own == type.rsplit(".", 1)[-1] or own == "Callable":
             return True
-        return data if own in self.classes else type != "null" and (data or type.islower())      # an alias: only its own class could say more
+        # an alias: only its own class could say more
+        return data if own in self.classes else type != "null" and (data or type.islower())

@@ -26,13 +26,15 @@ How to read a result:
 | 2026-12-19 | C, workers and servers | `e85e4d8` | 179 pass, 6 fail, 14 unspecified: 3 causes, see 6 |
 | 2026-12-19 | C, real AI backends | `e85e4d8` | 565 pass, 34 fail, 22 unspecified: 6 causes, see 6 |
 | 2026-12-19 | C, dashboard in a browser | `e85e4d8` | 236 pass, 55 fail, 4 unspecified: 16 causes, see 6 |
-| 2026-12-19 | A5 | fixes of section 6, not committed yet | 117 pass, 4 fail (the same 4, see 5). 3,533 of 3,533 external calls found, 0 wrong |
+| 2026-12-19 | A5 | fixes of section 6 (`753ba2f`) | 117 pass, 4 fail (the same 4, see 5). 3,533 of 3,533 external calls found, 0 wrong |
 | 2026-12-19 | B3 lifecycle / browser | same | 78 pass, 0 fail / 33 pass, 2 fail (the same 2, see 5), 1 inconclusive |
 | 2026-12-19 | C2, AI SDKs | same | **1919 pass, 0 fail**, 2 unspecified |
 | 2026-12-19 | C2, databases | same | **311 pass, 0 fail**, 4 unspecified |
 | 2026-12-19 | C2, workers and servers | same | **185 pass, 0 fail**, 13 unspecified |
 | 2026-12-19 | C2, real AI backends | same | 592 pass, 7 fail (all 6.14, a choice), 22 unspecified |
 | 2026-12-19 | C2, dashboard in a browser | same | 287 pass, 4 fail (none is a bug, see 5), 4 unspecified |
+| 2026-12-19 | D, slowdown and memory | `753ba2f` | 19 pass, 11 fail, 73 unspecified: 3 causes, see 8 |
+| 2026-12-20 | All sets again | reorganised code, see 9 | the same counts as A5, B3 and C2, set by set |
 
 The tests were not changed between runs of the same set.
 
@@ -359,6 +361,44 @@ The smallest app showed 11 of them 3 times out of 3, and none after the fixes. H
 | Real Redis server, `asyncpg`, `psycopg_pool`, SQLAlchemy async | not installed here |
 | HTTPS, reverse proxy, Docker, connections open for hours | not tested |
 | Firefox, Safari, touch | not tested |
-| Slowdown added to the app, memory over time | next, alone |
 | Real model providers (HTTPS, HTTP/2) | not planned: it costs money |
 | Linux, Windows, Python 3.13 and later | not tested |
+
+---
+
+## 8. Found by set D: slowdown and memory
+
+Apple M4 Pro, Python 3.12, uvicorn, one worker. Medians. No limit is documented, so a cost is not a failure. Light work was running on the same machine during
+part of this set, so the times are approximate; the rows marked * were measured again on a quiet machine.
+
+| Request | Without | With |
+|---|---|---|
+| no function call * | 0.29 ms | 0.6 to 0.7 ms |
+| 100 calls * | 0.37 ms | 2.7 ms |
+| 1,000 calls * | 1.1 ms | 20 ms |
+| 10,000 calls | 4.2 ms | 148 ms |
+| one loop of 1,000,000 passes | 37 ms | 1,022 ms |
+| 50 ms wait and 3 calls | 53 ms | 56 ms |
+| 10 at once, 100 calls | 4,399 requests/s | 284 requests/s |
+
+- The limits (20 passes of a loop, 5,000 functions) cap what is kept, not the time.
+- Memory: 54 MB without, 87 MB with, flat over 24,000 light requests. A run of 5,000 calls takes about 20 MB until it is saved: 100 of them reached 2.0 GB, then it came back down.
+- Each start reads the code in another process: 1.4 s of CPU for 1 file, 15 s for 300 files.
+
+| | Example | State |
+|---|---|---|
+| **8.1 Runs not saved under fast traffic** | 1,500 requests in a row at 1,950/s: about 1,092 saved. Nothing lost at 700/s; 7,771 of 8,000 at 1,000/s | open. At most 1,000 runs wait to be written. The Overview says how many were lost; the terminal does not |
+| **8.2 Runs lost when the app stops while many wait** | 40 requests of 5,000 calls, then stop: 28 saved | open. Writing goes on for 3 s at most after a stop |
+| **8.3 README against itself** | "every call from any client is saved" and "only during a run started from the dashboard" | fixed: the second was wrong |
+
+## 9. The code reorganised
+
+Files moved into `analysis/`, `recording/`, `storage/`, `dashboard/`; two functions of 710 and 324 lines became the classes `Swagger` and `Routes`. Behaviour must not change:
+- the 288 routes of 52 projects and their documentation are identical before and after;
+- all sets give the same counts;
+- same speed: 1,000 calls, 19.74 ms before and 19.75 ms after.
+
+**Found on the way:** reading the same code twice can give a few different "uses" links. Example: `test_projects/33_streaming_generators`, 8 readings by the old code,
+4 different results; `__exit__` uses `seconds` in some and not in others. It comes from Jedi, and it was there before. Open.
+
+**9.1** The cards of the Map panel touched the line under its title: 0 px, now 14 px.

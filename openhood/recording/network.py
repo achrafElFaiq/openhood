@@ -25,7 +25,8 @@ NAMES: dict[str, str] = {}                                       # address -> th
 _here = threading.local()
 SERVING: set[int] = set()                                        # the app's own ports: an answer to its visitor is not a call
 _note = None                                                     # (host, port, connection) -> None, set by the recorder
-_data = None                                                     # ("out" or "in", which connection, bytes) -> None: what Python code sends and receives
+# ("out" or "in", which connection, bytes) -> None: what Python code sends and receives
+_data = None
 _ready = False
 
 
@@ -101,7 +102,8 @@ def _give(way: str, obj, data) -> None:
         if _tls(data) and not isinstance(obj, ssl.SSLSocket):
             return
         ends = _ends(obj)                                          # a number alone is given again to the next connection
-        if not ends or not _place(ends[1]) or isinstance(ends[0], tuple) and ends[0][1] in SERVING:      # the pair an event loop wakes itself with; a visitor
+        # the pair an event loop wakes itself with; a visitor
+        if not ends or not _place(ends[1]) or isinstance(ends[0], tuple) and ends[0][1] in SERVING:
             return
         key = "s", obj.fileno(), ends
     _data(way, key, data)
@@ -203,7 +205,8 @@ def install(note, data=None) -> None:
     _wrap(socket.socket, "sendto", lambda s, a: _seen(a[-1]))
     for name in ("send", "sendall", "write"):
         _wrap(ssl.SSLSocket, name, lambda s, a: (_sends(_ends(s)), _give("out", s, a[0] if a else b"")))
-    _wrap(ssl.SSLObject, "write", lambda s, a: _give("out", s, a[0] if a else b""))      # asyncio encrypts here: the words before they are encrypted
+    # asyncio encrypts here: the words before they are encrypted
+    _wrap(ssl.SSLObject, "write", lambda s, a: _give("out", s, a[0] if a else b""))
     for cls in (socket.socket, ssl.SSLSocket):
         _after(cls, "recv", lambda s, a, out: _give("in", s, out))
         _after(cls, "recv_into", lambda s, a, out: _give("in", s, _filled(a, out)))
@@ -213,7 +216,8 @@ def install(note, data=None) -> None:
     if uv := sys.modules.get("uvloop"):
         loops.append(uv.Loop)
         _names(uv.Loop, "getaddrinfo", lambda a, out: [_name(a[0], x[4][0]) for x in out])
-        _names(uv.Loop, "create_connection", lambda a, out: _name(a[1], out[0].get_extra_info("peername")[0]) if len(a) > 1 else None)
+        _names(uv.Loop, "create_connection", lambda a, out: _name(a[1], out[0].get_extra_info("peername")[0]) if len(a) > 1
+               else None)
         _wrap(uv.Loop, "create_connection", lambda s, a: _seen((a[1], a[2])) if len(a) > 2 and a[1] else None)
     for loop in loops:
         for name in ("add_reader", "add_writer"):
@@ -253,7 +257,8 @@ def kind(t) -> str | None:
         can = lambda *names: all(callable(getattr(t, n, None)) for n in names)      # noqa: E731
         if len(_KINDS) > 5000:
             _KINDS.clear()
-        _KINDS[t] = "db" if can("execute", "fetchone") or can("cursor", "commit") else "loop" if (t.__module__ or "").startswith("uvloop.") and can("write", "get_extra_info") else None
+        _KINDS[t] = ("db" if can("execute", "fetchone") or can("cursor", "commit") else "loop"
+                     if (t.__module__ or "").startswith("uvloop.") and can("write", "get_extra_info") else None)
     return _KINDS[t]
 
 
@@ -286,7 +291,8 @@ def held(obj, kind=None):
             fd = obj
         elif callable(getattr(t, "fileno", None)):
             fd = obj.fileno()
-        elif callable(getattr(t, "execute", None)) and callable(getattr(t, "fetchone", None)):      # about this cursor, not its class: one still being made has no connection yet
+        # about this cursor, not its class: one still being made has no connection yet
+        elif callable(getattr(t, "execute", None)) and callable(getattr(t, "fetchone", None)):
             c = getattr(obj, "connection", None)
             if not callable(getattr(type(c), "fileno", None)):
                 return None
@@ -303,7 +309,8 @@ def held(obj, kind=None):
     if s is None:
         return None
     try:
-        if s.family in (socket.AF_INET, socket.AF_INET6, socket.AF_UNIX) and s.type & socket.SOCK_STREAM and _peer(s) and not (s.family != socket.AF_UNIX and s.getsockname()[1] in SERVING):
+        if (s.family in (socket.AF_INET, socket.AF_INET6, socket.AF_UNIX) and s.type & socket.SOCK_STREAM and _peer(s)
+            and not (s.family != socket.AF_UNIX and s.getsockname()[1] in SERVING)):
             return s
     except OSError:
         pass
@@ -359,7 +366,7 @@ _HIDDEN = {"authorization", "proxy-authorization", "cookie", "set-cookie"}
 
 def readable(raw: bytes, limit: int = 256_000) -> str:
     """HTTP: its first line, its headers (secrets hidden) and its body, unzipped and laid out when it is JSON. Other text as it is."""
-    from .show import hide, secret
+    from .values import hide, secret
     if not raw:
         return ""
     head, sep, body = raw.partition(b"\r\n\r\n")
@@ -374,7 +381,8 @@ def readable(raw: bytes, limit: int = 256_000) -> str:
                 body = zlib.decompressobj(47).decompress(body, 4 * limit)      # its end may not have been kept
             except zlib.error:
                 pass
-        shown = [lines[0]] + [f"{k.strip()}: {'•••' if k.strip().lower() in _HIDDEN or secret(k) else v.strip()}" for k, _, v in fields]
+        shown = [lines[0]] + [f"{k.strip()}: {'•••' if k.strip().lower() in _HIDDEN or secret(k) else v.strip()}"
+                              for k, _, v in fields]
         text = "\n".join(shown) + "\n\n" + _body(body)
     else:
         text = _body(_login(raw))

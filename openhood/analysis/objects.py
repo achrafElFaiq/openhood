@@ -21,7 +21,7 @@ import typing
 from collections import defaultdict, deque
 from pathlib import Path
 
-from .core import _args, _text, runs_it
+from .graph import _args, _text, runs_it
 
 MANY = 60                # candidates kept for one expression
 INSTANCES = 20           # objects kept per class
@@ -30,7 +30,8 @@ DEPTH = 14               # nested lookups for one expression
 
 _DEF = (ast.FunctionDef, ast.AsyncFunctionDef)
 _PLAIN = (str, bytes, int, float, bool, complex, type(None))
-_QUIET = {"logging", "asyncio", "threading", "concurrent", "_thread", "_asyncio", "weakref", "contextvars", "_contextvars", "builtins", "typing", "re"}
+_QUIET = {"logging", "asyncio", "threading", "concurrent", "_thread", "_asyncio", "weakref", "contextvars", "_contextvars",
+          "builtins", "typing", "re"}
 
 
 def _mro(cls) -> tuple:
@@ -65,10 +66,13 @@ def _fields(o) -> dict:
     return out
 
 
-_OPS = {ast.Add: "add", ast.Sub: "sub", ast.Mult: "mul", ast.Div: "truediv", ast.FloorDiv: "floordiv", ast.Mod: "mod", ast.Pow: "pow", ast.MatMult: "matmul",
+_OPS = {ast.Add: "add", ast.Sub: "sub", ast.Mult: "mul", ast.Div: "truediv", ast.FloorDiv: "floordiv", ast.Mod: "mod",
+        ast.Pow: "pow", ast.MatMult: "matmul",
         ast.BitOr: "or", ast.BitAnd: "and", ast.BitXor: "xor", ast.LShift: "lshift", ast.RShift: "rshift"}
-_CMP = {ast.Lt: ("lt", "gt"), ast.Gt: ("gt", "lt"), ast.LtE: ("le", "ge"), ast.GtE: ("ge", "le"), ast.Eq: ("eq", "eq"), ast.NotEq: ("ne", "ne")}
-_BUILTIN = {"len": "len", "str": "str", "repr": "repr", "bool": "bool", "int": "int", "float": "float", "hash": "hash", "abs": "abs", "next": "next", "reversed": "reversed", "round": "round"}
+_CMP = {ast.Lt: ("lt", "gt"), ast.Gt: ("gt", "lt"), ast.LtE: ("le", "ge"), ast.GtE: ("ge", "le"), ast.Eq: ("eq", "eq"),
+        ast.NotEq: ("ne", "ne")}
+_BUILTIN = {"len": "len", "str": "str", "repr": "repr", "bool": "bool", "int": "int", "float": "float", "hash": "hash",
+            "abs": "abs", "next": "next", "reversed": "reversed", "round": "round"}
 _EACH = {"iter", "list", "tuple", "set", "frozenset", "dict", "sum", "min", "max", "sorted", "any", "all", "enumerate", "zip"}
 
 
@@ -121,7 +125,8 @@ class _Fn:
         self.sets: dict[str, list] = defaultdict(list)           # self.name = expression
         a = node.args
         self.params = [x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, *filter(None, (a.vararg, a.kwarg)))]
-        self.defaults = dict(zip([x.arg for x in (*a.posonlyargs, *a.args)][::-1], a.defaults[::-1])) | {x.arg: v for x, v in zip(a.kwonlyargs, a.kw_defaults) if v}
+        self.defaults = dict(zip([x.arg for x in (*a.posonlyargs, *a.args)][::-1], a.defaults[::-1])) | {x.arg: v
+                for x, v in zip(a.kwonlyargs, a.kw_defaults) if v}
         self.notes = {x.arg: x.annotation for x in (*a.posonlyargs, *a.args, *a.kwonlyargs) if x.annotation}
         self.outer: set[str] = set()             # global / nonlocal
         for p in self.params:
@@ -155,7 +160,8 @@ class _Fn:
             self.hidden.append((x.iter, x.iter.lineno, ("__aiter__", "__anext__") if later else ("__iter__", "__next__")))
         elif isinstance(x, (ast.With, ast.AsyncWith)):
             for i in x.items:
-                self.hidden.append((i.context_expr, i.context_expr.lineno, ("__aenter__", "__aexit__") if isinstance(x, ast.AsyncWith) else ("__enter__", "__exit__")))
+                self.hidden.append((i.context_expr, i.context_expr.lineno,
+                                    ("__aenter__", "__aexit__") if isinstance(x, ast.AsyncWith) else ("__enter__", "__exit__")))
                 if i.optional_vars is not None:
                     self._bind(i.optional_vars, "with", i.context_expr)
         elif isinstance(x, ast.ExceptHandler) and x.name:
@@ -178,7 +184,8 @@ class _Fn:
     def _bind(self, t, how, value, at=None) -> None:
         if isinstance(t, ast.Name):
             self.binds[t.id].append((how, value) if at is None else ("at", (how, value, at)))
-        elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and self.params and t.value.id == self.params[0] and at is None and how in ("is", "type"):
+        elif (isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and self.params and t.value.id == self.params[0]
+              and at is None and how in ("is", "type")):
             self.sets[t.attr].append((how, value))
         elif isinstance(t, (ast.Tuple, ast.List)):
             for i, e in enumerate(t.elts):
@@ -228,7 +235,8 @@ class Memory:
             self.tops[file] = _Fn(None, ast.parse("def _(): pass").body[0], file, None, None)
             for x in ast.walk(tree):
                 if isinstance(x, ast.ClassDef):
-                    self.written[file, x.name] |= {s.target.id: s.annotation for s in x.body if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)}
+                    self.written[file, x.name] |= {s.target.id: s.annotation for s in x.body if isinstance(s, ast.AnnAssign)
+                                                   and isinstance(s.target, ast.Name)}
                 elif isinstance(x, ast.Lambda):
                     self.lambdas[file, x.lineno].append(x)
 
@@ -259,7 +267,8 @@ class Memory:
                 f = self.plain(v)
                 if type(f) is types.FunctionType and (nid := self.node_of(f)):
                     self.owners[nid].append(c)
-        self.props = {k for c in self.classes for k, v in list(vars(c).items()) if type(v) in (property, functools.cached_property)}
+        self.props = {k for c in self.classes for k, v in list(vars(c).items())
+                      if type(v) in (property, functools.cached_property)}
         self.instances: dict[type, list] = defaultdict(list)
         wanted: dict[type, list] = {}                                     # a type -> its project classes
         count: dict[type, int] = defaultdict(int)
@@ -278,7 +287,7 @@ class Memory:
         self.starts: set[str] = set()                             # what the routes run first
         if self.app is None:
             return
-        from .frameworks.live import _walk
+        from ..frameworks.served import _walk
         todo = [d for r, _ in _walk(self.app.routes) if (d := getattr(r, "dependant", None))]
         seen = set()
         while todo:
@@ -308,7 +317,9 @@ class Memory:
                 v = v.fget
             elif type(v) is functools.cached_property:
                 v = v.func
-            elif type(v) not in (type, types.ModuleType) and not isinstance(v, type) and (w := _fields(v).get("__wrapped__") if type(v) is not types.FunctionType else v.__dict__.get("__wrapped__")):
+            elif (type(v) not in (type, types.ModuleType) and not isinstance(v, type)
+                  and (w := _fields(v).get("__wrapped__") if type(v) is not types.FunctionType
+                       else v.__dict__.get("__wrapped__"))):
                 v = w
             else:
                 return v
@@ -316,7 +327,9 @@ class Memory:
 
     def node_of(self, fn) -> str | None:
         c = getattr(fn, "__code__", None) if type(fn) is types.FunctionType else None
-        return next((i for line, i in self.defs.get((c.co_filename, c.co_name), []) if line >= c.co_firstlineno), None) if c else None      # the first line includes decorators
+        # the first line includes decorators
+        return (next((i for line, i in self.defs.get((c.co_filename, c.co_name), []) if line >= c.co_firstlineno), None) if c
+                else None)
 
     def class_node(self, cls) -> str | None:
         f = vars(sys.modules.get(_module(cls)) or types).get("__file__")
@@ -421,11 +434,13 @@ class Memory:
                     yield v
             elif how == "at":
                 how2, value, i = x
-                if how2 == "in" and isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "enumerate" and value.args:
+                if (how2 == "in" and isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+                    and value.func.id == "enumerate" and value.args):
                     if i == 1:
                         for v in self.look(value.args[0], f, me, d):
                             yield from self.items(v)
-                elif how2 == "in" and isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute) and value.func.attr == "items":
+                elif (how2 == "in" and isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
+                      and value.func.attr == "items"):
                     if i == 1:
                         for v in self.look(value.func.value, f, me, d):
                             yield from self.items(v, values=True)
@@ -504,7 +519,8 @@ class Memory:
                 if arg is None and 0 <= i < len(call.args) and not any(isinstance(a, ast.Starred) for a in call.args[:i + 1]):
                     arg = call.args[i]
                 if arg is not None and not isinstance(arg, ast.Constant):
-                    out += [v for v in self.look(arg, caller, None, d) if v[0] in ("new", "request", "held") or (v[0] == "obj" and type(v[1]) not in (*_PLAIN, types.FunctionType, types.MethodType))]
+                    out += [v for v in self.look(arg, caller, None, d) if v[0] in ("new", "request", "held")
+                            or (v[0] == "obj" and type(v[1]) not in (*_PLAIN, types.FunctionType, types.MethodType))]
             self._passed[key] = out[:MANY]
         yield from self._passed[key]
 
@@ -521,7 +537,8 @@ class Memory:
         found = []
         for nid, fn in self.fns.items():
             for c in fn.calls:
-                ids = {i + ".__init__" if f"{i}.__init__" in self.fns else i for v in self.look(c.func, fn) for i in self.targets(v)}
+                ids = {i + ".__init__" if f"{i}.__init__" in self.fns else i for v in self.look(c.func, fn)
+                       for i in self.targets(v)}
                 found += [(i, fn, c) for i in ids | set(at.get((nid, c.lineno, _text(c.func)), [])) if i in self.fns]
         for i, fn, c in found:
             f = self.fns[i]
@@ -536,7 +553,8 @@ class Memory:
             elif name == "state":
                 yield ("held", self.state)
             return
-        if v[0] == "new" and not any(name in vars(c) for c in _mro(v[1])):      # a field: what the methods store in it, else its annotation
+        # a field: what the methods store in it, else its annotation
+        if v[0] == "new" and not any(name in vars(c) for c in _mro(v[1])):
             found = False
             for c in _mro(v[1]):
                 if c not in self.classes:
@@ -570,8 +588,10 @@ class Memory:
                         x = vars(c)[name]
                         yield ("obj", x.__func__ if isinstance(x, (staticmethod, classmethod)) else x)
                         return
-                for m in (m for c in _mro(o) if c in self.classes for m in list(vars(c).values())):      # cls.instance = ..., not set yet
-                    f = self.fns.get(self.node_of(self.plain(m)) or "") if isinstance(m, (types.FunctionType, staticmethod, classmethod)) else None
+                # cls.instance = ..., not set yet
+                for m in (m for c in _mro(o) if c in self.classes for m in list(vars(c).values())):
+                    f = (self.fns.get(self.node_of(self.plain(m)) or "")
+                         if isinstance(m, (types.FunctionType, staticmethod, classmethod)) else None)
                     for how, x in f.sets.get(name, []) if f else []:
                         if how == "is":
                             yield from self.look(x, f, None, d)
@@ -615,14 +635,16 @@ class Memory:
             yield from self.typed(note.left, fn, d + 1)
             yield from self.typed(note.right, fn, d + 1)
         elif isinstance(note, ast.Subscript):
-            base, inner = (_text(note.value) or "").rpartition(".")[2], note.slice.elts if isinstance(note.slice, ast.Tuple) else [note.slice]
+            base, inner = ((_text(note.value) or "").rpartition(".")[2], note.slice.elts if isinstance(note.slice, ast.Tuple)
+                           else [note.slice])
             if base in ("Annotated", "Optional", "Final", "ClassVar", "Required", "NotRequired"):
                 yield from self.typed(inner[0], fn, d + 1)
             elif base == "Union":
                 for x in inner:
                     yield from self.typed(x, fn, d + 1)
             elif base.lower() not in ("literal", "callable", "type"):
-                if many := [v for v in self.typed(inner[-1] if base.lower() in ("dict", "mapping", "mutablemapping", "defaultdict", "ordereddict") else inner[0], fn, d + 1)]:
+                if many := [v for v in self.typed(inner[-1]
+                                                  if base.lower() in ("dict", "mapping", "mutablemapping", "defaultdict", "ordereddict") else inner[0], fn, d + 1)]:
                     yield ("many", many)
         elif isinstance(note, (ast.Name, ast.Attribute)):
             for v in self.look(note, fn, None, d + 1):
@@ -637,7 +659,8 @@ class Memory:
             if not vars(t).get("_is_protocol"):
                 yield ("new", t)
                 return
-            need = {k for c in _mro(t) if c in self.classes for k, m in vars(c).items() if type(m) is types.FunctionType and not k.startswith("_")}
+            need = {k for c in _mro(t) if c in self.classes for k, m in vars(c).items() if type(m) is types.FunctionType
+                    and not k.startswith("_")}
             for c in sorted(self.classes, key=lambda c: (_module(c), c.__qualname__)) if need else []:
                 if not vars(c).get("_is_protocol") and all(any(k in vars(b) for b in _mro(c)) for k in need):
                     yield ("new", c)
@@ -687,8 +710,10 @@ class Memory:
                 yield ("obj", o[key.value])
             return
         if isinstance(o, dict) and _module(type(o)) in ("builtins", "collections"):
-            keys = [k[1] for k in self.look(key, fn, me, d) if k[0] == "obj"] if isinstance(key, (ast.Constant, ast.Attribute)) else []
-            known = [x for k, x in list(dict.items(o)) if any(k is w or (type(k) is type(w) and type(k) in _PLAIN and k == w) for w in keys)]
+            keys = ([k[1] for k in self.look(key, fn, me, d) if k[0] == "obj"] if isinstance(key, (ast.Constant, ast.Attribute))
+                    else [])
+            known = [x for k, x in list(dict.items(o))
+                     if any(k is w or (type(k) is type(w) and type(k) in _PLAIN and k == w) for w in keys)]
             if known or isinstance(key, ast.Constant):
                 for x in known:
                     yield ("obj", x)
@@ -773,7 +798,8 @@ class Memory:
         key = e.args[1]
         if isinstance(key, ast.Name) and len(b := fn.binds.get(key.id, [])) == 1 and b[0][0] == "is":
             key = b[0][1]
-        parts = key.values if isinstance(key, ast.JoinedStr) else [key.left, key.right] if isinstance(key, ast.BinOp) and isinstance(key.op, ast.Add) else [key]
+        parts = (key.values if isinstance(key, ast.JoinedStr) else [key.left, key.right] if isinstance(key, ast.BinOp)
+                 and isinstance(key.op, ast.Add) else [key])
         pat = "".join(re.escape(p.value) if isinstance(p, ast.Constant) and isinstance(p.value, str) else ".+" for p in parts)
         if pat.strip(".+") == "":
             return
@@ -781,7 +807,8 @@ class Memory:
             if v[0] not in ("obj", "new"):
                 continue
             o = v[1]
-            names = vars(o) if type(o) is types.ModuleType else {k for c in _mro(o if isinstance(o, type) else type(o)) for k in vars(c)}
+            names = (vars(o) if type(o) is types.ModuleType
+                     else {k for c in _mro(o if isinstance(o, type) else type(o)) for k in vars(c)})
             for k in sorted(k for k in list(names) if isinstance(k, str) and re.fullmatch(pat, k)):
                 yield from self.attr(v, k, d)
 
@@ -799,12 +826,14 @@ class Memory:
         if isinstance(o, type):
             if o not in self.classes or not (i := self.class_node(o)):
                 return []
-            more = [i2 for k in ("__new__", "__post_init__") for c in _mro(o)[:-1] if k in vars(c) and (i2 := self.node_of(self.plain(vars(c)[k])))]
+            more = [i2 for k in ("__new__", "__post_init__") for c in _mro(o)[:-1] if k in vars(c)
+                    and (i2 := self.node_of(self.plain(vars(c)[k])))]
             init = next((vars(c)["__init__"] for c in _mro(o) if "__init__" in vars(c)), None)
             up = self.node_of(self.plain(init))                   # a constructor inherited from a project class
             return list(dict.fromkeys([i, *([] if up in (None, f"{i}.__init__") else [up]), *more]))
         if type(o) is types.FunctionType:
-            if o.__name__ == "<lambda>" and len(xs := self.lambdas.get((o.__code__.co_filename, o.__code__.co_firstlineno), [])) >= 1 and o.__code__.co_filename in self.tops:
+            if o.__name__ == "<lambda>" and len(xs := self.lambdas.get((o.__code__.co_filename, o.__code__.co_firstlineno),
+                    [])) >= 1 and o.__code__.co_filename in self.tops:
                 return [i for x in xs for i in self._in_lambda(x, self.tops[o.__code__.co_filename])]
             return [i] if (i := self.node_of(o)) else []
         if type(o) in _PLAIN or type(o) in (types.ModuleType, types.BuiltinFunctionType):
@@ -832,7 +861,8 @@ class Memory:
             x = todo.popleft()
             t = type(x)
             more: list = []
-            if t in _PLAIN or t in (types.ModuleType, types.BuiltinFunctionType, types.CodeType, types.FrameType) or isinstance(x, type):
+            if (t in _PLAIN or t in (types.ModuleType, types.BuiltinFunctionType, types.CodeType, types.FrameType)
+                or isinstance(x, type)):
                 continue
             if t is types.FunctionType:
                 nid = self.node_of(self.plain(x)) or self.node_of(x)
@@ -856,12 +886,14 @@ class Memory:
                 more = list(dict.values(x))
             elif isinstance(x, (list, tuple, set, frozenset, deque)):
                 more = list(x)
-            elif any(c in self.classes for c in _mro(t)):         # a project object given to the library: the members of the library's class it redefines
+            # a project object given to the library: the members of the library's class it redefines
+            elif any(c in self.classes for c in _mro(t)):
                 lib = [c for c in _mro(t) if c not in self.classes and c is not object]
                 for c in _mro(t):
                     if c in self.classes:
                         for k, m in list(vars(c).items()):
-                            if (k == "__call__" or (not k.startswith("__") and any(k in vars(b) for b in lib))) and (nid := self.node_of(self.plain(m))):
+                            if ((k == "__call__" or (not k.startswith("__") and any(k in vars(b) for b in lib)))
+                                and (nid := self.node_of(self.plain(m)))):
                                 found.setdefault(nid)
                 continue
             elif _module(t).split(".")[0] in _QUIET or _is(t, "starlette.applications.Starlette", "starlette.routing.Router"):
@@ -882,7 +914,8 @@ class Memory:
         for f, space in self.spaces.items():
             for k, x in list(space.items()):
                 if x is o:
-                    mod = next((n["id"] for n in self.graph["nodes"] if n["kind"] == "module" and n["file"] == self.files[f]), None)
+                    mod = next((n["id"] for n in self.graph["nodes"] if n["kind"] == "module" and n["file"] == self.files[f]),
+                               None)
                     v = f"{mod}.{k}"
                     if self.nodes.get(v, {}).get("kind") == "variable":
                         return self._box(f"lib:{v}", k, o, self.nodes[v].get("file"), self.nodes[v].get("line"), v)
@@ -891,7 +924,8 @@ class Memory:
 
     def _box(self, nid, name, o, file, line, full) -> str:
         if nid not in self.nodes:
-            n = {"id": nid, "kind": "library", "name": name, "file": file, "line": line, "package": _module(type(o)).split(".")[0], "full_name": full}
+            n = {"id": nid, "kind": "library", "name": name, "file": file, "line": line,
+                 "package": _module(type(o)).split(".")[0], "full_name": full}
             self.nodes[nid] = n
             self.graph["nodes"].append(n)
         return nid
@@ -906,7 +940,8 @@ class Memory:
         def add(a, b, kind, site, **more):
             e = edges.get((a, b, kind))
             if e is None:
-                e = edges[a, b, kind] = {"source": a, "target": b, "kind": kind, "count": 0, "sites": [], "origin": "memory", **more}
+                e = edges[a, b, kind] = {"source": a, "target": b, "kind": kind, "count": 0, "sites": [], "origin": "memory",
+                                         **more}
                 self.graph["edges"].append(e)
             if e.get("origin") == "memory":
                 e["count"] += 1
@@ -921,7 +956,8 @@ class Memory:
                         around.add((inner, nid))
         for inner, nid in sorted(around):
             added["calls"] += 1
-            add(inner, nid, "wrapped_by", {"file": self.nodes[inner]["file"], "line": self.nodes[inner]["line"], "text": "decorator"}, only=True)
+            add(inner, nid, "wrapped_by", {"file": self.nodes[inner]["file"], "line": self.nodes[inner]["line"],
+                                           "text": "decorator"}, only=True)
 
         for nid, fn in self.fns.items():
             for c in fn.calls:
@@ -938,14 +974,17 @@ class Memory:
                     if (nid, i, "in_memory") not in edges:
                         added["calls"] += 1
                     add(nid, i, "in_memory", site, only=len(ids) == 1)
-                handed = any(self.targets(v) for a in (*c.args, *(k.value for k in c.keywords)) if isinstance(a, (ast.Name, ast.Attribute)) for v in self.look(a, fn))
-                if ids or handed or not runs_it(text):                                 # a function handed over: the object is being set up
+                handed = any(self.targets(v) for a in (*c.args, *(k.value for k in c.keywords))
+                             if isinstance(a, (ast.Name, ast.Attribute)) for v in self.look(a, fn))
+                # a function handed over: the object is being set up
+                if ids or handed or not runs_it(text):
                     continue
                 for v in found:
                     o = v[2][1] if v[0] == "method" and v[2][0] == "obj" else v[1] if v[0] == "obj" else None
                     if type(o) is types.MethodType:
                         o = o.__self__
-                    if o is None or type(o) in _PLAIN or isinstance(o, (type, dict, list, tuple, set, types.ModuleType)) or any(x in self.classes for x in _mro(type(o))):
+                    if (o is None or type(o) in _PLAIN or isinstance(o, (type, dict, list, tuple, set, types.ModuleType))
+                        or any(x in self.classes for x in _mro(type(o)))):
                         continue
                     inner = [i for i in self.inside(o) if i != nid]
                     if not inner:
@@ -956,13 +995,15 @@ class Memory:
                         if (b, i) not in runs:
                             runs.add((b, i))
                             added["library"] += 1
-                            add(b, i, "library_runs", {"file": self.files[fn.file], "line": c.lineno, "text": "held by the object"})
+                            add(b, i, "library_runs",
+                                {"file": self.files[fn.file], "line": c.lineno, "text": "held by the object"})
             def link(ids, e, line, text="") -> None:
                 new = [i for i in dict.fromkeys(ids) if i != nid or text == "property"]
                 for i in new:
                     if (nid, i) not in direct and i != nid:
                         added["calls"] += (nid, i, "in_memory") not in edges
-                        add(nid, i, "in_memory", {"file": self.files[fn.file], "line": line, "text": text or _text(e) or "", "args": []}, only=len(new) == 1)
+                        add(nid, i, "in_memory", {"file": self.files[fn.file], "line": line, "text": text or _text(e) or "",
+                                                  "args": []}, only=len(new) == 1)
 
             for e, line, names in fn.maybe:                        # a + b, x in y, len(x), f"{x}"
                 if not any((k in self.special) for k in names):
@@ -978,27 +1019,39 @@ class Memory:
                 if x.attr in self.props:
                     ids = []
                     for v in self.look(x.value, fn):
-                        c = next((c for c in _mro(v[1] if v[0] == "new" else type(v[1])) if x.attr in vars(c)), None) if v[0] in ("new", "obj") else None
-                        if c and type(vars(c)[x.attr]) in (property, functools.cached_property) and (i := self.node_of(self.plain(vars(c)[x.attr]))):
+                        c = (next((c for c in _mro(v[1] if v[0] == "new" else type(v[1])) if x.attr in vars(c)), None)
+                             if v[0] in ("new", "obj") else None)
+                        if (c and type(vars(c)[x.attr]) in (property, functools.cached_property)
+                            and (i := self.node_of(self.plain(vars(c)[x.attr])))):
                             ids.append(i)
                     link(ids, x, x.lineno, _text(x) or "")
             for x in fn.raises:                                    # FastAPI gives the error to the handler of its class
-                link([i for v in self.look(x, fn) if v[0] in ("obj", "new") and (h := self._handler(v[1] if isinstance(v[1], type) else type(v[1]))) for i in self.targets(("obj", h))], x, x.lineno, f"raise {_text(x)}")
-            for c in fn.calls:                                     # sorted(rows, key=...), reduce(f, steps): a library walks a list of functions
+                link([i for v in self.look(x, fn) if v[0] in ("obj", "new")
+                      and (h := self._handler(v[1] if isinstance(v[1], type) else type(v[1])))
+                      for i in self.targets(("obj", h))], x, x.lineno, f"raise {_text(x)}")
+            # sorted(rows, key=...), reduce(f, steps): a library walks a list of functions
+            for c in fn.calls:
                 if any(self.targets(v) for v in self.look(c.func, fn)):
                     continue
-                plain = isinstance(c.func, ast.Name) and c.func.id in vars(builtins) and c.func.id not in fn.binds      # sorted(handlers) calls none of them
+                # sorted(handlers) calls none of them
+                plain = isinstance(c.func, ast.Name) and c.func.id in vars(builtins) and c.func.id not in fn.binds
                 for a in () if plain else (*c.args, *(k.value for k in c.keywords)):
                     if isinstance(a, (ast.Name, ast.Attribute)):
-                        link([i for v in self.look(a, fn) if v[0] == "many" or (v[0] == "obj" and type(v[1]) in (list, tuple, set, dict)) for w in self.items(v, values=True)
-                              if w[0] in ("lambda", "node") or (w[0] == "obj" and type(w[1]) in (types.FunctionType, types.MethodType, functools.partial)) for i in self.targets(w)], a, c.lineno, _text(c.func) or "")
-                if isinstance(c.func, ast.Name) and c.func.id in ("sorted", "min", "max", "sum") and c.args and not any(k.arg == "key" for k in c.keywords):
+                        link([i for v in self.look(a, fn) if v[0] == "many"
+                              or (v[0] == "obj" and type(v[1]) in (list, tuple, set, dict)) for w in self.items(v, values=True)
+                              if w[0] in ("lambda", "node")
+                              or (w[0] == "obj" and type(w[1]) in (types.FunctionType, types.MethodType, functools.partial))
+                              for i in self.targets(w)], a, c.lineno, _text(c.func) or "")
+                if (isinstance(c.func, ast.Name) and c.func.id in ("sorted", "min", "max", "sum") and c.args
+                    and not any(k.arg == "key" for k in c.keywords)):
                     k = "__add__" if c.func.id == "sum" else "__lt__"
-                    link([i for v in self.look(c.args[0], fn) for w in self.items(v, values=True) if w[0] in ("obj", "new") for m in self.attr(w, k, 1) for i in self.targets(m)] if k in self.special else [], c, c.lineno)
+                    link([i for v in self.look(c.args[0], fn) for w in self.items(v, values=True) if w[0] in ("obj", "new")
+                          for m in self.attr(w, k, 1) for i in self.targets(m)] if k in self.special else [], c, c.lineno)
             for e, line, names in fn.hidden:
                 site = {"file": self.files[fn.file], "line": line, "text": _text(e) or "", "args": []}
                 for v in self.look(e, fn):
-                    if v[0] in ("obj", "new") and any(c in self.classes for c in _mro(type(v[1]) if v[0] == "obj" else v[1])) and not (v[0] == "obj" and isinstance(v[1], type)):
+                    if (v[0] in ("obj", "new") and any(c in self.classes for c in _mro(type(v[1]) if v[0] == "obj" else v[1]))
+                        and not (v[0] == "obj" and isinstance(v[1], type))):
                         for m in (w for k in names for w in self.attr(v, k, 0)):
                             for i in self.targets(m):
                                 if i != nid and (nid, i) not in direct:
@@ -1008,7 +1061,8 @@ class Memory:
         left = [u for u in unknown if (u["source"], u["line"], u["text"]) not in done]
         self.graph["unresolved"] = [u for u in self.graph["unresolved"] if u["kind"] != "call"] + left
         reach = self._reach()
-        self.graph["memory"] = {**added, "unknown_before": sum(self._open(u, reach) for u in unknown), "unknown_after": sum(self._open(u, reach) for u in left)}
+        self.graph["memory"] = {**added, "unknown_before": sum(self._open(u, reach) for u in unknown),
+                                "unknown_after": sum(self._open(u, reach) for u in left)}
         return self.graph["memory"]
 
 
@@ -1022,7 +1076,8 @@ class Memory:
     def _reach(self) -> set[str]:
         out: dict[str, list] = defaultdict(list)
         for e in self.graph["edges"]:
-            if e["kind"] in ("calls", "instantiates", "passes", "returns", "overridden_by", "into_library", "library_runs", "in_memory", "wrapped_by"):
+            if e["kind"] in ("calls", "instantiates", "passes", "returns", "overridden_by", "into_library", "library_runs",
+                             "in_memory", "wrapped_by"):
                 out[e["source"]] += [e["target"], *([i] if (i := e["target"] + ".__init__") in self.nodes else [])]
         seen, todo = set(), list(self.starts)
         while todo:

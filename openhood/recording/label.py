@@ -1,6 +1,7 @@
 """One word for what a call received and what it gave back: the project's class when there is one, else what kind of data it is.
 
-Nothing is left without a word: a rare type is called by the name the request or the response announces, and data without any type is "Data".
+Nothing is left without a word: a rare type is called by the name the request or the response announces,
+    and data without any type is "Data".
 """
 
 from __future__ import annotations
@@ -11,8 +12,10 @@ import types
 import typing
 
 NOTHING, DATA, MESSAGES, REFUSED = "Nothing", "Data", "Messages", "Validation error"
-_MIME = {"application/x-www-form-urlencoded": "Form", "multipart/form-data": "Form", "text/plain": "Text", "text/html": "Page", "application/xhtml+xml": "Page", "text/event-stream": "Stream",
-         "application/x-ndjson": "Stream", "application/jsonl": "Stream", "application/pdf": "File", "application/octet-stream": "File", "application/zip": "File"}
+_MIME = {"application/x-www-form-urlencoded": "Form", "multipart/form-data": "Form", "text/plain": "Text", "text/html": "Page",
+         "application/xhtml+xml": "Page", "text/event-stream": "Stream",
+         "application/x-ndjson": "Stream", "application/jsonl": "Stream", "application/pdf": "File",
+         "application/octet-stream": "File", "application/zip": "File"}
 
 
 def of_type(t) -> str | None:
@@ -26,7 +29,8 @@ def of_type(t) -> str | None:
     if origin in (list, tuple, set, frozenset):
         inner = of_type(args[0]) if args else None
         return f"{origin.__name__}[{inner}]" if inner else None
-    if isinstance(t, type) and (hasattr(t, "model_fields") or hasattr(t, "__fields__") or dataclasses.is_dataclass(t) or typing.is_typeddict(t) or issubclass(t, enum.Enum)):
+    if isinstance(t, type) and (hasattr(t, "model_fields") or hasattr(t, "__fields__") or dataclasses.is_dataclass(t)
+                                or typing.is_typeddict(t) or issubclass(t, enum.Enum)):
         return t.__name__
     return None
 
@@ -35,7 +39,8 @@ def _mime(kind: str, body: bytes, data: tuple | None) -> str:
     main = kind.split(";")[0].strip().lower()
     if data is not None and (not main or "json" in main) and main not in _MIME:
         v = data[0]
-        return "Boolean" if isinstance(v, bool) else "Number" if isinstance(v, (int, float)) else "Text" if isinstance(v, str) else "List" if isinstance(v, list) else "JSON"
+        return ("Boolean" if isinstance(v, bool) else "Number" if isinstance(v, (int, float)) else "Text" if isinstance(v, str)
+                else "List" if isinstance(v, list) else "JSON")
     if main == "multipart/form-data" and b'filename="' in body:
         return "File"
     if main.startswith("image/"):
@@ -49,7 +54,8 @@ def received(route: dict, request: dict, data: tuple | None, refused: bool) -> s
         return MESSAGES
     if request["size"]:
         kind = request["type"].lower()
-        return route["input"] if route["input"] and not refused and data is not None and ("json" in kind or not kind) else _mime(kind, request["body"], data)
+        return (route["input"] if route["input"] and not refused and data is not None and ("json" in kind or not kind)
+                else _mime(kind, request["body"], data))
     if request["query"] or route["in_path"]:
         return "Parameters"
     return "Headers" if route["headers"] & request["names"] else NOTHING

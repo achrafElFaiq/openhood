@@ -21,17 +21,19 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
-from . import network
-from .core import find_python_files
-from .recorder import Recorder, Run, error_text
-from .show import hide
-from .store import Store
+from .recording import network
+from .analysis.graph import find_python_files
+from .recording.recorder import Recorder, error_text
+from .recording.run import Run
+from .recording.values import hide
+from .storage.store import Store
 
 KEPT = 20                                                        # runs kept in memory
 BODY = 200_000                                                   # bytes of a body kept
 
 
-def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True, save: bool = True) -> None:
+def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True,
+             save: bool = True) -> None:
     """Serve the dashboard of `app` while it runs, and save each call of its routes on this machine (save=False: only show them).
     `OPENHOOD=0` in the environment, or enabled=False, turns everything off; so does pytest, unless `OPENHOOD=1`."""
     flag = os.environ.get("OPENHOOD", "").lower()
@@ -44,7 +46,8 @@ def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path
 
 
 def _testing() -> bool:
-    """Run by pytest: it says so in the environment while it runs, and before it did, its runner is among the callers of this code.
+    """Run by pytest: it says so in the environment while it runs, and before it did,
+         its runner is among the callers of this code.
     Having pytest imported proves nothing: a library can import it, and that alone loads all of its modules."""
     if any(k in os.environ for k in ("PYTEST_VERSION", "PYTEST_CURRENT_TEST", "PYTEST_XDIST_WORKER")):
         return True
@@ -82,7 +85,8 @@ def _wider(near: Path) -> Path:
         if not isinstance(path, str) or not path.endswith(".py") or name.split(".")[0] == "openhood":
             continue
         path = Path(path).resolve()
-        if path.is_relative_to(top) and not path.is_relative_to(near) and not any(p.startswith(".") or p in ("site-packages", "dist-packages") for p in path.relative_to(top).parts):
+        if (path.is_relative_to(top) and not path.is_relative_to(near)
+            and not any(p.startswith(".") or p in ("site-packages", "dist-packages") for p in path.relative_to(top).parts)):
             return top
     return near
 
@@ -96,7 +100,8 @@ class _Start:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "lifespan":
             self.live.start(scope.get("state"))                    # servers run without lifespan events
-            if scope["type"] not in ("http", "websocket") or "openhood.run" in scope:      # a run of the dashboard is already followed
+            # a run of the dashboard is already followed
+            if scope["type"] not in ("http", "websocket") or "openhood.run" in scope:
                 return await self.app(scope, receive, send)
             return await self.live.watch(Run(), self.app, scope, receive, send)
 
@@ -121,9 +126,10 @@ class Live:
     def start(self, state: dict | None) -> None:
         if self.httpd:
             return
-        from .server import Site, listen
+        from .dashboard.server import Site, listen
         self.loop, self.state = asyncio.get_running_loop(), state or {}
-        try:                                                       # runs are followed and saved from the first one: none of it needs the code to be analysed
+        # runs are followed and saved from the first one: none of it needs the code to be analysed
+        try:
             self._follow()
         except Exception as e:
             print(f"[openhood] runs are not followed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
@@ -143,18 +149,19 @@ class Live:
             self.store.stop()
 
     def _follow(self) -> None:
-        from .frameworks.live import own
+        from .frameworks.served import own
         files = {str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)}
         self.recorder, self.served = Recorder(files), own(self.app, files)
         if self.store:
             self.store.start(sorted(files.values()), {(m, p): about for routes in self.served.values() for m, p, about in routes})
 
     def _analyse(self) -> None:
-        from .frameworks.live import actual, served
-        from .memory import settle
+        from .frameworks.served import actual, served
+        from .analysis.objects import settle
         out = Path(tempfile.mkdtemp(prefix="openhood-")) / "map.json"
         try:
-            p = subprocess.run([sys.executable, "-m", "openhood", str(self.root), "--python", sys.executable, "--dump", str(out)], capture_output=True, text=True, cwd=out.parent,
+            p = subprocess.run([sys.executable, "-m", "openhood", str(self.root), "--python", sys.executable, "--dump",
+                                str(out)], capture_output=True, text=True, cwd=out.parent,
                                env={**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).parents[1]), os.environ.get("PYTHONPATH", "")]).strip(os.pathsep)})
             if p.returncode:
                 raise RuntimeError((p.stderr or p.stdout).strip()[-2000:])
@@ -207,9 +214,12 @@ class Live:
         path, query = req["path"], req.get("query", "")
         headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req.get("headers", [])]
         have = {k for k, _ in headers}
-        headers += [x for x in ((b"host", b"localhost"), (b"accept", b"*/*"), (b"user-agent", b"openhood"), *([(b"content-length", str(len(body)).encode())] if body else [])) if x[0] not in have]
-        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1", "method": req["method"], "scheme": "http", "path": path,
-                 "raw_path": quote(path, safe="/:@!$&'()*+,;=~-._").encode(), "query_string": query.encode(), "root_path": "", "headers": headers,
+        headers += [x for x in ((b"host", b"localhost"), (b"accept", b"*/*"), (b"user-agent", b"openhood"),
+                                *([(b"content-length", str(len(body)).encode())] if body else [])) if x[0] not in have]
+        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
+                 "method": req["method"], "scheme": "http", "path": path,
+                 "raw_path": quote(path, safe="/:@!$&'()*+,;=~-._").encode(), "query_string": query.encode(), "root_path": "",
+                 "headers": headers,
                  "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state)}
         scope["openhood.run"] = given = False
 
@@ -237,10 +247,14 @@ class Live:
         if (server := scope.get("server")) and server[1] and run.source == "http":
             network.SERVING.add(server[1])
         ask, answer, error = run.request, run.answer, None
-        asked = {k: scope[k] for k in ("type", "method", "path", "root_path", "headers") if k in scope}      # as it came: the app changes its own
+        # as it came: the app changes its own
+        asked = {k: scope[k] for k in ("type", "method", "path", "root_path", "headers") if k in scope}
         ask.update(path=scope.get("path", ""), query=scope.get("query_string", b"").decode("latin-1"),
                    type=next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"content-type"), ""),
-                   names={k.decode("latin-1").lower() for k, _ in scope.get("headers", [])} | {c.split("=")[0].strip().lower().replace("_", "-") for k, v in scope.get("headers", []) if k == b"cookie" for c in v.decode("latin-1").split(";")})
+                   names={k.decode("latin-1").lower()
+                          for k, _ in scope.get("headers", [])} | {c.split("=")[0].strip().lower().replace("_", "-")
+                                                                   for k, v in scope.get("headers", []) if k == b"cookie"
+                                                                   for c in v.decode("latin-1").split(";")})
 
         visitor = {"left": False, "ended": scope["type"] != "http"}
 
@@ -260,7 +274,8 @@ class Live:
         async def sending(m):
             if m["type"] == "http.response.start":
                 headers = [(bytes(k).decode("latin-1"), bytes(v).decode("latin-1")) for k, v in m.get("headers", [])]
-                answer.update(status=m["status"], headers=headers, type=next((v for k, v in headers if k.lower() == "content-type"), ""))
+                answer.update(status=m["status"], headers=headers,
+                              type=next((v for k, v in headers if k.lower() == "content-type"), ""))
             elif m["type"] == "http.response.body":
                 keep(answer, m.get("body", b""))
                 visitor["ended"] = visitor["ended"] or not m.get("more_body")
@@ -290,7 +305,8 @@ class Live:
             run.stopped, error = True, {"text": "Stopped", "trace": ""}
             raise
         except Exception as e:
-            error = {"text": hide(error_text(e)), "trace": hide("".join(traceback.format_exception(e))[-20000:]) if run.source == "dashboard" else ""}
+            error = {"text": hide(error_text(e)), "trace": hide("".join(traceback.format_exception(e))[-20000:])
+                     if run.source == "dashboard" else ""}
             if answer["status"] is None:                            # what the server answers
                 answer["status"] = 500
             if follow:
@@ -301,7 +317,8 @@ class Live:
             run.stopped = run.stopped or visitor["left"] and not visitor["ended"]
             ask["params"] = {str(k): str(v) for k, v in (scope.get("path_params") or {}).items()}
             if run.source == "dashboard":
-                run.add("response", ms=run.took, status=answer["status"], headers=answer["headers"], size=answer["size"], error=error, **_text(answer))
+                run.add("response", ms=run.took, status=answer["status"], headers=answer["headers"], size=answer["size"],
+                        error=error, **_text(answer))
             if follow:
                 follow.end(run)
             run.done = True
@@ -315,8 +332,9 @@ class Live:
         if not self.store or self.served is None:
             return
         method, path, end = scope.get("method", "WEBSOCKET"), scope.get("path", ""), scope["endpoint"]
-        if id(end) not in self.served:                              # answered before it reached its route, or by a middleware that gave the app a copy of the request
-            from .frameworks.live import routed
+        # answered before it reached its route, or by a middleware that gave the app a copy of the request
+        if id(end) not in self.served:
+            from .frameworks.served import routed
             end, params = routed(self.app, scope)
             run.request["params"] = run.request["params"] or params
         found = [(p, about) for m, p, about in self.served.get(id(end), []) if m == method]

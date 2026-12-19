@@ -359,7 +359,7 @@ def compare_models(rep: Report, d: Document, project: str, models: dict, known, 
 
 def compare(folder: Path, python: str, rep: Report) -> None:
     from openhood.frameworks.fastapi import routes
-    from openhood.model import build
+    from openhood.analysis.model import build
 
     e = {"apps": ["main:app"], "env": {}, "not_installed": []}
     if (folder / "expected.json").exists():

@@ -36,7 +36,8 @@ def _t(node: ast.AST | None) -> str | None:
 def _own(node: ast.AST):
     """The nodes of a scope's own code: nested functions, classes and lambdas are not entered (they have their own facts)."""
     # a def/class's own code is its body: decorators, defaults and annotations run in the enclosing scope
-    stack = list(node.body) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else list(ast.iter_child_nodes(node))
+    stack = (list(node.body) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+             else list(ast.iter_child_nodes(node)))
     while stack:
         n = stack.pop()
         yield n
@@ -84,7 +85,8 @@ _RETURNS = {"sorted": "list", "str": "str", "repr": "str", "len": "int", "dict":
             "tuple": "tuple", "int": "int", "float": "float", "bool": "bool", "frozenset": "frozenset", "bytes": "bytes"}
 _METHOD_RETURNS = {("str", "join"): "str", ("str", "strip"): "str", ("str", "lower"): "str", ("str", "upper"): "str",
                    ("str", "replace"): "str", ("str", "split"): "list", ("str", "format"): "str", ("dict", "items"): "dict_items",
-                   ("dict", "keys"): "dict_keys", ("dict", "values"): "dict_values", ("dict", "copy"): "dict", ("list", "copy"): "list"}
+                   ("dict", "keys"): "dict_keys", ("dict", "values"): "dict_values", ("dict", "copy"): "dict",
+                   ("list", "copy"): "list"}
 
 
 def show(t) -> str | None:
@@ -405,7 +407,8 @@ class Project:
                 return Instance(f.cls)
             if isinstance(f, FuncRef):
                 node = self.node.get(f.fn)
-                return self.ann_type(self.S[f.fn]["parent"], node.returns) if node is not None and node.returns is not None else None
+                return (self.ann_type(self.S[f.fn]["parent"], node.returns) if node is not None and node.returns is not None
+                        else None)
             if isinstance(f, Lib):
                 return Lib(f.path + "()")
             return None
@@ -534,7 +537,8 @@ class Project:
             tid, ek = j
             if tid in self.gid_scope:
                 sc = self.gid_scope[tid]
-                kind = "class" if self.S[sc]["kind"] == "ClassDef" else "method" if self.S[self.S[sc]["parent"]]["kind"] == "ClassDef" else "function"
+                kind = ("class" if self.S[sc]["kind"] == "ClassDef" else "method"
+                        if self.S[self.S[sc]["parent"]]["kind"] == "ClassDef" else "function")
                 return Target(kind, sc, "jedi"), ek == "instantiates"
             if tid.startswith("ext:"):
                 full = self.ext.get(tid, {}).get("full_name", tid[4:])
@@ -629,7 +633,8 @@ def build(root: str | Path, model: dict, graph: dict | None = None) -> dict:
             calls.sort(key=lambda c: c.line)
             gn = g_nodes.get((s["file"], s["line"], s["name"]), {})
             writes = {"locals": sorted({b["name"] for b in s["bindings"] if b["by"] != "arg"}),
-                      "attributes": [{"target": a["target"], "value": a.get("value"), "line": a["line"]} for a in s["attributes"]],
+                      "attributes": [{"target": a["target"], "value": a.get("value"), "line": a["line"]}
+                                     for a in s["attributes"]],
                       "globals": sorted(n for n, d in s["declared"].items() if d in ("global", "nonlocal"))}
             reads, seen = [], set()
             own_names = {b["name"] for b in s["bindings"]}
@@ -641,7 +646,8 @@ def build(root: str | Path, model: dict, graph: dict | None = None) -> dict:
             own = list(_own(node))
             functions[sid] = FunctionFacts(
                 id=sid, name=s["name"],
-                kind="method" if parent and parent["kind"] == "ClassDef" else "function" if parent and parent["kind"] == "Module" else "nested function",
+                kind="method" if parent and parent["kind"] == "ClassDef" else "function" if parent and parent["kind"] == "Module"
+                else "nested function",
                 owner=parent["name"] if parent and parent["kind"] != "Module" else None,
                 file=s["file"], line=s["line"], end_line=s["end_line"], is_async=s["kind"] == "AsyncFunctionDef",
                 is_generator=any(isinstance(x, (ast.Yield, ast.YieldFrom)) for x in own),
@@ -651,9 +657,11 @@ def build(root: str | Path, model: dict, graph: dict | None = None) -> dict:
                 returns=[{"line": x.lineno, "kind": type(x).__name__.lower(), "value": _t(x.value)}
                          for x in own if isinstance(x, (ast.Return, ast.Yield, ast.YieldFrom))],
                 raises=[{"line": x.lineno, "value": _t(x.exc)} for x in own if isinstance(x, ast.Raise)],
-                catches=[{"line": x.lineno, "type": _t(x.type) or "any exception"} for x in own if isinstance(x, ast.ExceptHandler)],
+                catches=[{"line": x.lineno, "type": _t(x.type) or "any exception"} for x in own
+                         if isinstance(x, ast.ExceptHandler)],
                 literals=_literals(node),
-                measures={"lines": s["end_line"] - s["line"] + 1, "complexity": gn.get("complexity"), "nesting": gn.get("nesting"),
+                measures={"lines": s["end_line"] - s["line"] + 1, "complexity": gn.get("complexity"),
+                          "nesting": gn.get("nesting"),
                           "branches": sum(isinstance(x, (ast.If, ast.IfExp, ast.match_case)) for x in own),
                           "loops": sum(isinstance(x, (ast.For, ast.AsyncFor, ast.While, ast.comprehension)) for x in own),
                           "calls": len(calls)},
@@ -665,7 +673,8 @@ def build(root: str | Path, model: dict, graph: dict | None = None) -> dict:
                 for a in S[m]["attributes"]:
                     mm = re.fullmatch(r"(\w+)\.(\w+)", a["target"] or "")
                     if mm and mm.group(1) in ("self",) and mm.group(2) not in inst:
-                        inst[mm.group(2)] = {"name": mm.group(2), "value": a.get("value"), "method": S[m]["name"], "line": a["line"],
+                        inst[mm.group(2)] = {"name": mm.group(2), "value": a.get("value"), "method": S[m]["name"],
+                                             "line": a["line"],
                                              "type": show(p.instance_attr(sid, mm.group(2)))}
             classes[sid] = ClassFacts(
                 id=sid, name=s["name"], file=s["file"], line=s["line"], end_line=s["end_line"],

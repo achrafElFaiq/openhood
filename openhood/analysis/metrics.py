@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from itertools import combinations
 from pathlib import Path
 
-from .runs import _is_test_file
+from .commands import _is_test_file
 
 FN_KINDS = ("function", "method")
 CALL_KINDS = ("calls", "instantiates")

@@ -14,7 +14,8 @@ import uuid
 from itertools import islice
 from pathlib import PurePath
 
-DEPTH, ITEMS, KEYS, BUDGET = 8, 200, 50, 600                     # nesting, items read of one container, names learned at one place, values read in all
+# nesting, items read of one container, names learned at one place, values read in all
+DEPTH, ITEMS, KEYS, BUDGET = 8, 200, 50, 600
 ABSENT = "absent"                                                # the field was missing once: it is optional
 _PLAIN = (datetime.datetime, datetime.date, datetime.time, datetime.timedelta, uuid.UUID, decimal.Decimal)
 _ID = re.compile(r"^(\d+|[0-9a-f]{12,}|[0-9a-f]{8}-[0-9a-f-]{27}|\d{4}-\d\d-\d\d.*|.*@.*\..*|[a-z]{1,8}[_-](?=\w*\d)\w{6,}|.*[\s/:].*|.{41,})$", re.I)
@@ -75,7 +76,8 @@ def shape(value, root: str) -> tuple[set, dict]:
             items = list(islice(dict.items(v), ITEMS))
             if not items:
                 return put("object{}")                             # says nothing about the names
-            if any(not isinstance(k, str) for k, _ in items) or sum(bool(_ID.match(k)) for k, _ in items) * 2 > len(items):      # names that are data
+            # names that are data
+            if any(not isinstance(k, str) for k, _ in items) or sum(bool(_ID.match(k)) for k, _ in items) * 2 > len(items):
                 put(f"map[{'|'.join(sorted({'str' if isinstance(k, str) else type(k).__name__ for k, _ in items}))}]")
                 for _, x in items:
                     walk(x, path + "{}", depth + 1, above, via)
@@ -89,7 +91,8 @@ def shape(value, root: str) -> tuple[set, dict]:
             return fields(path, items, lambda x, p: walk(x, p, depth + 1, above, via))
         if isinstance(v, tuple) and hasattr(type(v), "_fields"):
             put(name)
-            return fields(f"{path}<{name}>", list(zip(type(v)._fields, tuple.__iter__(v))), lambda x, p: walk(x, p, depth + 1, above, via))
+            return fields(f"{path}<{name}>", list(zip(type(v)._fields, tuple.__iter__(v))),
+                          lambda x, p: walk(x, p, depth + 1, above, via))
         if isinstance(v, (list, tuple, set, frozenset)):
             base = next(t for t in (list, tuple, set, frozenset) if isinstance(v, t))
             put(base.__name__)
@@ -123,5 +126,6 @@ def learn(known: set, seen: tuple[set, dict]) -> set:
             facts |= {(pre + k, ABSENT) for k in now - had}
         if cls == "object" and len(had | now) > KEYS:               # names nobody can tell from fields: learn no more of them
             extra = set(sorted(now - had)[max(0, KEYS - len(had)):])
-            facts = {(p, t) for p, t in facts if not (p.startswith(pre) and re.split(r"[.\[<{]", p[len(pre):], maxsplit=1)[0] in extra)}
+            facts = {(p, t) for p, t in facts if not (p.startswith(pre)
+                                                      and re.split(r"[.\[<{]", p[len(pre):], maxsplit=1)[0] in extra)}
     return facts
