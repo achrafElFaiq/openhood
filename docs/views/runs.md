@@ -27,7 +27,7 @@ You get one row per call. Opening a row shows what happened in it.
 | Route | method tag + route path (hover: the real path with its values) |
 | Input | one word for what it received (see labels). Hover: the input itself |
 | Status | the code, coloured (2xx green, 3xx blue, 4xx orange, 5xx red) |
-| Returned | one word for what it gave back, or "Stopped" if it was stopped from the dashboard. Hover: the output |
+| Returned | one word for what it gave back, or "Stopped" if it was stopped from the dashboard or if the caller left before the end. Hover: the output |
 | Errors | pills with the error classes (e.g. `KeyError`, `HTTPException 409`). Red = at least one wasn't handled, grey = all were handled. 2 shown, the rest on hover |
 | External calls | yellow pills `address × count`. 2 shown, the rest on hover |
 | Run time | the total time of the request |

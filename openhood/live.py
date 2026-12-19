@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import network
+from .core import find_python_files
 from .recorder import Recorder, Run, error_text
 from .show import hide
 from .store import Store
@@ -56,12 +57,34 @@ def _testing() -> bool:
 
 
 def _root(file: Path) -> Path:
-    """The project's folder: the closest one above the file that looks like a project, else where the app was started."""
-    file = file.resolve()
+    """The project's folder: the closest one above the file that looks like a project, else where the app was started.
+    A backend can have its own requirements.txt and run code that is next to it: the folder is then the one that holds both."""
+    file, has = file.resolve(), lambda d, *names: any((d / x).exists() for x in names)
     for d in file.parents:
-        if any((d / x).exists() for x in ("pyproject.toml", ".git", "setup.py", "requirements.txt")):
-            return d
+        if has(d, "pyproject.toml", ".git", "setup.py", "requirements.txt"):
+            return _wider(d)
     return Path.cwd().resolve() if Path.cwd().resolve() in file.parents else file.parent
+
+
+def _wider(near: Path) -> Path:
+    """`near`, or the folder above it that also holds the project code already imported. Never above the repository, nor the user's own folder."""
+    top = None
+    for d in near.parents if not (near / ".git").exists() else ():
+        if d == Path.home() or d in Path.home().parents:
+            break
+        if (d / ".git").exists() or any((d / x).exists() for x in ("pyproject.toml", "setup.py")):
+            top = d
+            break
+    if top is None:
+        return near
+    for name, m in list(sys.modules.items()):
+        path = getattr(m, "__file__", None)
+        if not isinstance(path, str) or not path.endswith(".py") or name.split(".")[0] == "openhood":
+            continue
+        path = Path(path).resolve()
+        if path.is_relative_to(top) and not path.is_relative_to(near) and not any(p.startswith(".") or p in ("site-packages", "dist-packages") for p in path.relative_to(top).parts):
+            return top
+    return near
 
 
 class _Start:
@@ -90,11 +113,9 @@ class Live:
     def __init__(self, app, root: Path, host: str, port: int):
         self.app, self.root, self.host, self.port = app, root, host, port
         self.site = self.httpd = self.loop = self.recorder = self.store = None
-        self.served: dict | None = None                          # endpoint -> its routes; None until the code is read
+        self.served: dict | None = None                          # endpoint -> its routes
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
-        self.early: list = []                                    # calls answered while the code is being read: saved once it is
-        self.lock = threading.Lock()
 
     # -------------------------------------------------------------- start and stop
     def start(self, state: dict | None) -> None:
@@ -102,6 +123,10 @@ class Live:
             return
         from .server import Site, listen
         self.loop, self.state = asyncio.get_running_loop(), state or {}
+        try:                                                       # runs are followed and saved from the first one: none of it needs the code to be analysed
+            self._follow()
+        except Exception as e:
+            print(f"[openhood] runs are not followed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
         self.site = Site(live=self)
         try:
             self.httpd = listen(self.site, self.host, self.port)
@@ -116,6 +141,13 @@ class Live:
             threading.Thread(target=lambda h=self.httpd: (h.shutdown(), h.server_close()), daemon=True).start()
         if self.store:
             self.store.stop()
+
+    def _follow(self) -> None:
+        from .frameworks.live import own
+        files = {str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)}
+        self.recorder, self.served = Recorder(files), own(self.app, files)
+        if self.store:
+            self.store.start(sorted(files.values()), {(m, p): about for routes in self.served.values() for m, p, about in routes})
 
     def _analyse(self) -> None:
         from .frameworks.live import actual, served
@@ -133,14 +165,7 @@ class Live:
             except Exception as e:                                  # the map from the code alone still stands
                 print(f"[openhood] objects of the app not read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             self.served = served(self.app, data["api"])
-            self.recorder = Recorder({str(self.root / f["file"]): f["file"] for f in data["model"]["files"]})
             self.site.load(**data)
-            if self.store:
-                self.store.start([f["file"] for f in data["model"]["files"]], {(m, p): about for routes in self.served.values() for m, p, about in routes})
-            with self.lock:
-                early, self.early = self.early, None
-            for run, scope in early:
-                self._save(run, scope)
         except Exception as e:
             self.site.failed = f"{type(e).__name__}: {e}"
             print(f"[openhood] analysis failed: {self.site.failed}", file=sys.stderr, flush=True)
@@ -168,7 +193,10 @@ class Live:
             return None
         run = self.runs[rid][0]
         done = run.done                                           # read first: nothing is added after it
-        return {"events": run.events[since:], "done": done, "dropped": run.dropped}
+        events = run.events[since:]
+        if run.hidden:
+            events = json.loads(run.mask(json.dumps(events, ensure_ascii=False, default=str)))
+        return {"events": events, "done": done, "dropped": run.dropped}
 
     def cancel(self, rid: str) -> None:
         if rid in self.runs:
@@ -214,6 +242,8 @@ class Live:
                    type=next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"content-type"), ""),
                    names={k.decode("latin-1").lower() for k, _ in scope.get("headers", [])} | {c.split("=")[0].strip().lower().replace("_", "-") for k, v in scope.get("headers", []) if k == b"cookie" for c in v.decode("latin-1").split(";")})
 
+        visitor = {"left": False, "ended": scope["type"] != "http"}
+
         def keep(side, chunk) -> None:
             side["size"] += len(chunk)
             if len(side["body"]) < BODY:
@@ -221,6 +251,8 @@ class Live:
 
         async def reading():
             m = await receive()
+            if m["type"] == "http.disconnect":
+                visitor["left"] = not visitor["ended"]
             if m["type"] == "http.request":
                 keep(ask, m.get("body", b""))
             return m
@@ -231,13 +263,18 @@ class Live:
                 answer.update(status=m["status"], headers=headers, type=next((v for k, v in headers if k.lower() == "content-type"), ""))
             elif m["type"] == "http.response.body":
                 keep(answer, m.get("body", b""))
+                visitor["ended"] = visitor["ended"] or not m.get("more_body")
             elif m["type"] == "websocket.accept":
                 answer["status"] = 101
             elif m["type"] == "websocket.close" and answer["status"] is None:      # refused: what the server answers
                 answer["status"] = 403
             elif m["type"] == "websocket.http.response.start":
                 answer["status"] = m["status"]
-            await send(m)
+            try:
+                await send(m)
+            except OSError:                                        # the server says that nobody reads the answer
+                visitor["left"] = True
+                raise
 
         follow = self.recorder
         if follow:
@@ -261,6 +298,7 @@ class Live:
             raise
         finally:
             run.took = run.ms()
+            run.stopped = run.stopped or visitor["left"] and not visitor["ended"]
             ask["params"] = {str(k): str(v) for k, v in (scope.get("path_params") or {}).items()}
             if run.source == "dashboard":
                 run.add("response", ms=run.took, status=answer["status"], headers=answer["headers"], size=answer["size"], error=error, **_text(answer))
@@ -273,16 +311,8 @@ class Live:
                 print(f"[openhood] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     def _save(self, run: Run, scope) -> None:
-        """Only the calls of the project's own routes. Those made while the code is being read are kept without their functions."""
-        if not self.store:
-            return
-        if self.served is None:
-            with self.lock:
-                if self.early is not None:
-                    if len(self.early) < 1000:
-                        self.early.append((run, scope))
-                    return
-        if self.served is None:
+        """Only the calls of the project's own routes."""
+        if not self.store or self.served is None:
             return
         method, path, end = scope.get("method", "WEBSOCKET"), scope.get("path", ""), scope["endpoint"]
         if id(end) not in self.served:                              # answered before it reached its route, or by a middleware that gave the app a copy of the request

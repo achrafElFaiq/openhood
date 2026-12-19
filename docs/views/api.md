@@ -203,4 +203,7 @@ This panel is about **this run only**: nothing in it describes the function in g
 - **What can't be seen:**
   - sent or received content of libraries written in C;
   - changes made outside the function and never used in it.
-- When several requests run at the same time, some external calls can be missed. This is a known issue, to fix later.
+- **External calls that can be missed:** those of a library written in C whose connection Python cannot see (gRPC, for example).
+- **With uvloop:** the address of each call is shown, not its content.
+- **Objects:** their empty fields (`None`, `[]`, `{}`) are left out.
+- **Secrets:** hidden by their name, then wherever the same value goes in the run. A number, a value under 8 characters, or a plain word under 16 letters, is hidden under its own name only.

@@ -79,6 +79,7 @@ class Store:
         self.root, self.dir = root, folder(root, name)
         self.file, self.failed, self.lost = self.dir / "runs.db", None, 0
         self.queue: queue.Queue = queue.Queue(WAITING)
+        self.waiting: list[str] = []                             # files whose functions are not written yet
         self.lines: dict[tuple[str, int], tuple[int, int]] = {}  # (file, first line) -> (function, version)
         self.thread = None
         self.code, self.about = Declared(), {}                   # what the source says; (method, path) -> what it says about a route
@@ -110,13 +111,15 @@ class Store:
     def _work(self, files: list[str]) -> None:
         try:
             db = self._open()
-            self._sync(db, files)
+            self.waiting, self.files = list(files), set(files)
         except Exception as e:
             self.failed = f"{type(e).__name__}: {e}"
             return print(f"[openhood] runs are not saved: {self.failed}", file=sys.stderr, flush=True)
         count, problem = 0, None
-        while (run := self.queue.get()) is not None:
+        while (run := self._next(db)) is not None:
             try:
+                if self.waiting:                                   # the functions of this run first
+                    self._sync(db, sorted({e["file"] for e in run.events if e["t"] == "start"} & set(self.waiting)))
                 db.execute("BEGIN IMMEDIATE")
                 try:
                     _Save(self, db, run)
@@ -135,6 +138,22 @@ class Store:
                 run.events.clear()
             run.shapes.clear()
         db.close()
+
+    def _next(self, db):
+        """The next run to write. While there is none, the functions of the project are, a few files at a time."""
+        while self.waiting:
+            try:
+                return self.queue.get_nowait()
+            except queue.Empty:
+                pass
+            try:
+                self._sync(db, self.waiting[:10])
+                if not self.waiting:
+                    self._synced(db)
+            except Exception as e:
+                self.waiting = []
+                print(f"[openhood] the functions of the project were not all saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+        return self.queue.get()
 
     def _open(self):
         if sqlite3.sqlite_version_info < (3, 37):
@@ -179,21 +198,42 @@ class Store:
         raise RuntimeError("the file of runs cannot be opened")
 
     def _sync(self, db, files: list[str]) -> None:
-        """The functions as they are written now."""
-        now = time.time_ns() // 1000
-        db.execute("BEGIN IMMEDIATE")
-        db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1")
+        """The functions of these files as they are written now."""
+        if not files:
+            return
+        now, read, lines = time.time_ns() // 1000, {}, {}
         for file in files:
             try:
                 tree = ast.parse((self.root / file).read_text(encoding="utf-8", errors="replace"))
-                found = _functions(tree)
+                read[file] = _functions(tree)
                 self.code.read(file, tree)
             except (OSError, SyntaxError, ValueError, RecursionError):
-                continue
-            for line, name, nth, code in found:
-                self.lines[file, line] = self._function(db, file, name, nth, code, now)
-        self._judge(db)
-        db.execute("COMMIT")
+                read[file] = []
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            for file, found in read.items():
+                db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
+                for line, name, nth, code in found:
+                    lines[file, line] = self._function(db, file, name, nth, code, now)
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+        self.lines.update(lines)
+        self.waiting = [f for f in self.waiting if f not in read]
+
+    def _synced(self, db) -> None:
+        """All the code is known: forget the files that are gone, and compare what was learned with what the code says."""
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            for file, in db.execute("SELECT DISTINCT file FROM function").fetchall():
+                if file not in self.files:
+                    db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
+            self._judge(db)
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
 
     def _judge(self, db, run: int | None = None) -> None:
         """Mark the facts that the code already says: those of one run, or all when the code has been read again."""
@@ -339,13 +379,7 @@ class Store:
             FROM external_call x JOIN run r ON r.id = x.run_id GROUP BY x.host, x.port ORDER BY times DESC""")
         for x in external:
             x["functions"], x["routes"] = json.loads(x["functions"]), json.loads(x["routes"])
-        overlap, end = set(), 0                                    # runs served while another one was: their calls outside may be missing
-        for i, r in enumerate(runs):                               # sorted by start: a run overlaps an earlier one if it starts before the latest end so far,
-            if r["started_at"] < end:                              # and the one before it then overlaps it too
-                overlap.add(r["id"])
-                overlap.add(runs[i - 1]["id"]) if runs[i - 1]["started_at"] + runs[i - 1]["duration_us"] > r["started_at"] else None
-            end = max(end, r["started_at"] + r["duration_us"])
-        warn = {"dropped": [r["id"] for r in runs if r["dropped"]], "untraced": [r["id"] for r in runs if not r["traced"]], "overlap": [r["id"] for r in runs if r["id"] in overlap and r["outside"]]}
+        warn = {"dropped": [r["id"] for r in runs if r["dropped"]], "untraced": [r["id"] for r in runs if not r["traced"]]}
         took = sorted(r["duration_us"] for r in runs)
         points = [[r["id"], r["route_id"], r["started_at"], r["duration_us"], int(bad(r)), r["status"]] for r in runs[-3000:]]      # one per run, for the charts
         return {**base, "total": len(runs), "last": runs[-1]["started_at"] if runs else None, "last_status": runs[-1]["status"] if runs else None, "failed_total": sum(map(bad, runs)),
@@ -435,6 +469,7 @@ class _Save:
     def _text(self, body: str | None) -> int | None:
         if body is None:
             return None
+        body = self.run.mask(body)
         if body not in self.texts:
             h = hashlib.sha256(body.encode("utf-8", "replace")).digest()
             self.db.execute("INSERT INTO payload(sha256, body) VALUES (?, ?) ON CONFLICT DO NOTHING", (h, body.encode("utf-8", "replace").decode()))
@@ -564,7 +599,7 @@ class _Save:
             self._shapes("output", run.shapes.get((i, "output"), []), at)
             self._fact("call", who[s["parent"]] if s["parent"] is not None else None, type=via.get("package") or "" if s["parent"] is not None else "", callee=at[0])
         for n, e in enumerate(run.errors, 1):
-            db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?,?)", (self.id, n, e["exception"], e["code"], e["message"], e["statement"], e["raised"], e["caught"], int(e["escaped"] and e["caught"] is None), e.get("line") or None))
+            db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?,?)", (self.id, n, e["exception"], e["code"], self.run.mask(e["message"]), e["statement"], e["raised"], e["caught"], int(e["escaped"] and e["caught"] is None), e.get("line") or None))
             for kind, step in (("raised", e["raised"]), ("caught", e["caught"])):
                 if step is not None and not (kind == "raised" and e["raised"] == e["caught"]):      # an error handled where it happens is not given to the caller
                     self._fact(kind, who[step], e["statement"] or e["exception"], e["exception"], e["code"] or 0)

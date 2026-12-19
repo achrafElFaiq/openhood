@@ -78,7 +78,7 @@
   body.apidoc #explorer { width: calc(100% - 2 * var(--m)); margin: 0 var(--m) var(--m); }      /* the whole page, as far from each side as the top bar */
   .ropen { margin: 8px 0 14px; border: 1px solid var(--line2); border-radius: 14px; background: var(--dbg); overflow: hidden; } .ropen .rr { padding: 10px 14px; border-radius: 0; border-bottom: 1px solid var(--line); }
   .chev { flex: none; align-self: center; margin-left: auto; width: 16px; height: 16px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s; } :is(.ropen, .sf[open] > summary) .chev { transform: rotate(90deg); }
-  .rcard.dep .rp b { text-decoration: line-through; } .rr .rp .sum, .rg em { display: none; }
+  .rcard.dep:not(.ropen) { opacity: .55; } .rr .rp .sum, .rg em { display: none; }
   /* the big card: the documentation, one block per route in the colour of its method; open, what it takes and returns stand next to what runs it */
   body.apidoc #tree { container: routes / inline-size; padding: 0 var(--m) var(--m); }
   body.apidoc #tree .rg { align-items: baseline; justify-content: flex-start; padding: calc(1.6 * var(--m)) 0 calc(.6 * var(--m)); font: 600 17px var(--font); color: var(--text); } body.apidoc #tree .rg:first-child { padding-top: calc(.5 * var(--m)); } body.apidoc #tree .rg em { display: block; font: 13px var(--font); color: var(--muted); } body.apidoc #tree .rg span { margin-left: auto; }
@@ -271,7 +271,11 @@
   .rpmenu { max-height: min(420px, 60vh); overflow: auto; padding: 0; border-top: 1px solid var(--line); scrollbar-width: none; }
   .rpi { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: 0; background: none; color: var(--text); font: 500 13px var(--font); text-align: left; cursor: pointer; }
   .rpi .p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rpi b { font: 500 12px var(--font); color: var(--muted); font-variant-numeric: tabular-nums; } .rpi:hover { background: var(--hover); } .rpi.on { background: var(--sel); }
-  @media (max-width: 900px) { .runrow { grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr); } .runrow.head { display: none; } }
+  .rtable { container: runs / inline-size; }
+  @container runs (max-width: 1190px) { .runrow { grid-template-columns: 5.5rem minmax(0, 1.4fr) minmax(0, .9fr) 3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 4rem 0 6.5rem; gap: .7rem; } }
+  @container runs (max-width: 860px) { .runrow { grid-template-columns: 5.5rem minmax(0, 1fr) 3rem 4rem 6.5rem; } .runrow > :is(:nth-child(3), :nth-child(5), :nth-child(6), :nth-child(7), :nth-child(9)) { display: none; } }      /* what is left out is in the open row */
+  @container runs (max-width: 480px) { .runrow { grid-template-columns: 4rem minmax(0, 1fr) 3rem 6.5rem; gap: .5rem; padding: 0 .7rem; } .runrow > :nth-child(8) { display: none; } }
+  @media (max-width: 480px) { #topbar { padding: 0 6px; } #topbar .tabs { gap: 4px; } #topbar .tabs button { padding: 0 11px; } .okpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 
   .ihead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; }
   .ihead h2 { margin: 0 14px 0 0; font: 400 28px var(--font); letter-spacing: -.01em; }
@@ -377,7 +381,7 @@
   /* ---------------------------------------------------------------- right: details */
   #side { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; margin: 0 var(--m) var(--m) 0;
     background: var(--dcard); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  #side:not(.open) { visibility: hidden; }
+  #side:not(.open) { visibility: hidden; border-width: 0; }
   #side .shead { --c: #d4d4d8; display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--line); }
   #side .shead .dot { width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--c); flex: none; }
   #side .shead h2 { margin: 0; font: 600 15px/1.35 var(--mono); word-break: break-word; }
@@ -614,6 +618,7 @@ $("#to-doc").onclick = () => {    // from a run back to the page of its route; w
 // ------------------------------------------------------------------ center: the flow of the selected item
 const canvas = $("#canvas"), world = $("#world"), svg = $("#edges");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
+const ZMIN = 0.01;               // low enough for the whole of the largest graph
 let view = { x: 0, y: 0, k: 1 };
 const apply = () => (world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`);
 let drag = null, dragged = false;
@@ -623,9 +628,9 @@ addEventListener("mouseup", () => { drag = null; canvas.classList.remove("draggi
 canvas.addEventListener("click", (e) => { if (dragged || !lit || e.target.closest(".card, #rightctl")) return; lit = false; current = "api"; closeSide(); renderFlow(false); });
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); hold();
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const k = Math.min(2.5, Math.max(0.15, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+  const k = Math.min(2.5, Math.max(ZMIN, view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
   view.x = mx - (mx - view.x) * (k / view.k); view.y = my - (my - view.y) * (k / view.k); view.k = k; apply(); }, { passive: false });
-const zoomBy = (f) => { hold(); const cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2, k = Math.min(2.5, Math.max(0.15, view.k * f));
+const zoomBy = (f) => { hold(); const cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2, k = Math.min(2.5, Math.max(ZMIN, view.k * f));
   view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k; apply(); };
 $("#zin").onclick = () => zoomBy(1.2); $("#zout").onclick = () => zoomBy(1 / 1.2); $("#zfit").onclick = () => moveTo(camera());
 addEventListener("resize", () => { if (shown) { settle(); shown.width = canvas.clientWidth; view = camera(); apply(); } });
@@ -637,7 +642,7 @@ let shown = null;                // what is drawn: {run, pos, links, box}
 const els = new Map();           // card elements by node
 function camera() {               // the whole graph, centred in the space left by the panel
   const L = 28, R = canvas.clientWidth - 28, T = 28, B = canvas.clientHeight - 64, b = shown.box;
-  const k = Math.min(1.1, Math.max(0.15, Math.min((R - L) / b.w, (B - T) / b.h)));
+  const k = Math.min(1.1, Math.max(ZMIN, Math.min((R - L) / b.w, (B - T) / b.h)));
   return { k, x: (L + R) / 2 - (b.x + b.w / 2) * k, y: (T + B) / 2 - (b.y + b.h / 2) * k };
 }
 function keepInView() {           // nothing opened or closed: the view stays as the user left it, shifted only when the selected node is out of sight
@@ -722,7 +727,7 @@ function layout(run = RUN) {
 function follow() {              // while it is drawn: the camera stays still, and steps back only when a card would be out of sight
   const b = shown.box, W = canvas.clientWidth - 30, H = canvas.clientHeight - 70, c = RUN.cam;
   if (c && (b.x + b.w) * c.k + c.x <= W && (b.y + b.h) * c.k + c.y <= H) return null;
-  const room = c ? 1.15 : 1, k = Math.max(0.15, Math.min(c ? c.k : 0.9, (W - 30) / (b.w * room), (H - 40) / (b.h * room)));
+  const room = c ? 1.15 : 1, k = Math.max(ZMIN, Math.min(c ? c.k : 0.9, (W - 30) / (b.w * room), (H - 40) / (b.h * room)));
   return (RUN.cam = { k, x: 30 - b.x * k, y: 40 - b.y * k });
 }
 function renderFlow(move = true) {
@@ -786,7 +791,7 @@ async function renderOverview() {
   const a = apps.map((o) => o.about).find((x) => x?.title), say = a && [a.summary, a.description].filter(Boolean).join(" · ").replace(/\s+/g, " ");
   const head = `<div class="ohead"><h2>${esc(a?.title || G.name)}</h2>${a?.version ? `<em>${esc(a.version)}</em>` : ""}${say ? `<span>${esc(say)}</span>` : ""}</div>`;
   const w = d?.warnings || {}, warns = [[w.dropped?.length, "runs stopped being followed after 5,000 function calls"], [w.untraced?.length, "runs came in before the code was read: their functions were not followed"],
-    [w.overlap?.length, "runs were served while another run was: their external calls may be incomplete"], [d?.lost, "runs could not be saved: too many were waiting"]].filter(([n]) => n);
+    [d?.lost, "runs could not be saved: too many were waiting"]].filter(([n]) => n);
   const warn = warns.length ? `<details class="owarn"><summary>${warns.length} warning${warns.length > 1 ? "s" : ""}</summary>${warns.map(([n, t]) => `<div><b>${fmt(n)}</b> ${t}</div>`).join("")}</details>` : "";
   // the numbers
   const [perRun, perBad] = buckets(pts), ext = d?.external || [], calls = ext.reduce((s, x) => s + x.times, 0), total = d?.total || 0, failed = d?.failed_total || 0;
@@ -823,12 +828,14 @@ async function renderOverview() {
     `<div class="onf" data-onew="${f.route_id || 0}:${f.first_run_id || 0}"><b>${esc(x.who)}</b><div><span style="--c:${x.c}">${x.verb}</span> ${n ? `<code>${esc(n)}</code> ` : ""}<em>${esc(t)}</em></div><small>${esc(ago(f.first_seen_at))}</small></div>`))).slice(0, 8).join("");
   const card = (cls, title, n, link, body, empty) => `<section class="ocard ${cls}"><header><h4>${title}${n == null ? "" : `<span>${fmt(n)}</span>`}</h4>${link || ""}</header><div class="ob">${body || `<div class="inone">${empty}</div>`}</div></section>`;
   const more = (only, t) => `<button class="omore" data-oonly="${only}">${t}</button>`;
+  const at = [...document.querySelectorAll("#overview .ob")].map((x) => x.scrollTop), told = $("#overview .owarn")?.open;
   $("#overview").innerHTML = `<div class="ofit">${head}${warn}${kpis}<div class="omain">
     ${card("oa", "Routes", R.length, "", `<div class="ort oh"><span>Route</span><span class="n">Runs</span><span class="n">Failed</span><span class="n">Last runs</span><span class="n">Median</span><span class="lt">Last run</span><span></span><span></span></div>${routes}`, "No routes.")}
     ${card("ob1", "Errors", errs.length, errs.length ? more("errors", "All") : "", errorRows, "No failing runs.")}
     ${card("oc", "External", ext.length, ext.length ? more("external", "All") : "", extRows, "No external calls.")}
     ${card("od", "Run times", pts.length, `<span class="olegend"><i></i>ran <i class="f"></i>failed</span>`, pts.length ? `<div class="oscatter"></div>` : "", "No runs.")}
     ${card("oe", "New", null, facts ? more("new", "All") : "", facts, "Nothing new.")}</div></div>`;
+  document.querySelectorAll("#overview .ob").forEach((x, i) => { x.scrollTop = at[i] || 0; }); if (told && $("#overview .owarn")) $("#overview .owarn").open = true;
   drawTimes();
 }
 function drawTimes() {           // every run: when it came (across), how long it took (up, by tens); wheel or buttons zoom in time, a drag moves, a click opens the run
@@ -894,7 +901,10 @@ $("#overview").addEventListener("click", (e) => {
 function showOverview() {
   current = null; apiMode = false;
   document.body.classList.remove("api"); renderFlow();
-  closeSide(); clearInterval(OV.timer);
+  closeSide(); keepOverview();
+}
+function keepOverview() {
+  clearInterval(OV.timer);
   OV.timer = setInterval(() => { if (current || !document.body.classList.contains("ov") || document.body.classList.contains("rv") || document.body.classList.contains("mv")) return clearInterval(OV.timer); if (!document.hidden) renderOverview(); }, 3000);
 }
 // ------------------------------------------------------------------ the project model: files and the scopes written in them
@@ -951,12 +961,15 @@ async function openRoute(id) {
   setBig(RUN?.route !== id); renderTree(); renderFlow();
 }
 const playBtn = (r) => `<button type="button" class="play" data-run="${esc(r.id)}"><svg viewBox="0 0 24 24"><path class="a" d="M8 5.5v13l11-6.5z"/><path class="b" d="M7 7h10v10H7z"/></svg></button>`;
-function grouped(list, row) {
+function groupsOf(list) {
   // grouped by first tag, in the order the app declares them; no headings when nothing is tagged
   const declared = (API?.routers || []).flatMap((o) => (Array.isArray(o.about?.openapi_tags) ? o.about.openapi_tags : []));
   const groups = new Map(declared.map((t) => [t.name, []])), says = new Map(declared.map((t) => [t.name, t.description]));
   for (const r of list) { const t = r.docs.tags[0] || ""; (groups.get(t) || groups.set(t, []).get(t)).push(r); }
-  const tagged = (API?.routes || []).some((r) => r.docs.tags.length), shownGroups = [...groups].filter(([, l]) => l.length).sort(([a], [b]) => !a - !b);
+  return { says, shownGroups: [...groups].filter(([, l]) => l.length).sort(([a], [b]) => !a - !b) };
+}
+function grouped(list, row) {
+  const { says, shownGroups } = groupsOf(list), tagged = (API?.routes || []).some((r) => r.docs.tags.length);
   return shownGroups.map(([t, l]) => (tagged ? `<div class="rg">${esc(t || "No tag")}${says.get(t) ? `<em>${esc(says.get(t))}</em>` : ""}<span>${l.length}</span></div>` : "") + l.map(row).join("")).join("") || `<div class="xnote">Nothing matches.</div>`;
 }
 // the title someone wrote; without one, FastAPI makes it from the function's name, which says nothing more
@@ -1113,7 +1126,7 @@ function sideModel(sid) {
     + block("Routes", routes.map(([r, u]) => linkRow(N[r.id], u)))
     + block("Part of", inside.map(([id, x]) => `<div class="tr go" data-model="${esc(id)}"><span class="who" style="--c:#c084fc"><i></i><code>${esc(x.name)}</code><span class="mod">${esc(x.file)}</span></span><span class="meta"></span></div>`));
 }
-let panel = null, trail = [];     // what the panel shows, and what it showed before a model was opened from it
+let panel = null, trail = [], hop = null;      // what the panel shows, what it showed before, and the panel a link is being followed from
 async function openModel(sid, back = false) {
   const m = API.models[sid]; if (!m) return;
   if (!back && panel && $("#side").classList.contains("open")) trail.push(panel);
@@ -1134,7 +1147,8 @@ function sideLibrary(n) {
 const closeSide = () => { panel = null; $("#side").classList.remove("open"); document.body.classList.remove("side-open"); };
 async function openSide(id, back = false) {
   const n = N[id]; if (!n || n.entry) return;
-  if (!back) trail = [];
+  if (!back) trail = hop ? [...trail, hop] : [];
+  hop = null;
   const model = n.kind === "class" && API && sidOf(n);      // a model in the graph has the same panel as one opened from a route
   if (model && API.models[model]) { $("#side").classList.add("open"); document.body.classList.add("side-open"); return openModel(model, true); }
   const me = panel = { node: id };
@@ -1154,14 +1168,17 @@ async function openSide(id, back = false) {
   $("#s-body").innerHTML = (n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div class="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) && !n.observed ? sideFunction(n) : "")) + code;
   markLines(n);
 }
-$("#s-back").onclick = () => { const p = trail.pop(); if (p) p.model ? openModel(p.model, true) : openSide(p.node, true); };
+$("#s-back").onclick = () => { const p = trail.pop(); if (!p) return; if (p.model) return openModel(p.model, true);
+  if (!shown?.pos.has(p.node)) return openSide(p.node, true);
+  hop = trail.pop() || null; lit = true; select(p.node); pulse(); };      // in the graph too
 $("#s-body").addEventListener("click", (e) => {
   const cn = e.target.closest("[data-call]"); if (cn) { PICK[panel.node] = +cn.dataset.call; return fillRun(N[panel.node]); }
   inPanel(e); });
 function inPanel(e) {            // a model or a function named in a panel: open it
   const md = e.target.closest("[data-model]"); if (md) { openModel(md.dataset.model); return true; }
   const r = e.target.closest("[data-go]"); if (!r || !N[r.dataset.go]) return !!e.target.closest(".rbody");
-  if (shown?.pos.has(r.dataset.go)) { lit = true; if (!N[r.dataset.go].entry) document.body.classList.add("side-open"); select(r.dataset.go); pulse(); } else if (N[r.dataset.go].entry) { apiRoute = r.dataset.go; renderTree(); } else openSide(r.dataset.go);
+  const from = () => { hop = panel && panel.node !== r.dataset.go ? panel : null; };
+  if (shown?.pos.has(r.dataset.go)) { if (!N[r.dataset.go].entry) from(); lit = true; if (!N[r.dataset.go].entry) document.body.classList.add("side-open"); select(r.dataset.go); pulse(); } else if (N[r.dataset.go].entry) { apiRoute = r.dataset.go; renderTree(); } else { from(); openSide(r.dataset.go); }
   return true;
 }
 $("#s-close").onclick = () => { closeSide(); if (shown) renderFlow(); };
@@ -1250,6 +1267,8 @@ function requestOf(r) {
   return fields;
 }
 const keyOf = (f) => `${f.in}:${f.name}`;
+const SECRET = /password|passwd|pwd|passphrase|secret(?!ar)|credential|apikey|authorization|cookie|(private|access|stripe|signing|encryption)key|signature|jwt|ssn$|cardnumber|^cvv|^cvc|^dsn$|databaseurl|connectionstring|sessionid|(^|[a-z])token$|^otp$|^pin$/;      // as _NAMES in show.py
+const hiddenField = (f) => [f.schema, ...(f.schema.anyOf || [])].some((x) => x.format === "password") || !/integer|number|boolean/.test(f.schema.type || "") && SECRET.test(f.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
 function runForm(r) {
   const typed = FORM[r.id] || {};
   const field = (f) => { const k = esc(keyOf(f)), v = String(typed[keyOf(f)] ?? (typeof f.value === "object" ? JSON.stringify(f.value) : f.value ?? ""));
@@ -1257,7 +1276,7 @@ function runForm(r) {
     if (f.in === "body") return `<div class="rf wide one">${label}<textarea data-f="${k}" spellcheck="false">${esc(v)}</textarea></div>`;
     const opts = f.schema.enum || (f.schema.type === "boolean" ? ["true", "false"] : null), [limits, says] = notesOf(f.raw || {});
     return `<div class="rf">${label}<div><p class="pnote">${[f.raw ? `<code>${esc(typeOf(f.raw))}</code>` : "", esc(limits || ""), esc(f.says || says || "")].filter(Boolean).join(" · ")}</p>${f.file ? `<input type="file" data-f="${k}"${f.many ? " multiple" : ""}>` : opts ? `<select data-f="${k}">${f.required ? "" : "<option></option>"}${opts.map((o) => `<option${String(o) === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-      : `<input data-f="${k}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${esc(f.schema.type || "")}">`}</div></div>`; };
+      : `<input data-f="${k}" type="${f.secret || hiddenField(f) ? "password" : "text"}" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${esc(f.schema.type || "")}">`}</div></div>`; };
   const all = requestOf(r), body = all.find((f) => f.in === "body"), form = all.filter((f) => f.in === "form"), small = all.filter((f) => f !== body && f.in !== "form"), op = opOf(r), list = (l) => `<div class="rfs">${l.map(field).join("")}</div>`;
   const c = Object.values(deref(op?.requestBody).content || {})[0], head = (f, need) => `<div class="sh">Request body${need ? "<i>required</i>" : ""}${/[/+]json$/.test(f.media) ? "" : `<small>${esc(f.media)}</small>`}</div>`;
   return `<form class="ask${body ? " in" : ""}" novalidate><div>${small.length ? `<div class="sh">Parameters</div>${list(small)}` : `<div class="${body || form.length ? "bo" : ""}"><div class="sh">Parameters</div><p class="nop">No parameters</p></div>`}${form.length ? head(form[0], deref(op?.requestBody).required) + list(form) : ""}`
@@ -1268,7 +1287,7 @@ async function buildRequest(r) {
   let path = r.full_path, body = null, media = null;
   for (const f of requestOf(r)) {
     const el = at(f), v = el.value;
-    if (f.required && !v && f.in !== "body" && !(f.schema.type === "string" && f.in !== "path")) throw new Error(`${f.name} is required`);
+    if (f.required && !v) throw new Error(`${f.name} is required`);
     if (f.in === "path") path = path.replace(new RegExp(`{${f.name}(:\\w+)?}`), () => v);
     else if (f.in === "body") { if (/json/.test(f.media) && v.trim()) try { JSON.parse(v); } catch (e) { throw new Error(`The body is not valid JSON: ${e.message}`); } body = v; media = f.media; }
     else if (f.in === "form") { media = f.media; for (const x of f.file ? el.files : v === "" && !f.required ? [] : [v]) form.append(f.name, x); }
@@ -1352,7 +1371,7 @@ function take(run, e) {
   }
   if (e.t === "wire") return void (run.steps[e.id] && (run.steps[e.id].wire ||= []).push(e));
   if (e.t === "start") begin(run, e);
-  if (e.t === "end") Object.assign(run.steps[e.id], { ms: e.ms, value: e.value, error: e.error, lines: e.lines, items: e.items, vars: e.vars, seen: e.seen, texts: e.texts, spans: e.spans, own: e.own, head: e.head, caught: e.caught, over: true });
+  if (e.t === "end") Object.assign(run.steps[e.id], { ms: e.ms, value: e.value, error: e.error === "Stopped" ? undefined : e.error, lines: e.lines, items: e.items, vars: e.vars, seen: e.seen, texts: e.texts, spans: e.spans, own: e.own, head: e.head, caught: e.caught, over: e.error !== "Stopped" });
   if (e.t === "yield") run.steps[e.id].gave = true;
   if (e.t === "end" || e.t === "yield") rise(run, run.steps[e.id]);
   const id = run.steps[e.id]?.node; if (id) mark(run, id);
@@ -1372,18 +1391,18 @@ function mark(run, id) {         // what the card of a function says
   const mine = run.steps.filter((s) => s?.node === id), busy = mine.some((s) => !s.over);
   run.nodes.set(id, { no: numbers(mine), state: busy ? "now" : mine.some((s) => s.error) ? "bad" : "ran", text: busy ? (run.done ? "not finished" : "running") : (mine.length > 1 ? `${mine.length} × · ` : "") + ms(Math.max(...mine.map((s) => s.ms))) });
 }
-const answered = (run, status, took) => run.nodes.set(run.route, { state: !status || status >= 400 ? "bad" : "ran", text: `${status ?? "error"} · ${ms(took)}` });
+const answered = (run, status, took, cut = false) => run.nodes.set(run.route, { state: cut ? "now" : !status || status >= 400 ? "bad" : "ran", text: cut ? "not finished" : `${status ?? "error"} · ${ms(took)}` });
 // a saved run, replayed in the order it happened: the same cards, in the same places, as when it was drawn live
 const SAVED = new Map();
 function savedRun(d) {
   if (SAVED.has(d.run.id)) return SAVED.get(d.run.id);
   const name = `${d.run.method} ${d.run.route}`, route = API.routes.find((r) => `${r.method} ${r.full_path}` === name)?.id || `gone:${name}`, run = newRun(route, d.run.started_at / 1000);
   N[route] ||= { id: route, kind: "run", entry: true, name, file: "", line: 0 };
-  answered(run, d.run.status, d.run.duration_us / 1000);
+  answered(run, d.run.status, d.run.duration_us / 1000, d.run.stopped && !d.run.status);
   for (const c of d.calls) {
     const s = begin(run, { id: c.step, parent: run.steps[c.parent_step] ? c.parent_step : null, key: `${c.file}:${c.qualname}`, file: c.file, line: c.line, name: c.qualname.split(".").pop(), via: c.via_package && { package: c.via_package } });
     const x = c.detail || {};
-    Object.assign(s, { over: c.duration_us != null, ms: (c.duration_us || 0) / 1000, error: c.error_no && (d.errors.find((e) => e.no === c.error_no)?.message || "Error"), args: c.input, value: c.output ?? undefined, items: c.items,
+    Object.assign(s, { over: c.duration_us != null && !(d.run.stopped && c.output == null && !c.error_no && !c.items), ms: (c.duration_us || 0) / 1000, error: c.error_no && (d.errors.find((e) => e.no === c.error_no)?.message || "Error"), args: c.input, value: c.output ?? undefined, items: c.items,
       from_line: x.from_line, lines: x.lines || [], seen: x.seen, texts: x.texts, spans: x.spans, own: x.own, head: x.head, vars: x.vars, caught: x.caught, wire: x.wire });
   }
   for (const c of d.calls) run.steps[c.step].no = c.order_no;      // the number it got then
@@ -1394,7 +1413,7 @@ function savedRun(d) {
 }
 function showRun() {
   playButtons();
-  const r = RUN.route; if (RUN.response) answered(RUN, RUN.response.status, RUN.response.ms); else RUN.nodes.set(r, { state: "now", text: "running" });
+  const r = RUN.route; if (RUN.response) answered(RUN, RUN.response.status, RUN.response.ms, RUN.response.error?.text === "Stopped"); else RUN.nodes.set(r, { state: "now", text: "running" });
   if (current && !document.body.classList.contains("ov")) { renderFlow(false); }
   if (apiRoute === r && $("#runout")) $("#runout").innerHTML = runResult(API.routes.find((x) => x.id === r));
   if (!inRuns() && panel?.node && box()) fillRun(N[panel.node]);
@@ -1514,7 +1533,7 @@ function showCall(b, k = 0) {    // one call: its time, what it received and gav
 const openCall = (x) => { hideTip();
   if (inCmp()) { const all = stepsOf(x.node); CMP.picks[LOOK.half] = { run: LOOK.rid, steps: all.map((k) => k.id), nth: all.indexOf(x) }; return renderCompare(); }
   if (inRuns()) { const all = stepsOf(x.node); LOG.pick = { run: LOOK.rid, steps: all.map((k) => k.id), nth: all.indexOf(x) }; return renderRuns(); }
-  PICK[x.node] = stepsOf(x.node).indexOf(x); document.body.classList.add("side-open"); lit = true; select(x.node); pulse(); };
+  PICK[x.node] = stepsOf(x.node).indexOf(x); hop = panel && panel.node !== x.node ? panel : null; document.body.classList.add("side-open"); lit = true; select(x.node); pulse(); };
 document.addEventListener("click", (e) => {
   const vp = e.target.closest?.("#vtip [data-vp]"); if (vp && tipAt) return showVar(tipAt, +vp.dataset.vp);
   const ck = e.target.closest?.("#vtip [data-ck]"); if (ck && tipAt) return showCall(tipAt, +ck.dataset.ck);
@@ -1597,14 +1616,14 @@ function execGraph(d, pick = LOG.pick, key = d.run.id) {
   return `<div class="xrow"><div class="xg" data-xg="${key}" data-w="${box.w}" data-h="${box.h}"><div class="xw same" style="width:${box.w}px;height:${box.h}px"><svg class="edges" viewBox="${box.x} ${box.y} ${box.w} ${box.h}" width="${box.w}" height="${box.h}">${edgesHtml(pos, links, at)}</svg>${[...t.content.children].map((el) => el.outerHTML).join("")}</div>${XCTL}</div>${open ? pickPanel(d, pick) : ""}</div>`;
 }
 // the view of each graph: {x, y, k} once the user moved it, else the whole graph
-const CAM = {}, fitOf = (x) => { const w = +x.dataset.w, h = +x.dataset.h, k = Math.min(1, Math.max(0.15, Math.min((x.clientWidth - 48) / w, (x.clientHeight - 76) / h))); return { k, x: Math.max(24, (x.clientWidth - w * k) / 2), y: Math.max(26, (x.clientHeight - h * k) / 2) }; };
+const CAM = {}, fitOf = (x) => { const w = +x.dataset.w, h = +x.dataset.h, k = Math.min(1, Math.max(ZMIN, Math.min((x.clientWidth - 48) / w, (x.clientHeight - 76) / h))); return { k, x: Math.max(24, (x.clientWidth - w * k) / 2), y: Math.max(26, (x.clientHeight - h * k) / 2) }; };
 function place2(x) {
   const c = CAM[x.dataset.xg] || fitOf(x), sel = CAM[x.dataset.xg] && x.querySelector(".card.sel");
   if (sel) { const at = (p, size, v, end) => (p * c.k + v < 20 ? 20 - p * c.k : (p + size) * c.k + v > end - 24 ? end - 24 - (p + size) * c.k : v); c.x = at(sel.offsetLeft, sel.offsetWidth + 16, c.x, x.clientWidth); c.y = at(sel.offsetTop, sel.offsetHeight, c.y, x.clientHeight - 36); }      // never hidden by the panel
   x.firstChild.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`;
 }
 function zoom2(x, f, px = x.clientWidth / 2, py = x.clientHeight / 2) {
-  const id = x.dataset.xg, c = CAM[id] || fitOf(x), k = Math.min(2.5, Math.max(0.15, c.k * f));
+  const id = x.dataset.xg, c = CAM[id] || fitOf(x), k = Math.min(2.5, Math.max(ZMIN, c.k * f));
   CAM[id] = { k, x: px - (px - c.x) * (k / c.k), y: py - (py - c.y) * (k / c.k) }; show2(x);
 }
 const show2 = (x) => { const c = CAM[x.dataset.xg] || fitOf(x); x.firstChild.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`; };
@@ -1709,7 +1728,8 @@ function runParts(d) {           // what the menu of a run shows, and the menu o
     },
     output: () => (R.output ? pre(json(R.output)) : nothing),
     errors: () => errorRows(d.errors, ""),
-    external: () => d.external.map((x) => row(esc(place(x)), esc(fn(x.step)), `× ${x.times}`)).join(""),
+    external: () => { const to = new Map(); for (const x of d.external) { const k = JSON.stringify([place(x), fn(x.step)]); to.set(k, (to.get(k) || 0) + x.times); }
+      return [...to].map(([k, n]) => { const [a, f] = JSON.parse(k); return row(esc(a), esc(f), `× ${n}`); }).join(""); },
     graph: () => execGraph(d),
     new: () => newRows(news, ""),
   };
@@ -1824,7 +1844,7 @@ async function showMap() {
   MAP.data ||= await fetch("/api/known?route=0").then((x) => (x.ok ? x.json() : null)).catch(() => null) || { routes: [], functions: [], calls: [] };
   const name = (r) => `${r.method} ${r.full_path}`, last = API.routes.find((r) => r.id === apiRoute);
   if (last && MAP.from !== apiRoute) { MAP.from = apiRoute; if (MAP.route !== name(last)) Object.assign(MAP, { route: name(last), pick: null }); }      // the route last used in API
-  if (!MAP.route && API.routes.length) MAP.route = name(API.routes.find((r) => MAP.data.routes.some((x) => `${x.method} ${x.path}` === name(r))) || API.routes[0]);
+  if (!MAP.route && API.routes.length) { const all = groupsOf(API.routes).shownGroups.flatMap(([, l]) => l); MAP.route = name(all.find((r) => MAP.data.routes.some((x) => `${x.method} ${x.path}` === name(r))) || all[0]); }      // in the order of the list
   await loadMap(); clearInterval(MAP.timer);
   MAP.timer = setInterval(() => { if (!document.body.classList.contains("mv")) return clearInterval(MAP.timer); if (!document.hidden && !pull) loadMap(true); }, 2000);
 }
@@ -1955,7 +1975,7 @@ function renderMap() {
   };
   const curve = (l) => {
     const a = g.nodes.get(l.a), b = g.nodes.get(l.b), y0 = a.y + XH / 2, y1 = b.y + XH / 2;
-    if (a === b) return `<path d="M${a.x + XW - 30},${a.y} c0,-26 -46,-26 -46,-4"/>`;
+    if (a === b) return `<path d="M${a.x + XW - 30},${a.y} c0,-18 -46,-18 -46,-6"/><path class="head" d="M${a.x + XW - 76},${a.y} l-4,-7 l8,0 z"/>`;
     if (b.x > a.x) { let d = `M${a.x + XW},${y0}`, x = a.x + XW, y = y0; for (const p of [...l.bends, { x: b.x, y: y1 }]) { d += ` C${x + 37},${y} ${p.x - 37},${p.y} ${p.x - (p.y === y1 && p.x === b.x ? 6 : 0)},${p.y}`; x = p.x; y = p.y; if (x < b.x) d += ` H${x += XW}`; } return `<path d="${d}"/><path class="head" d="M${b.x},${y1} l-7,-4 l0,8 z"/>`; }
     const r = b.x + XW, x0 = a.x === b.x ? a.x + XW : a.x, m = a.x === b.x ? 52 : -40;      // back, or within a column: into the right side
     return `<path d="M${x0},${y0} C${x0 + m},${y0} ${r + 52},${y1} ${r + 6},${y1}"/><path class="head" d="M${r},${y1} l7,-4 l0,8 z"/>`;
@@ -1984,7 +2004,7 @@ $("#mapv").addEventListener("click", async (e) => {
 
 // ------------------------------------------------------------------ navigation
 await loadApi();
-renderFlow();
+renderFlow(); keepOverview();
 </script>
 </body>
 </html>

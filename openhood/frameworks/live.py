@@ -140,6 +140,17 @@ def _about(r, path: str) -> dict:
             "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
 
 
+def own(app, files) -> dict[int, list[tuple[str, str, dict]]]:
+    """Like `served`, from the app alone: the routes whose function is written in one of `files`."""
+    out: dict = {}
+    for r, path in _walk(app.routes):
+        if (at := _where(r.endpoint)) and at[0] in files:
+            methods = getattr(r, "methods", None) or {"WEBSOCKET"}
+            for method in methods - ({"HEAD"} if len(methods) > 1 else set()):
+                out.setdefault(id(r.endpoint), []).append((method, path, _about(r, path)))
+    return out
+
+
 def served(app, api: dict) -> dict[int, list[tuple[str, str, dict]]]:
     """The function object behind a route -> [(method, full path, what the code says about it)], for the routes of the map."""
     own, out = {(r["method"], r["full_path"]) for r in api["routes"]}, {}

@@ -4,6 +4,7 @@ Uses sys.monitoring (Python 3.12). Events are on only while a run is recorded, a
 at its first event. A run is followed through tasks and threads by a context variable, so other requests are never recorded.
 A library written in C sends without Python seeing it: the connection is known by the object the project's line calls
 (it has `fileno()`, or it is a DB-API cursor), and the bytes that connection sent during that line are counted.
+When a library makes that call for the project, the bytes are counted during the call itself.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import dis
 import functools
 import inspect
 import itertools
+import json
 import linecache
 import re
 import sys
@@ -34,6 +36,8 @@ PASSES = 20                                                      # times the val
 _mon = sys.monitoring
 _E = _mon.events
 _EVENTS = _E.CALL | _E.PY_START | _E.PY_RESUME | _E.PY_RETURN | _E.PY_YIELD | _E.PY_UNWIND | _E.PY_THROW | _E.LINE | _E.EXCEPTION_HANDLED
+_ENDS = StopIteration, StopAsyncIteration
+_REQUEST = re.compile(rb"[A-Z]{3,10} [^\r\n]* HTTP/1\.[01]\r\n")
 _GEN = inspect.CO_GENERATOR | inspect.CO_ASYNC_GENERATOR
 _FRAMEWORK = {"fastapi", "starlette", "uvicorn", "anyio", "openhood"}      # what carries every request is not a library the code chose to go through
 _run: ContextVar["Run | None"] = ContextVar("openhood_run", default=None)
@@ -92,9 +96,23 @@ class Run:
         self.frames: dict = {}                                   # running frame -> its step
         self.ids = itertools.count()
         self.done, self.dropped = False, 0
+        self.hidden: set[str] = set()                            # values that a secret name held: hidden wherever they go next
         self.out: set = set()                                    # (step, line, which time it ran, host, port) already told
         self.claims: dict = {}                                   # frame -> the connections its line is using: [(socket, bytes sent before, step, line, which time)]
-        self.wire: dict = {}                                      # (step, line, which time it ran) -> {"out", "in"}: bytes that Python code sent and got back
+        self.inside: dict = {}                                   # calls a library is making on a connection: a number -> (object, connection, (socket, bytes sent before, step, line, which time))
+        self.wire: dict = {}                                     # (step, line, which time it ran) -> [{"key", "out", "in"}]: each exchange of bytes by Python code
+
+    def keep_hidden(self, name, value) -> None:
+        """`api_key` held this value: `return api_key` gives it to a caller under another name. A short or plain word, or a number, is left out: it would hide ordinary text."""
+        if secret(name) and isinstance(value, str) and len(self.hidden) < 200:
+            v = str.__str__(value)
+            if not re.search(r"\s", v) and re.search(r"[^\d.,+-]", v) and (len(v) >= 16 or len(v) >= 8 and re.search(r"\d", v)):
+                self.hidden |= {v, json.dumps(v)[1:-1], json.dumps(v, ensure_ascii=False)[1:-1], repr(v)[1:-1]}
+
+    def mask(self, text: str) -> str:
+        for v in sorted(self.hidden, key=len, reverse=True):
+            text = text.replace(v, "•••")
+        return text
 
     def ms(self) -> float:
         return round((time.perf_counter() - self.t0) * 1000, 2)
@@ -108,6 +126,9 @@ class Recorder:
 
     def __init__(self, files: dict[str, str]):
         self.files, self.active, self.lock, self.tool = files, 0, threading.Lock(), None
+        self.count = itertools.count()
+        self.watched: set = set()                                # code of the library functions whose end is waited for
+        self.opens: set = set()                                  # code of the `connect` functions of database drivers (PEP 249)
         self.owner: dict = {}                                    # connection -> what it last sent, to add what comes back
 
     def _open(self) -> None:
@@ -116,7 +137,7 @@ class Recorder:
             if self.tool is None:
                 raise RuntimeError("no free sys.monitoring slot (a debugger, a profiler and coverage already use them)")
             _mon.use_tool_id(self.tool, "openhood")
-            for event, fn in ((_E.CALL, self._call), (_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw), (_E.PY_RETURN, self._return),
+            for event, fn in ((_E.CALL, self._call), (_E.C_RETURN, self._called), (_E.C_RAISE, self._called), (_E.PY_START, self._start), (_E.PY_RESUME, self._resume), (_E.PY_THROW, self._throw), (_E.PY_RETURN, self._return),
                               (_E.PY_YIELD, self._yield), (_E.PY_UNWIND, self._unwind), (_E.LINE, self._line), (_E.EXCEPTION_HANDLED, self._handled)):
                 _mon.register_callback(self.tool, event, _guard(fn))
 
@@ -135,6 +156,9 @@ class Recorder:
         run.done = True
         for frame in list(run.claims):
             self._settle(run, frame)
+        for i in list(run.inside):
+            if x := run.inside.pop(i, None):
+                self._count(run, x[2])
         run.frames.clear()
         run.at.clear()
         if run.tokens:                                             # a run started inside another one gives it back its place
@@ -175,6 +199,8 @@ class Recorder:
         names, values = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount + bool(code.co_flags & 4) + bool(code.co_flags & 8)], frame.f_locals
         everything = [(k, values[k]) for k in names if k in values]
         given = [(k, v) for i, (k, v) in enumerate(everything) if not (i == 0 and k in ("self", "cls"))]
+        for k, v in everything:
+            run.keep_hidden(k, v)
         before = show_args(everything) if run.text < MAX_TEXT else []
         run.frames[frame][6] = {a["name"]: a["value"] for a in before}
         args = [a for a in before if any(a["name"] == k for k, _ in given)]
@@ -223,7 +249,13 @@ class Recorder:
             if frame is None:
                 return
             line = frame.f_lineno
-            rec = run.wire.setdefault((n, line, run.frames[frame][3].get(line, 0)), {"out": bytearray(), "in": bytearray()})
+            recs = run.wire.setdefault((n, line, run.frames[frame][3].get(line, 0)), [])
+            rec = next((x for x in reversed(recs) if x["key"] == key), None)
+            if rec is None or rec["in"] and _REQUEST.match(data):      # another connection, or the next HTTP request on this one
+                if len(recs) < 100:
+                    recs.append(rec := {"key": key, "out": bytearray(), "in": bytearray()})
+                else:
+                    rec = recs[-1]
             if len(self.owner) > 10_000:
                 self.owner.clear()
             self.owner[key] = rec
@@ -236,8 +268,9 @@ class Recorder:
 
     def _call(self, frame, code, offset, func, arg0):
         """A project line calls into a library: if what it calls holds a connection, that connection is this line's until the line is over."""
+        self._driver(func)
         if not self._mine(code):
-            return _mon.DISABLE
+            return self._library(func, arg0)
         if type(func) is types.FunctionType and func.__code__.co_filename in self.files:      # the project's own function: followed by its own events
             return None
         if not (k := self._known(frame)):
@@ -252,6 +285,77 @@ class Recorder:
             else:
                 s.close()
         return None
+
+    def _driver(self, func) -> None:
+        """`connect` of a database driver: the connection it returns has just been opened, so something was sent."""
+        if getattr(func, "__name__", None) != "connect" or (own := getattr(func, "__code__", None)) is None or own in self.opens or own.co_filename in self.files:
+            return
+        if hasattr(sys.modules.get(str(getattr(func, "__module__", "")).split(".")[0]), "apilevel"):      # what PEP 249 asks of every driver
+            self.opens.add(own)
+            _mon.restart_events()
+
+    def _opened(self, value) -> None:
+        run, n = _run.get(), _step.get()
+        frame = run.at.get(n) if run is not None and not run.done and n is not None else None
+        if frame is not None and (s := network.held(value)) is not None:
+            with s:
+                p = network.place(network.peer(s))
+            if p:
+                self._place(run, n, frame.f_lineno, run.frames[frame][3].get(frame.f_lineno, 0), *p)
+
+    def _library(self, func, arg0):
+        """A library calls something. Only calls on a database's or an event loop's connection are kept; every other place is switched off for good."""
+        obj = self._receiver(func, arg0)
+        what = network.kind(type(obj)) if obj is not None else None
+        if what is None:
+            return _mon.DISABLE
+        run, n = _run.get(), _step.get()
+        frame = run.at.get(n) if run is not None and not run.done and n is not None else None
+        if frame is None:
+            return None
+        name, line = getattr(func, "__name__", ""), frame.f_lineno
+        time_ = run.frames[frame][3].get(line, 0)
+        if what == "loop":
+            if name in ("write", "writelines") and (p := network.transport(obj)):
+                self._place(run, n, line, time_, *p)
+            return None
+        conn = obj if callable(getattr(type(obj), "cursor", None)) else getattr(obj, "connection", None)
+        if len(run.inside) > 50 or any(c is conn and x[2] == n for _, c, x in list(run.inside.values())):      # the driver's own calls, inside the one already followed
+            return None
+        own = getattr(func, "__code__", None)
+        if own is not None and own.co_filename in self.files:
+            return None
+        s = network.held(obj)
+        if s is None:
+            return None
+        before = network.sent(s)
+        if before is None and not name.startswith("execute"):      # a local socket does not count its bytes: only what surely sends
+            s.close()
+            return None
+        if own is not None and own not in self.watched:
+            self.watched.add(own)
+            _mon.restart_events()                                  # its end may have been switched off already
+        run.inside[next(self.count)] = obj, conn, (s, before, n, line, time_)
+        return None
+
+    def _called(self, frame, code, offset, func, arg0):
+        """The end of a call to a function written in C."""
+        if (run := _run.get()) is not None and run.inside:
+            self._over(run, self._receiver(func, arg0))
+
+    def _left(self, frame, code) -> bool:
+        """The end of a library's Python function; False when it is not one that is waited for."""
+        if code not in self.watched:
+            return False
+        if (run := _run.get()) is not None and run.inside and code.co_varnames:
+            first = frame.f_locals.get(code.co_varnames[0])
+            self._over(run, first[0] if type(first) is tuple and first else first)      # a decorated method is given (self, ...)
+        return True
+
+    def _over(self, run, obj) -> None:
+        for i, (o, _, claim) in list(run.inside.items()):
+            if o is obj and run.inside.pop(i, None):               # another thread of the run may have just taken it
+                return self._count(run, claim)
 
     @staticmethod
     def _receiver(func, arg0):
@@ -270,11 +374,15 @@ class Recorder:
 
     def _settle(self, run, frame) -> None:
         """The line is over: each connection it used and that sent something since is a call of that line."""
-        for s, before, step, line, time_ in run.claims.pop(frame, ()):
-            with s:
-                after, peer = network.sent(s), network.peer(s)
-            if (before is None or after is None or after > before) and peer and (p := network.place(peer)):
-                self._place(run, step, line, time_, *p)
+        for claim in run.claims.pop(frame, ()):
+            self._count(run, claim)
+
+    def _count(self, run, claim) -> None:
+        s, before, step, line, time_ = claim
+        with s:
+            after, peer = network.sent(s), network.peer(s)
+        if (before is None or after is None or after > before) and peer and (p := network.place(peer)):
+            self._place(run, step, line, time_, *p)
 
     def _known(self, frame):
         """(run, frame, step) of the project function this event belongs to."""
@@ -329,6 +437,7 @@ class Recorder:
         now, entry = frame.f_locals, {}
         for name in _names(frame.f_code).get(w["at"], ()):
             if name in now:
+                run.keep_hidden(name, now[name])
                 text = "•••" if secret(name) and now[name] else show(now[name])
                 if text not in w["ix"]:
                     w["ix"][text] = len(w["texts"])
@@ -349,8 +458,10 @@ class Recorder:
                 self._error(run, frame.f_code, exc, line, step[0])["caught"] = step[0]
             _step.set(step[1])
             for key in [k for k in run.wire if k[0] == step[0]]:  # what its lines sent and got back
-                rec = run.wire.pop(key)
-                run.add("wire", id=step[0], line=key[1], out=network.readable(bytes(rec["out"])), back=network.readable(bytes(rec["in"])), sent=len(rec["out"]), got=len(rec["in"]))
+                for rec in run.wire.pop(key):
+                    out, back = (network.readable(bytes(rec[way])) if run.text < MAX_TEXT else "…" for way in ("out", "in"))
+                    run.text += len(out) + len(back)
+                    run.add("wire", id=step[0], line=key[1], out=out, back=back, sent=len(rec["out"]), got=len(rec["in"]))
             caught = [{"error": hide(error_text(exc))[:2000], "line": line} for exc, line in step[5].values()]
             w = step[7]
             if w["at"] is not None and "error" not in data:     # the last statement, the one that returned
@@ -371,7 +482,9 @@ class Recorder:
 
     def _return(self, frame, code, offset, value):
         if not self._mine(code):
-            return _mon.DISABLE
+            if code in self.opens:
+                return self._opened(value)
+            return None if self._left(frame, code) else _mon.DISABLE
         k = self._known(frame)
         if k and not code.co_flags & _GEN:
             run, n = k[0], k[2][0]
@@ -388,15 +501,22 @@ class Recorder:
 
     def _handled(self, frame, code, offset, exc):
         """Also told for `finally` and `with`: what is raised again afterwards is taken back by _unwind."""
-        if self._mine(code) and not isinstance(exc, (StopIteration, StopAsyncIteration, GeneratorExit, asyncio.CancelledError)) and (k := self._known(frame)) and len(k[2][5]) < 50:
+        if self._mine(code) and not isinstance(exc, (GeneratorExit, asyncio.CancelledError)) and (not isinstance(exc, _ENDS) or self._deeper(exc, code)) and (k := self._known(frame)) and len(k[2][5]) < 50:
             k[2][5][id(exc)] = exc, frame.f_lineno
+
+    def _deeper(self, exc, code) -> bool:
+        """It crossed another function of the project before it came to this one. The end of an iterator is not one of them."""
+        tb = exc.__traceback__
+        while tb:
+            c = tb.tb_frame.f_code
+            if c is not code and self._mine(c) and not (isinstance(exc, _ENDS) and c.co_name in ("__next__", "__anext__")):
+                return True
+            tb = tb.tb_next
+        return False
 
     def _error(self, run, code, exc, line: int, step: int) -> dict:
         """The exception, told once: by the first project function it comes out of, or the one that handles it."""
-        deeper, tb = False, exc.__traceback__
-        while tb:                                                  # a function of the project further down: it was told there
-            deeper, tb = deeper or (tb.tb_frame.f_code is not code and self._mine(tb.tb_frame.f_code)), tb.tb_next
-        if deeper and id(exc) in run.error_of:
+        if self._deeper(exc, code) and id(exc) in run.error_of:
             return run.errors[run.error_of[id(exc)]]
         if id(exc) in run.error_of and run.errors[run.error_of[id(exc)]]["raised"] == step:
             return run.errors[run.error_of[id(exc)]]
@@ -414,7 +534,7 @@ class Recorder:
     def _unwind(self, frame, code, offset, exc):
         if self._mine(code):
             k = self._known(frame)
-            if not k or isinstance(exc, GeneratorExit):            # the reader stopped reading
+            if not k or isinstance(exc, GeneratorExit) or isinstance(exc, _ENDS) and code.co_name in ("__next__", "__anext__"):      # the reader stopped reading, or there is nothing more to read
                 return self._finish(k)
             run, step = k[0], k[2]
             step[5].pop(id(exc), None)
@@ -422,6 +542,8 @@ class Recorder:
                 e = self._error(run, code, exc, frame.f_lineno, step[0])
                 e["crossed"].append(step[0])
             self._finish(k, error=hide(error_text(exc)))
+        else:
+            self._left(frame, code)
         return None
 
 
