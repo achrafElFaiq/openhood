@@ -1,6 +1,6 @@
 import os, subprocess, sys, time, json, socket, signal
 import httpx
-PY = "/Users/achrafelfaiq/Desktop/Projects/langgraph-security-scanner/langgraph-ai-compliance-assistant/.venv/bin/python"
+PY = os.environ.get("OPENHOOD_PY", sys.executable)
 BB = os.path.dirname(os.path.abspath(__file__))
 
 def port_open(p):

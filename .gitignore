@@ -5,3 +5,5 @@ graphs/
 .DS_Store
 build/
 *.egg-info/
+# what the black-box tests give
+tests/blackbox/results/

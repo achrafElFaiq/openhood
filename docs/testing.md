@@ -46,7 +46,7 @@ The tests were not changed between runs of the same set.
 |---|---|---|---|
 | A | an agent | README and `docs/views`, plus a list of areas to cover. Never openhood's code | `tests/blackbox/t_*.py` |
 | B | Astra | not recorded. Its browser checks match the page's wording closely | `tests/blackbox/lifecycle`, `tests/blackbox/browser` |
-| C | six agents, one per area | README and `docs/views`, and one line naming the area. Never the code or earlier results | not in the repository yet |
+| C | six agents, one per area | README and `docs/views`, and one line naming the area. Never the code or earlier results | `tests/blackbox/`: `ai_libraries`, `databases`, `servers`, `real_backends`, `dashboard`, `slowdown` |
 
 Run them:
 

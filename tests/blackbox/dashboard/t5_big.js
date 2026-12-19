@@ -1,0 +1,23 @@
+const L=require('./lib'),fs=require('fs');const E=process.env,C=L.check;
+(async()=>{
+for(const r of ['grid','deep','wide','big-answer','bulk-r3']){const a=fs.readFileSync(`${E.OH_RUN}/big-with-${r}`,'utf8'),b=fs.readFileSync(`${E.OH_RUN}/big-without-${r}`,'utf8');C(`/${r}: same answer with and without openhood`,'identical',a===b?'identical':'different',a===b&&a.length>5)}
+const {browser,page}=await L.open(E.BIG_DASH);
+const want={'/grid':403,'/deep':62,'/wide':122}; // route + handler + functions (+ leaf for grid)
+await L.tab(page,'Map');
+for(const r of Object.keys(want)){await page.locator('#mapv .mside .rr').filter({has:page.locator('b',{hasText:new RegExp('^'+r+'$')})}).click();const t=Date.now();const ok=await L.until(async()=>await page.locator('#mapv .xw .card').count()===want[r],8000);const ms=Date.now()-t;C(`Map ${r}: all cards`,want[r],await page.locator('#mapv .xw .card').count(),!!ok);C(`Map ${r}: drawn in under 2 s`,'< 2000 ms',ms,ms<2000);await L.sleep(800);
+ await page.locator('#mapv .xctl button').nth(2).click();await L.sleep(600);const o=await L.outside(page,'#mapv .xg','#mapv .xw .card');C(`Map ${r}: ⛶ fits the whole graph`,'0 cards outside',`${o[0]} of ${o[1]} outside, zoom ${(await L.scale(page.locator('#mapv .xw'))).toFixed(3)}`,o[0]===0);await L.shot(page,'t5-map-'+r.slice(1));
+ const ov=await page.evaluate(()=>{const l=[...document.querySelectorAll('#mapv .xw .card')].map(c=>[c.offsetLeft,c.offsetTop,c.offsetLeft+c.offsetWidth,c.offsetTop+c.offsetHeight]);let n=0;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++)if(l[i][0]<l[j][2]&&l[j][0]<l[i][2]&&l[i][1]<l[j][3]&&l[j][1]<l[i][3])n++;return n});C(`Map ${r}: cards do not cover each other`,0,ov,ov===0)}
+// smoothness while dragging 403 cards
+await page.locator('#mapv .mside .rr').filter({has:page.locator('b',{hasText:/^\/grid$/})}).click();await L.sleep(1500);
+await page.evaluate(()=>{window.__f=[];let p=performance.now();const t=n=>{__f.push(n-p);p=n;requestAnimationFrame(t)};requestAnimationFrame(t)});await page.mouse.move(700,150);await page.mouse.down();for(let i=0;i<60;i++){await page.mouse.move(700+i*3,150+i*2);await L.sleep(10)}await page.mouse.up();for(let i=0;i<15;i++){await page.mouse.wheel(0,-60);await L.sleep(20)}
+const f=(await page.evaluate(()=>__f)).sort((a,b)=>a-b);const p95=f[Math.floor(f.length*.95)];C('Map /grid: dragging and zooming stays smooth (95 % of frames)','under 50 ms',Math.round(p95)+' ms',p95<50);await L.shot(page,'t5-grid-zoomed');
+// Runs
+await L.tab(page,'Runs');const row=r=>page.locator('.runrow:not(.head)').filter({hasText:r}).first();
+for(const r of Object.keys(want)){await row(r).click();await L.sleep(500);await page.locator('#runs .rmenu .ichip',{hasText:'Execution graph'}).click();const ok=await L.until(async()=>await page.locator('#runs .xw .card').count()===want[r],8000);C(`Runs ${r}: all cards`,want[r],await page.locator('#runs .xw .card').count(),!!ok);await L.sleep(700);await page.locator('#runs .xctl button').nth(2).click();await L.sleep(500);const o=await L.outside(page,'#runs .xg','#runs .xw .card');C(`Runs ${r}: ⛶ fits the whole graph`,'0 cards outside',`${o[0]} of ${o[1]} outside`,o[0]===0);await L.shot(page,'t5-run-'+r.slice(1));await row(r).click();await L.sleep(300)}
+await L.step('big answer',async()=>{await row('/big-answer').click();await L.sleep(500);const t=Date.now();await page.locator('#runs .rmenu .ichip',{hasText:'Returned'}).click();await L.sleep(100);const s=(await page.locator('#runs .rd2').innerText()).length;C('a 300 KB answer opens quickly in Returned','under 2 s, text shown',`${Date.now()-t} ms, ${s} characters`,Date.now()-t<2000&&s>300);await L.shot(page,'t5-answer');await row('/big-answer').click()});
+// API, live
+await L.tab(page,'API');const n=await page.locator('section.rcard').count();C('API lists 154 routes',154,n,n===154);
+const card=h=>page.locator('section.rcard').filter({has:page.locator('.src',{hasText:h+'()'})});
+for(const r of ['wide','deep']){await card(r).locator('.rr').click();await L.sleep(400);await card(r).locator('button.play').click();const t=Date.now();const ok=await L.until(async()=>await page.locator('#world .card').count()===want['/'+r],30000);const ms=Date.now()-t;await L.sleep(800);C(`API /${r}: the live drawing ends with all cards`,want['/'+r],`${await page.locator('#world .card').count()} after ${ms} ms`,!!ok);await page.locator('#zfit').click();await L.sleep(600);const o=await L.outside(page,'#canvas','#world .card');C(`API /${r}: ⛶ fits the whole graph`,'0 cards outside',`${o[0]} of ${o[1]} outside`,o[0]===0);await L.shot(page,'t5-api-'+r)}
+L.noErr(page,'Big app');await browser.close();L.save('t5_big');
+})().catch(e=>{console.error(e);process.exit(1)});

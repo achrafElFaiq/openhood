@@ -1,7 +1,7 @@
 const fs = require('node:fs'), path = require('node:path')
 const {spawn} = require('node:child_process')
 const {chromium} = require('playwright')
-const python = '/Users/achrafelfaiq/Desktop/Projects/langgraph-security-scanner/langgraph-ai-compliance-assistant/.venv/bin/python'
+const python = process.env.OPENHOOD_PY || 'python'
 const base = 'http://127.0.0.1:19210', dashboard = 'http://127.0.0.1:19211'
 const wait = ms => new Promise(r => setTimeout(r,ms))
 const data = path.join(__dirname, '.isolated-'+process.pid)
