@@ -1,4 +1,4 @@
-# openhood
+<p align="center"><img src="docs/logo.png" alt="openhood" width="420"></p>
 
 Swagger for FastAPI that shows your code run: every route, the functions it calls, and each step of a request.
 
