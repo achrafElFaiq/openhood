@@ -2,6 +2,13 @@
 
 The changes in each version of OpenHood.
 
+## 0.3.0
+
+Not released yet.
+
+- Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`, or `OPENHOOD=0` in the environment.
+- Removed: `openhood(app, save=False)`. To keep no run after a restart, set `OPENHOOD_DATA` to a temporary folder.
+
 ## 0.2.0
 
 First release on PyPI.

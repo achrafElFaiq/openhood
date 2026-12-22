@@ -45,17 +45,6 @@ def t_pytest():
             check(f"pytest switch ({label}): dashboard off, app works", "9114 closed, 200", (port_open(9114), ok), not port_open(9114) and ok)
         finally: a.stop()
 #safe("pytest", t_pytest)
-def t_nosave():
-    shutil.rmtree(BB+"/data/nosave", ignore_errors=True)
-    a = App(BB+"/apps/core", "core", 9115, 9116, data=BB+"/data/nosave", env={"SAVE": "0"}).start().ready(path="/api/live")
-    try:
-        time.sleep(20)
-        for _ in range(3): httpx.get(a.url("/nested"))
-        time.sleep(1); r = a.dash("/api/runs"); print("nosave /api/runs:", str(r)[:200])
-        dbs = [f for dp, dn, fn in os.walk(BB+"/data/nosave") for f in fn if f.endswith(".db")]
-        check("save=False: no runs saved", "0 runs / no db file", (r.get("total"), dbs), not r.get("runs") and not dbs)
-    finally: a.stop()
-safe("nosave", t_nosave)
 # ---------- port taken ----------
 def t_port_taken():
     # case A: dashboard port taken, app port NOT adjacent

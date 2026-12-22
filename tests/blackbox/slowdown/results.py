@@ -7,8 +7,8 @@ lat = R("t1_sequential") + R("t2_code") + R("t3_concurrent")
 bad = [r["case"] for r in lat if not r["same_answers"]]
 put("same answers with and without openhood (21 cases)", "identical status and body", f"different: {bad}" if bad else "identical in all cases", "fail" if bad else "pass")
 for r in lat:
-    if r["mode"] in ("on", "nosave"):
-        put(f"time added, {r['case']}, {'saving' if r['mode'] == 'on' else 'save=False'}", none, f"median {r['base']:.2f} -> {r['p50']:.2f} ms; added {r['added_ms']} ms; p95 {r['p95_ms']} ms; {r['rps50']:.0f} requests/s", "unspecified")
+    if r["mode"] == "on":
+        put(f"time added, {r['case']}", none, f"median {r['base']:.2f} -> {r['p50']:.2f} ms; added {r['added_ms']} ms; p95 {r['p95_ms']} ms; {r['rps50']:.0f} requests/s", "unspecified")
 off = [r for r in lat if r["mode"] == "off"]
 put("OPENHOOD=0 turns it off: no time added", "same time as without openhood", "; ".join(f"{r['case']} {r['added']:+.2f} ms" for r in off), "pass" if all(r["added"] < max(.5, .15 * r["base"]) for r in off) else "unspecified")
 for r in R("t4_startup"): put(f"startup, {r['project']}, {r['mode']}", none, ", ".join(f"{k} {r[k]}" for k in ("first_answer_s", "cpu_after_s", "rss_mb", "stop_s")), "unspecified")

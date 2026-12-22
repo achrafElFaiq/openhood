@@ -204,4 +204,4 @@ async def big(request: Request):
     return {"n": len(body["data"]), "head": body["data"][:10]}
 
 if os.environ.get("NO_OPENHOOD_CALL") != "1":
-    openhood(app, port=int(os.environ.get("DASH_PORT", "9101")), save=os.environ.get("SAVE", "1") == "1")
+    openhood(app, port=int(os.environ.get("DASH_PORT", "9101")))
