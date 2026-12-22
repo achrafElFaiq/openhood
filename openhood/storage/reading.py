@@ -6,6 +6,8 @@ import json
 import sqlite3
 from collections import Counter
 
+from .source import places
+
 
 class Reading:
     """The questions of the page. `file`, `failed`, `problem`, `lost` and `source` are kept by the Store."""
@@ -62,10 +64,11 @@ class Reading:
                               FROM call c JOIN function_version v ON v.id = c.version_id JOIN function fn ON fn.id = v.function_id
                               JOIN payload i ON i.id = c.input_id LEFT JOIN payload o ON o.id = c.output_id
                               LEFT JOIN payload d ON d.id = c.detail_id WHERE c.run_id = ? ORDER BY c.step""", (rid,))
+        now = self._now()
         for c in calls:
-            c.pop("function_id")
-            now = self.source.find(c["file"], c["qualname"], c.pop("nth"))
-            c["input"], c["line"], c["detail"] = json.loads(c["input"]), now[0] if now else 0, json.loads(c["detail"]) if c["detail"] else {}
+            at = now[c.pop("function_id")]
+            c.pop("nth")
+            c["input"], c["line"], c["detail"] = json.loads(c["input"]), at[0] if at else 0, json.loads(c["detail"]) if c["detail"] else {}
         return {"run": run[0], "calls": calls, "errors": self._read("SELECT * FROM error WHERE run_id = ? ORDER BY no", (rid,)),
                 "external": self._read("SELECT step, line_offset, host, port, times FROM external_call WHERE run_id = ? ORDER BY step, line_offset", (rid,)),
                 "new": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee
@@ -134,11 +137,27 @@ class Reading:
                 "median_us": took[len(took) // 2] if took else None, "max_us": took[-1] if took else None, "points": points,
                 "routes": routes, "failing": failing, "new": new, "external": external, "warnings": warn}
 
+    def _now(self) -> dict:
+        """function -> (line, mark) in the code now; None when it is no longer there; (0, None) when its file cannot be read."""
+        named, marks, now = {}, {}, {}
+        for r in self._read("SELECT id, file, qualname, nth FROM function"):
+            named.setdefault((r["file"], r["qualname"]), []).append((r["id"], r["nth"]))
+        for r in self._read("SELECT function_id, code_hash FROM function_version"):
+            marks.setdefault(r["function_id"], set()).add((r["function_id"], r["code_hash"]))
+        for (file, name), before in named.items():
+            found = self.source.find(file, name)
+            if found is None:
+                now.update({i: (0, None) for i, _ in before})
+                continue
+            place = places(before, set().union(*(marks.get(i, set()) for i, _ in before)), {nth: mark for nth, (_, mark) in found.items()})
+            now.update({i: found.get(place.get(i)) for i, _ in before})
+        return now
+
     def _calls(self, mine: str = "", n: dict | None = None) -> tuple:
         """(every function, its place and mark in the code now, the calls between those still in the code).
         A call is `old` when its caller was changed since it made it."""
-        functions = self._read("SELECT id, file, qualname, nth FROM function")
-        now = {r["id"]: self.source.find(r["file"], r["qualname"], r.pop("nth")) for r in functions}      # None: it is no longer in the code
+        functions = self._read("SELECT id, file, qualname FROM function")
+        now = self._now()
         calls = self._read(f"""SELECT f.id, f.function_id AS a, f.route_id AS route, f.callee_id AS b, f.type AS via FROM fact f
                                WHERE f.kind = 'call' {mine} ORDER BY f.id""", n or {})
         calls = [c for c in calls if now[c["b"]] and (c["a"] is None or now[c["a"]])]

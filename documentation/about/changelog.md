@@ -17,6 +17,7 @@ Not released yet.
 - Fixed: when several functions of one file have the same name, adding one above another mixed their runs.
 - The code of a function in its panel comes from the function that ran. It is also shown for files created after the start.
 - Map: after a function is changed, its previous calls are hidden until the new code makes them.
+- Fixed: adding or removing an `@overload` above a function hid its calls on the Map until the next run.
 - Fixed: a property and its setter were one card in Runs and Compare.
 - Fixed: warnings about the project's code, such as an invalid escape sequence, were printed again and again.
 - Fixed: values that match `*args: int`, `**kwargs: int` or `-> Self` were marked as new.
