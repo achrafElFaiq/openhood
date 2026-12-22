@@ -6,6 +6,7 @@ Reads the annotations of functions and classes as they are written; nothing is i
 from __future__ import annotations
 
 import ast
+import copy
 import re
 
 SURE = "sure"                                                    # said somewhere else: a class of a library, an alias
@@ -27,6 +28,25 @@ def _name(node) -> str:
 
 def _args(node) -> list:
     return node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+
+
+def _inside(container: str, node):
+    """tuple[node], dict[node]."""
+    return ast.Subscript(ast.Name(container), node)
+
+
+def _self(node, owner: str | None):
+    """`Self` is the class it is written in."""
+    if node is None or owner is None or not any(_name(x) == "Self" for x in ast.walk(node)):
+        return node
+
+    class Named(ast.NodeTransformer):
+        def visit_Name(self, x):
+            return ast.Name(owner) if x.id == "Self" else x
+
+        def visit_Attribute(self, x):
+            return ast.Name(owner) if x.attr == "Self" else x
+    return Named().visit(copy.deepcopy(node))
 
 
 def types_of(node) -> list:
@@ -53,15 +73,27 @@ def types_of(node) -> list:
 
 
 class Declared:
-    def __init__(self):
+    def __init__(self, files_of):
+        """`files_of(class name)`: [(file, tree)] of the project files that may hold it. Read when an annotation names the class."""
+        self.files_of, self.asked, self.files = files_of, set(), set()
         self.classes: dict[str, tuple[dict, list]] = {}          # name -> (its fields, its bases)
         # (file, name, nth) -> (its arguments, what it returns)
         self.functions: dict[tuple[str, str, int], tuple[dict, list]] = {}
 
+    def _has(self, cls: str) -> bool:
+        if cls not in self.asked:
+            self.asked.add(cls)
+            for file, tree in self.files_of(cls):
+                self.read(file, tree)
+        return cls in self.classes
+
     def read(self, file: str, tree) -> None:
+        if file in self.files:
+            return
+        self.files.add(file)
         seen: dict[str, int] = {}
 
-        def walk(node, pre):
+        def walk(node, pre, owner=None):
             for c in ast.iter_child_nodes(node):
                 if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     q, a = pre + c.name, c.args
@@ -69,8 +101,14 @@ class Declared:
                     plain = [*a.posonlyargs, *a.args]
                     default = dict(zip([x.arg for x in plain][len(plain) - len(a.defaults):], a.defaults)) | {x.arg: d
                             for x, d in zip(a.kwonlyargs, a.kw_defaults) if d}
-                    self.functions[file, q, seen[q]] = {x.arg: self._with(x.annotation, default.get(x.arg))
-                                                        for x in [*plain, *a.kwonlyargs]}, types_of(c.returns)
+                    given = {x.arg: self._with(_self(x.annotation, owner), default.get(x.arg)) for x in [*plain, *a.kwonlyargs]}
+                    if a.vararg and a.vararg.annotation:
+                        given[a.vararg.arg] = [_inside("tuple", _self(a.vararg.annotation, owner))]
+                    if a.kwarg and a.kwarg.annotation:
+                        each = _self(a.kwarg.annotation, owner)
+                        whole = isinstance(each, ast.Subscript) and _name(each.value) == "Unpack"      # a TypedDict: all of them
+                        given[a.kwarg.arg] = types_of(each.slice) if whole else [_inside("dict", each)]
+                    self.functions[file, q, seen[q]] = given, types_of(_self(c.returns, owner))
                     walk(c, f"{q}.<locals>.")
                 elif isinstance(c, ast.ClassDef):
                     fields = {x.target.id: self._with(x.annotation, x.value) for x in c.body if isinstance(x, ast.AnnAssign)
@@ -81,9 +119,9 @@ class Declared:
                                            for n in {**old[0],
                                                      **fields}}, old[1] + [_name(b.value if isinstance(b, ast.Subscript) else b)
                                                              for b in c.bases]
-                    walk(c, f"{pre}{c.name}.")
+                    walk(c, f"{pre}{c.name}.", c.name)
                 else:
-                    walk(c, pre)
+                    walk(c, pre, owner)
         walk(tree, "")
 
     @staticmethod
@@ -92,7 +130,7 @@ class Declared:
         return [*found, default] if found and isinstance(default, ast.Constant) and default.value is None else found
 
     def _field(self, cls: str, name: str, above=()) -> list:
-        if cls not in self.classes:
+        if not self._has(cls):
             return [] if cls in _ROOTS else [SURE]
         fields, bases = self.classes[cls]
         return fields[name] if name in fields else [x for b in bases if b not in above
@@ -113,7 +151,7 @@ class Declared:
                     if own in _DICT and not items else [])
         if name:
             return self._field(own, name)
-        return [] if own in self.classes else [SURE]
+        return [] if self._has(own) else [SURE]
 
     def says(self, types: list, path: str, type: str, loose: bool = False) -> bool:
         """Is `type` at `path` (".items[].price") what `types` announces? `loose`: JSON, where a date is a text."""
@@ -141,4 +179,4 @@ class Declared:
         if own == type.rsplit(".", 1)[-1] or own == "Callable":
             return True
         # an alias: only its own class could say more
-        return data if own in self.classes else type != "null" and (data or type.islower())
+        return data if self._has(own) else type != "null" and (data or type.islower())

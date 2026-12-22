@@ -1,6 +1,6 @@
 # Where runs are stored
 
-OpenHood saves runs in one SQLite file per project, on the machine where the app runs. The file is never inside your project, so it cannot end up in git or in a Docker image.
+OpenHood saves runs in one SQLite file per app, on the machine where the app runs. Two apps of the same project, such as `main.py` and `admin.py`, have separate runs. The file is never inside your project, so it cannot end up in git or in a Docker image.
 
 | System | Folder |
 |---|---|

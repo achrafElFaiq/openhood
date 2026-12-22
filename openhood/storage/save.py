@@ -35,7 +35,7 @@ class Save:
         self._request()
         self._calls()
         self._learned()
-        store._judge(db, self.id)
+        store._judge(db, "f.first_run_id = ?", (self.id,))
 
     def _text(self, body: str | None) -> int | None:
         if body is None:

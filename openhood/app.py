@@ -22,8 +22,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .recording import network
-from .analysis.graph import find_python_files
-from .read_app import read_app, read_openapi
+from .project import ProjectFiles
+from .read_app import place_of, read_app, read_openapi
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
@@ -118,7 +118,7 @@ class Live:
         self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
         self.site = self.httpd = self.loop = self.recorder = None
         self.served: dict | None = None                          # endpoint -> its routes
-        self.files: dict[str, str] = {}                          # the project's files: absolute path -> path shown
+        self.files = ProjectFiles(root)
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
 
@@ -148,10 +148,14 @@ class Live:
         self.store.stop()
 
     def _follow(self) -> None:
-        from .frameworks.served import own, with_links
-        files = self.files = with_links({str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)})
-        self.recorder, self.served = Recorder(files), own(self.app, files)
-        self.store.start(sorted(set(files.values())), {(m, p): about for routes in self.served.values() for m, p, about in routes})
+        self.recorder = Recorder(self.files)
+        self._routes()
+        self.store.start(self.files)
+
+    def _routes(self) -> None:
+        from .frameworks.served import own
+        self.served = own(self.app, self.files)
+        self.store.about = {(m, p): about for routes in self.served.values() for m, p, about in routes}
 
     def _analyse(self) -> None:
         from .frameworks.served import actual
@@ -335,6 +339,9 @@ class Live:
             from .frameworks.served import routed
             end, params = routed(self.app, scope)
             run.request["params"] = run.request["params"] or params
+            if end is not None and id(end) not in self.served and self.files[place_of(end)[0]] is not None:
+                self._routes()                                      # a route added while the app runs
+                self.served.setdefault(id(end), [])                 # looked for once
         found = [(p, about) for m, p, about in self.served.get(id(end), []) if m == method]
         if len(found) > 1:                                          # one function behind several routes
             found = [x for x in found if re.search(re.sub(r"\\{[^{}]*\\}", lambda m: ".+" if ":path" in m[0] else "[^/]+", re.escape(x[0])) + "/?$", path)] or found

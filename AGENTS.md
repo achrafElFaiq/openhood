@@ -21,14 +21,17 @@ Paths are in `openhood/`.
 | How values are shown, hidden secrets | `recording/values.py` |
 | The one-word label of an input or output | `recording/label.py` |
 | Database tables | `storage/schema.sql` |
+| Which files are the project's | `project.py` |
 | Saving a run | `storage/store.py`, `storage/save.py` |
+| Functions and their versions | `storage/source.py` |
+| What the annotations say, for "New" | `storage/declared.py` |
 | What the pages ask the database | `storage/reading.py` |
 | Dashboard addresses (`/api/...`) | `dashboard/server.py` |
 | The pages: Overview, API, Map, Runs, Compare | `dashboard/static/page.js`, one section per page |
 | Colours, sizes, layout | `dashboard/static/style.css` |
 | Routes of the running app | `frameworks/served.py` |
 
-`analysis/` (except `declared.py`), `frameworks/fastapi.py` and `frameworks/swagger.py` read the project's code at start. They will be removed (issue #4): do not build on them.
+`analysis/`, `frameworks/fastapi.py` and `frameworks/swagger.py` read the project's code at start. They will be removed (issue #4): do not build on them.
 
 Outside the package: `documentation/` is the documentation site, `docs/example/` a small app to try a change on, `tests/` the tests.
 
