@@ -8,19 +8,14 @@ import os
 import sys
 from pathlib import Path
 
+from ..read_app import all_routes, methods_of, place_of
 from ..recording.label import of_type
 
 
-def _walk(routes, prefix: str = ""):
+def _walk(routes):
     """(route, full path) of every route, inside mounted apps too."""
-    import fastapi.routing
-    expand = getattr(fastapi.routing, "iter_route_contexts", None)  # recent versions keep an included router as one entry
-    for r in expand(routes) if expand else routes:
-        path = prefix + (getattr(r, "path", "") or "")
-        if getattr(r, "endpoint", None):
-            yield r, path
-        elif inner := getattr(r, "routes", None) or getattr(getattr(r, "original_route", None), "routes", None):
-            yield from _walk(inner, path)
+    for path, route in all_routes(routes):
+        yield route, path
 
 
 def routed(app, scope: dict):
@@ -170,21 +165,10 @@ def _about(r, path: str) -> dict:
 
 
 def own(app, files) -> dict[int, list[tuple[str, str, dict]]]:
-    """Like `served`, from the app alone: the routes whose function is written in one of `files`."""
+    """The function object behind a route -> [(method, full path, what the code says about it)], for the routes the page lists."""
     out: dict = {}
-    for r, path in _walk(app.routes):
-        if (at := _where(r.endpoint)) and at[0] in files:
-            methods = getattr(r, "methods", None) or {"WEBSOCKET"}
-            for method in methods - ({"HEAD"} if len(methods) > 1 else set()):
-                out.setdefault(id(r.endpoint), []).append((method, path, _about(r, path)))
-    return out
-
-
-def served(app, api: dict) -> dict[int, list[tuple[str, str, dict]]]:
-    """The function object behind a route -> [(method, full path, what the code says about it)], for the routes of the map."""
-    own, out = {(r["method"], r["full_path"]) for r in api["routes"]}, {}
-    for r, path in _walk(app.routes):
-        for method in getattr(r, "methods", None) or ["WEBSOCKET"]:
-            if (method, path) in own:
-                out.setdefault(id(r.endpoint), []).append((method, path, _about(r, path)))
+    for path, route in all_routes(app.routes):
+        if place_of(route.endpoint)[0] in files:
+            for method in methods_of(route):
+                out.setdefault(id(route.endpoint), []).append((method, path, _about(route, path)))
     return out

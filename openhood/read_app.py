@@ -2,81 +2,183 @@
 
 import functools
 import inspect
+import json
 
 import fastapi.routing
 from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel
+from starlette.routing import WebSocketRoute
 
 
 def read_app(app, project_files):
-    try:
-        openapi, problem = app.openapi(), None
-    except Exception as error:
-        openapi, problem = {}, str(error)
-
+    openapi, problem = read_openapi(app)
     return {
-        "name": app.title,
-        "version": app.version,
-        "summary": app.summary,
-        "description": app.description,
+        "name": to_json(app.title),
+        "version": to_json(app.version),
+        "summary": to_json(app.summary),
+        "description": to_json(app.description),
+        "tags": [to_json(tag) for tag in app.openapi_tags or []],
         "routes": read_routes(app, project_files),
         "openapi": openapi,
         "problem": problem,
     }
 
 
+def read_openapi(app):
+    """The OpenAPI document of the app, or why it cannot be made."""
+    kept = app.openapi_schema
+    try:
+        openapi = app.openapi()
+        if not isinstance(openapi, dict):
+            raise TypeError(f"app.openapi() returned {type(openapi).__name__}, not a dict")
+        return json.loads(json.dumps(openapi), parse_constant=str), None
+    except (Exception, SystemExit) as error:
+        return {}, str(error) or type(error).__name__
+    finally:
+        app.openapi_schema = kept  # the app keeps the first document it makes: ours must not be that one
+
+
+# ------------------------------------------------------------------ routes
 def read_routes(app, project_files):
     """The routes written in the project: not /docs, nor those of a library."""
     routes = []
     for path, route in all_routes(app.routes):
-        code = code_of(route.endpoint)
-        if code is None or code.co_filename not in project_files:
+        file, line, name = place_of(route.endpoint)
+        if file not in project_files:
             continue
-        methods = getattr(route, "methods", None) or {"WEBSOCKET"}
-        if len(methods) > 1:
-            methods = methods - {"HEAD"}  # a GET route often answers HEAD too
-        for method in sorted(methods):
+        for method in methods_of(route):
             routes.append({
                 "method": method,
                 "path": path,
-                "function": code.co_name,
-                "file": project_files[code.co_filename],
-                "line": code.co_firstlineno,
-                "tags": jsonable_encoder(getattr(route, "tags", [])),  # a tag can be an Enum
+                "function": name,
+                "file": project_files[file],
+                "line": line,
+                "summary": getattr(route, "summary", None),
+                "description": getattr(route, "description", None),
+                "tags": [to_json(tag) for tag in getattr(route, "tags", None) or []],
+                "deprecated": getattr(route, "deprecated", None),
+                "in_schema": getattr(route, "include_in_schema", True),
+                "openapi_extra": to_json(getattr(route, "openapi_extra", None)),
                 "parameters": read_parameters(getattr(route, "dependant", None)),
             })
     return routes
 
 
-def all_routes(routes, prefix=""):
+def all_routes(routes, prefix="", parents=()):
     """Every route with its full path, also inside routers and mounted apps."""
+    if any(routes is parent for parent in parents):  # an app mounted in itself
+        return
+    parents = (*parents, routes)
     if hasattr(fastapi.routing, "iter_route_contexts"):  # recent FastAPI keeps a router as one entry
         routes = fastapi.routing.iter_route_contexts(routes)
     for route in routes:
-        path = prefix + getattr(route, "path", "")
+        path = prefix + (getattr(route, "path", None) or "")
         if getattr(route, "endpoint", None):
             yield path, route
-        elif getattr(route, "routes", None):
-            yield from all_routes(route.routes, path)
+        else:
+            yield from all_routes(routes_inside(route), path, parents)
 
 
-def code_of(endpoint):
-    """The code of a route's function, also behind a decorator, a partial or an object that can be called."""
+def routes_inside(mount):
+    """The routes of a mounted app, also when the app is behind middlewares."""
+    mount = getattr(mount, "original_route", mount)
+    for _ in range(20):
+        if getattr(mount, "routes", None):
+            return mount.routes
+        mount = getattr(mount, "app", None)
+    return []
+
+
+def methods_of(route):
+    if isinstance(getattr(route, "original_route", route), WebSocketRoute):
+        return ["WEBSOCKET"]
+    methods = set(getattr(route, "methods", None) or [])
+    if not methods:  # a class with one function per method: get(), post()...
+        methods = {name.upper() for name in ["get", "post", "put", "patch", "delete", "options"] if hasattr(route.endpoint, name)}
+    if len(methods) > 1:
+        methods.discard("HEAD")  # a GET route often answers HEAD too
+    return sorted(methods) or ["ANY"]
+
+
+def place_of(endpoint):
+    """(file, line, name) of a route's function, also behind a decorator, a partial or an object that can be called."""
     while isinstance(endpoint, functools.partial):
         endpoint = endpoint.func
     endpoint = inspect.unwrap(endpoint)
+    if inspect.isclass(endpoint):
+        try:
+            return inspect.getsourcefile(endpoint), inspect.getsourcelines(endpoint)[1], endpoint.__name__
+        except (OSError, TypeError):
+            return None, None, None
     if not hasattr(endpoint, "__code__"):
         endpoint = type(endpoint).__call__
-    return getattr(endpoint, "__code__", None)
+    code = getattr(endpoint, "__code__", None)
+    return (code.co_filename, code.co_firstlineno, code.co_name) if code else (None, None, None)
 
 
+# ------------------------------------------------------------------ parameters
 def read_parameters(dependant):
     """What a route asks for, its dependencies included."""
     if dependant is None:
         return []
-    parameters = []
+    parameters = {}
     for place in ["path", "query", "header", "cookie", "body"]:
-        for field in getattr(dependant, place + "_params"):
-            parameters.append({"in": place, "name": field.alias, "required": field.field_info.is_required()})
+        fields = getattr(dependant, place + "_params")
+        media_types = [getattr(field.field_info, "media_type", None) for field in fields]
+        for field in fields:
+            for name, info in names_in(field, place):
+                parameters[place, name] = {
+                    "in": place,
+                    "name": name,
+                    "type": type_name(info.annotation),
+                    "required": info.is_required(),
+                    "default": default_of(info),
+                    # one for the whole body: a form that has a file is sent as multipart
+                    "media_type": "multipart/form-data" if "multipart/form-data" in media_types else media_types[0],
+                }
     for dependency in dependant.dependencies:
-        parameters += read_parameters(dependency)
-    return parameters
+        for parameter in read_parameters(dependency):  # two dependencies can ask for the same header
+            parameters.setdefault((parameter["in"], parameter["name"]), parameter)
+    return list(parameters.values())
+
+
+def names_in(field, place):
+    """[(name in the request, information)]: one, or one per field when a model holds all the parameters."""
+    info = field.field_info
+    is_model = inspect.isclass(info.annotation) and issubclass(info.annotation, BaseModel)
+    if not is_model or (place == "body" and "form" not in info.media_type):
+        return [(field.alias, info)]
+    names = []
+    for name, inner in info.annotation.model_fields.items():
+        if place == "header" and not inner.alias:
+            name = name.replace("_", "-")
+        names.append((inner.alias or name, inner))
+    return names
+
+
+def default_of(info):
+    default = info.get_default()
+    if info.is_required() or info.default_factory or default is None:
+        return None
+    return to_text(default)
+
+
+def type_name(annotation):
+    """int -> "int", list[int] | None -> "list[int] | None"."""
+    return annotation.__name__ if inspect.isclass(annotation) else to_text(annotation).replace("typing.", "")
+
+
+# ------------------------------------------------------------------ values an author can put anywhere
+def to_json(value):
+    """The value, or its text when JSON cannot hold it."""
+    try:
+        return json.loads(json.dumps(jsonable_encoder(value)), parse_constant=str)
+    except Exception:
+        return to_text(value)
+
+
+def to_text(value):
+    try:
+        return repr(value)
+    except Exception:
+        return type(value).__name__

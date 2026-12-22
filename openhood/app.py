@@ -23,7 +23,7 @@ from urllib.parse import quote
 
 from .recording import network
 from .analysis.graph import find_python_files
-from .read_app import read_app
+from .read_app import read_app, read_openapi
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
@@ -154,7 +154,7 @@ class Live:
         self.store.start(sorted(set(files.values())), {(m, p): about for routes in self.served.values() for m, p, about in routes})
 
     def _analyse(self) -> None:
-        from .frameworks.served import actual, served
+        from .frameworks.served import actual
         from .analysis.objects import settle
         out = Path(tempfile.mkdtemp(prefix="openhood-")) / "map.json"
         try:
@@ -169,7 +169,6 @@ class Live:
                 settle(data["graph"], self.root, self.app, self.state)
             except Exception as e:                                  # the map from the code alone still stands
                 print(f"[openhood] objects of the app not read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-            self.served = served(self.app, data["api"])
             self.site.load(**data)
         except Exception as e:
             self.site.failed = f"{type(e).__name__}: {e}"
@@ -182,10 +181,8 @@ class Live:
         return read_app(self.app, self.files)
 
     def openapi(self) -> dict:
-        try:
-            return self.app.openapi()
-        except Exception as e:
-            return {"error": error_text(e)}
+        openapi, problem = read_openapi(self.app)
+        return {"error": problem} if problem else openapi
 
     # -------------------------------------------------------------- runs
     def run(self, req: dict) -> str:

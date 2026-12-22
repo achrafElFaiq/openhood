@@ -397,16 +397,27 @@ let FACTS = null;                // what reading the code says about each functi
 // ------------------------------------------------------------------ API: FastAPI routes, each opening its call graph
 let API = null;
 const MCOLOR = { GET: "#22c55e", POST: "#3b82f6", PUT: "#f59e0b", PATCH: "#f59e0b", DELETE: "#ef4444", WEBSOCKET: "#a855f7" };
+// the routes come from the running app. `old`, what the code says, only links them to the functions of the graph
+function fromApp(old) {
+  const was = new Map(old.routes.map((r) => [`${r.method} ${r.full_path}`, r]));
+  const routes = APP.routes.map((r) => {
+    const o = was.get(routeKey(r)), body = r.parameters.filter((p) => p.in === "body");
+    return { method: r.method, full_path: r.path, file: r.file, line: r.line, fn: r.function, served: true, handler: o?.handler, depends_on: o?.depends_on || [],
+      docs: { summary: r.summary || "", description: r.description || "", tags: r.tags, deprecated: r.deprecated, in_schema: r.in_schema, extra: r.openapi_extra, security: [], responses: [],
+        parameters: r.parameters.filter((p) => p.in !== "body"), body: body.length ? { media_type: (body.find((p) => /multipart/.test(p.media_type)) || body[0]).media_type } : null } };
+  });
+  return { ...old, routes, routers: [{ about: { openapi_tags: APP.tags } }] };
+}
 async function loadApi() {
   if (!API) {
     const [r, m] = await Promise.all([fetch("/api/routes").then((x) => x.json()), M ? null : fetch("/api/model").then((x) => x.json())]);
     if (m) M = prepModel(m);
-    API = r;
+    API = APP ? fromApp(r) : r;
     const byPos = {};
     for (const n of G.nodes) if (n.file && n.line) byPos[`${n.file}:${n.line}:${n.name}`] = n.id;
     API.routes.forEach((rt, i) => {                // a route is a starting point of the call graph, like a command
       const sc = rt.handler && M.S[rt.handler], gid = sc && byPos[`${sc.file}:${sc.line}:${sc.name}`];
-      rt.gid = gid; rt.id = "route:" + i;
+      rt.gid = gid; rt.id = "route:" + i; rt.fn ??= sc?.name;
       N[rt.id] = { id: rt.id, kind: "run", entry: true, name: `${rt.method} ${rt.full_path}`, file: rt.file, line: rt.line };
       const deps = [...new Set(rt.depends_on.flatMap((d) => d.ids))].map(gidOf).filter(Boolean).map(toItem).filter(Boolean);      // run before the handler
       OUTI[rt.id] = [...deps.map((b) => ({ a: rt.id, b, kind: "depends", sure: true, line: 0, args: [], text: "" })),
@@ -445,14 +456,14 @@ function grouped(list, row) {
   return shownGroups.map(([t, l]) => (tagged ? `<div class="rg">${esc(t || "No tag")}${says.get(t) ? `<em>${esc(says.get(t))}</em>` : ""}<span>${l.length}</span></div>` : "") + l.map(row).join("")).join("") || `<div class="xnote">Nothing matches.</div>`;
 }
 // the title someone wrote; without one, FastAPI makes it from the function's name, which says nothing more
-const titleOfRoute = (r) => { const h = r.handler && M.S[r.handler], t = r.docs.summary || ""; return h && t.toLowerCase() === h.name.replace(/_/g, " ").toLowerCase() ? "" : t; };
+const titleOfRoute = (r) => { const t = r.docs.summary || ""; return r.fn && t.toLowerCase() === r.fn.replace(/_/g, " ").toLowerCase() ? "" : t; };
 function renderRoutes() {
   const q = $("#search").value.trim().toLowerCase();
   const list = (API?.routes || []).filter((r) => !q || `${r.method} ${r.full_path} ${r.file} ${r.docs.tags.join(" ")} ${r.docs.summary}`.toLowerCase().includes(q));
   const bar = (r) => {
-    const sc = r.handler && M.S[r.handler], open = r.id === apiRoute;
+    const open = r.id === apiRoute;
     return `<section class="rcard${open ? " ropen" : ""}${r.docs.deprecated ? " dep" : ""}" style="--c:${MCOLOR[r.method] || "#a1a1aa"}"><div class="rr${open ? " sel" : ""}" data-route="${esc(r.id)}"><span class="mth">${esc(r.method)}</span>`
-      + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span class="sum">${esc(titleOfRoute(r) || r.docs.description.trim().split("\n")[0])}</span><span class="src">${sc ? esc(sc.name) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>${open ? `<div class="rbody">${sideRoute(N[r.id])}</div>` : ""}</section>`;
+      + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span class="sum">${esc(titleOfRoute(r) || r.docs.description.trim().split("\n")[0])}</span><span class="src">${r.fn ? esc(r.fn) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>${open ? `<div class="rbody">${sideRoute(N[r.id])}</div>` : ""}</section>`;
   };
   const models = Object.entries(LIVE.openapi?.components?.schemas || {}).filter(([k]) => !q || k.toLowerCase().includes(q));
   $("#tree").innerHTML = grouped(list, bar) + (models.length ? `<div class="schemas bo"><div class="rg">Schemas<span>${models.length}</span></div>${models.map(([k, x]) => `<details class="sf"><summary class="sr"><b>${esc(k)}</b><span>${esc(typeOf(x))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="kids" data-refs="${esc(JSON.stringify([`#/components/schemas/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`]))}"></div></details>`).join("")}</div>` : "");
@@ -585,7 +596,7 @@ function sideRoute(n) {
   const part = (name, html) => `<div class="part"><div class="sh">${name}</div>${html}</div>`;
   return (runs ? `<div class="rrun">${runForm(r)}<div id="runout">${runResult(r)}</div></div>` : part("Parameters", input || `<p class="nop">No parameters</p>`))
     + `<div class="rdoc">`
-    + (about ? `<div class="rd">${about}</div>` : "") + part("Responses", op ? responsesOf(op) : output || `<p class="nop">No declared response</p>`)
+    + (about ? `<div class="rd">${about}</div>` : "") + (op ? part("Responses", responsesOf(op)) : APP ? "" : part("Responses", output || `<p class="nop">No declared response</p>`))
     + (d.extra ? part("OpenAPI extra", `<div class="ex"><pre class="val">${esc(typeof d.extra === "string" ? d.extra : JSON.stringify(d.extra, null, 2))}</pre></div>`) : "") + "</div>";
 }
 // a model has its own panel: its fields, the routes that read or return it, its code
@@ -659,7 +670,8 @@ $("#s-close").onclick = () => { closeSide(); if (shown) renderFlow(); };
 const FORM = {}, PICK = {};      // what was typed, per route; the call looked at, per function
 const ms = (t) => (t == null ? "" : t >= 1000 ? `${(t / 1000).toFixed(t >= 10000 ? 1 : 2)} s` : t >= 10 ? `${Math.round(t)} ms` : t >= 0.1 ? `${t.toFixed(1)} ms` : "<0.1 ms");
 const deref = (x) => { while (x?.$ref) x = x.$ref.slice(2).split("/").reduce((o, k) => o?.[k.replace(/~1/g, "/").replace(/~0/g, "~")], LIVE.openapi); return x || {}; };
-const opOf = (r) => LIVE.openapi?.paths?.[r.full_path]?.[r.method.toLowerCase()];
+const pathOf = (r) => LIVE.openapi?.paths?.[r.full_path.replace(/:\w+}/g, "}")];      // {name:path} is written {name} there
+const opOf = (r) => pathOf(r)?.[r.method.toLowerCase()];
 const refName = (ref) => ref.split("/").pop();
 // the type of a schema in one line; the models it names; what else is said about it
 function typeOf(x) {
@@ -717,7 +729,7 @@ function sample(schema, depth = 0) {      // a value that fits a schema: its exa
 }
 // the fields of a request: from the app's OpenAPI, else from what the code says
 function requestOf(r) {
-  const doc = LIVE.openapi?.paths?.[r.full_path], op = doc?.[r.method.toLowerCase()], fields = [];
+  const doc = pathOf(r), op = doc?.[r.method.toLowerCase()], fields = [];
   if (!op) {
     for (const [, name] of r.full_path.matchAll(/{(\w+)(?::\w+)?}/g)) fields.push({ in: "path", name, required: true, schema: {} });
     for (const f of r.docs.parameters) if (f.in !== "path") fields.push({ in: f.in, name: f.name, required: f.required, schema: {} });
