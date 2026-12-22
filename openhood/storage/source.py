@@ -62,6 +62,21 @@ def functions_of(tree) -> list[tuple]:
     return [(line, name, nth, _mark(node)) for line, name, nth, node in _defs(tree)]
 
 
+def places(before: list[tuple], marks: set[tuple], now: dict) -> dict:
+    """Functions of one name in a file: function -> its place among them now. Its code tells which one it is, else the place it had.
+    before: [(function, the place it had)]; marks: {(function, a mark it had)}; now: place -> mark."""
+    found = {}
+    for same_place in (True, False):
+        for place, mark in now.items():
+            for function, old in before:
+                if function not in found and place not in found.values() and (old == place or not same_place) and (function, mark) in marks:
+                    found[function] = place
+    for function, old in before:                                   # its code was changed
+        if function not in found and old in now and old not in found.values():
+            found[function] = old
+    return found
+
+
 def code_of(path: Path, name: str, line: int) -> dict | None:
     """The code of the function whose first line, or first decorator, is this one; when the file was edited since, of the only one of its name.
     `skipped`: the lines of its decorators, which are left out."""
@@ -84,15 +99,18 @@ class Source:
     def __init__(self, root: Path):
         self.root, self.known = root, {}
 
-    def find(self, file: str, name: str, nth: int):
-        """(line, mark) of a function; None when it is no longer there; (0, None) when the file cannot be read, as in the middle of an edit."""
+    def find(self, file: str, name: str) -> dict | None:
+        """The functions of this name: place among them -> (line, mark). None when the file cannot be read, as in the middle of an edit."""
         try:
             stat = (self.root / file).stat()
         except OSError:
-            return None
+            return {}
         when = stat.st_mtime_ns, stat.st_size
         if self.known.get(file, (None,))[0] != when:
             tree = read(self.root / file)
-            self.known[file] = when, tree and {(q, n): (line, mark) for line, q, n, mark in functions_of(tree)}
+            functions = None if tree is None else {}
+            for line, q, nth, mark in functions_of(tree) if tree else ():
+                functions.setdefault(q, {})[nth] = line, mark
+            self.known[file] = when, functions
         functions = self.known[file][1]
-        return (0, None) if functions is None else functions.get((name, nth))
+        return None if functions is None else functions.get(name, {})

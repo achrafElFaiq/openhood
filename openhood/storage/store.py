@@ -18,12 +18,13 @@ import threading
 import time
 from pathlib import Path
 
+from ..parse import parse
 from .declared import Declared, types_of
 from .reading import Reading
 from .save import Save
-from .source import Source, functions_of, read
+from .source import Source, functions_of, places, read
 
-VERSION = 7
+VERSION = 8
 CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
            3: ["ALTER TABLE run ADD COLUMN input_label TEXT", "ALTER TABLE run ADD COLUMN output_label TEXT"],
            4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"],
@@ -33,7 +34,10 @@ CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFA
                     AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""],
            6: ["ALTER TABLE call ADD COLUMN detail_id INTEGER REFERENCES payload(id) ON DELETE RESTRICT",
                "CREATE INDEX call_detail ON call(detail_id) WHERE detail_id IS NOT NULL"],
-           7: ["ALTER TABLE error ADD COLUMN line INTEGER"]}      # what brings a file to each version
+           7: ["ALTER TABLE error ADD COLUMN line INTEGER"],
+           8: ["""CREATE TABLE call_version (fact_id INTEGER NOT NULL REFERENCES fact(id) ON DELETE CASCADE,
+                    version_id INTEGER NOT NULL REFERENCES function_version(id) ON DELETE CASCADE, PRIMARY KEY (fact_id, version_id)) STRICT, WITHOUT ROWID""",
+               "INSERT INTO call_version SELECT id, version_id FROM fact WHERE kind = 'call' AND version_id IS NOT NULL"]}      # what brings a file to each version
 KEEP, WAITING = 10_000, 1000                                     # runs kept, runs waiting to be written
 
 
@@ -169,11 +173,12 @@ class Store(Reading):
         now, lines = time.time_ns() // 1000, {}
         with _writing(db):
             for file in new:
-                tree = read(self.root / file)
+                changed, source = self.files.source(file)
+                tree = parse(source)
                 if tree is None:
                     continue
                 self.code.read(file, tree)
-                if (self.root / file).stat().st_mtime > self.started:      # edited since the start: not the code that runs
+                if changed > self.started:                         # edited since the start: not the code that runs
                     continue
                 db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
                 functions = functions_of(tree)
@@ -197,17 +202,8 @@ class Store(Reading):
             marks = set(db.execute("SELECT function_id, code_hash FROM function_version WHERE function_id IN "
                                    "(SELECT id FROM function WHERE file = ? AND qualname = ?)", (file, name)))
             now = {nth: mark for _, q, nth, mark in functions if q == name}
-            place = {}                                             # function -> its place now
-            for same_place in (True, False):
-                for nth, mark in now.items():
-                    for i, old in before:
-                        if i not in place and nth not in place.values() and (old == nth or not same_place) and (i, mark) in marks:
-                            place[i] = nth
-            for i, old in before:                                  # its code was changed
-                if i not in place and old in now and old not in place.values():
-                    place[i] = old
             db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(1_000_000 + i, i) for i, _ in before])
-            db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(nth, i) for i, nth in place.items()])
+            db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(nth, i) for i, nth in places(before, marks, now).items()])
 
     def _shown(self, path: str | None) -> str | None:
         return self.files[path] if path else None

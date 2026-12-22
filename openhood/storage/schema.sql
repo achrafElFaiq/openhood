@@ -139,3 +139,9 @@ CREATE TABLE route_fact (                                  -- what is known abou
   PRIMARY KEY (route_id, fact_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX route_fact_by_fact ON route_fact(fact_id);
+
+CREATE TABLE call_version (                                -- every version of the caller that made a call
+  fact_id    INTEGER NOT NULL REFERENCES fact(id) ON DELETE CASCADE,
+  version_id INTEGER NOT NULL REFERENCES function_version(id) ON DELETE CASCADE,
+  PRIMARY KEY (fact_id, version_id)
+) STRICT, WITHOUT ROWID;

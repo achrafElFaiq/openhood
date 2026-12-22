@@ -18,6 +18,7 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 - With `uvloop`: the address of each call, not its content.
 - Some connections opened by C libraries (gRPC, for example) can be missed.
 - WebSocket routes cannot be run from the dashboard. Their runs appear when they close, without their messages.
+- A file the app loads again by itself, with `importlib.reload` for example: restart the app to update the Map. `uvicorn --reload` and `fastapi dev` restart it.
 
 ## Under heavy traffic
 

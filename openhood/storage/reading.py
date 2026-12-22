@@ -6,6 +6,8 @@ import json
 import sqlite3
 from collections import Counter
 
+from .source import places
+
 
 class Reading:
     """The questions of the page. `file`, `failed`, `problem`, `lost` and `source` are kept by the Store."""
@@ -62,10 +64,11 @@ class Reading:
                               FROM call c JOIN function_version v ON v.id = c.version_id JOIN function fn ON fn.id = v.function_id
                               JOIN payload i ON i.id = c.input_id LEFT JOIN payload o ON o.id = c.output_id
                               LEFT JOIN payload d ON d.id = c.detail_id WHERE c.run_id = ? ORDER BY c.step""", (rid,))
+        now = self._now()
         for c in calls:
-            c.pop("function_id")
-            now = self.source.find(c["file"], c["qualname"], c.pop("nth"))
-            c["input"], c["line"], c["detail"] = json.loads(c["input"]), now[0] if now else 0, json.loads(c["detail"]) if c["detail"] else {}
+            at = now[c.pop("function_id")]
+            c.pop("nth")
+            c["input"], c["line"], c["detail"] = json.loads(c["input"]), at[0] if at else 0, json.loads(c["detail"]) if c["detail"] else {}
         return {"run": run[0], "calls": calls, "errors": self._read("SELECT * FROM error WHERE run_id = ? ORDER BY no", (rid,)),
                 "external": self._read("SELECT step, line_offset, host, port, times FROM external_call WHERE run_id = ? ORDER BY step, line_offset", (rid,)),
                 "new": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee
@@ -134,22 +137,44 @@ class Reading:
                 "median_us": took[len(took) // 2] if took else None, "max_us": took[-1] if took else None, "points": points,
                 "routes": routes, "failing": failing, "new": new, "external": external, "warnings": warn}
 
+    def _now(self) -> dict:
+        """function -> (line, mark) in the code now; None when it is no longer there; (0, None) when its file cannot be read."""
+        named, marks, now = {}, {}, {}
+        for r in self._read("SELECT id, file, qualname, nth FROM function"):
+            named.setdefault((r["file"], r["qualname"]), []).append((r["id"], r["nth"]))
+        for r in self._read("SELECT function_id, code_hash FROM function_version"):
+            marks.setdefault(r["function_id"], set()).add((r["function_id"], r["code_hash"]))
+        for (file, name), before in named.items():
+            found = self.source.find(file, name)
+            if found is None:
+                now.update({i: (0, None) for i, _ in before})
+                continue
+            place = places(before, set().union(*(marks.get(i, set()) for i, _ in before)), {nth: mark for nth, (_, mark) in found.items()})
+            now.update({i: found.get(place.get(i)) for i, _ in before})
+        return now
+
+    def _calls(self, mine: str = "", n: dict | None = None) -> tuple:
+        """(every function, its place and mark in the code now, the calls between those still in the code).
+        A call is `old` when its caller was changed since it made it."""
+        functions = self._read("SELECT id, file, qualname FROM function")
+        now = self._now()
+        calls = self._read(f"""SELECT f.id, f.function_id AS a, f.route_id AS route, f.callee_id AS b, f.type AS via FROM fact f
+                               WHERE f.kind = 'call' {mine} ORDER BY f.id""", n or {})
+        calls = [c for c in calls if now[c["b"]] and (c["a"] is None or now[c["a"]])]
+        made_by = {}                                               # a call -> the marks of the callers that made it
+        for r in self._read("SELECT m.fact_id, v.code_hash, v.is_current FROM call_version m JOIN function_version v ON v.id = m.version_id"):
+            made_by.setdefault(r["fact_id"], set()).add(None if r["code_hash"] == "unknown" and r["is_current"] else r["code_hash"])
+        for c in calls:
+            marks, mark = made_by.get(c.pop("id")), now[c["a"]][1] if c["a"] else None
+            c["old"] = int(bool(marks) and mark is not None and mark not in marks and None not in marks)      # None: code never read, nothing newer is known
+        return functions, now, calls
+
     def known(self, route: int = 0) -> dict:
         """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
         if self.failed or not self.file.exists():
             return {"routes": [], "functions": [], "calls": []}
         n, mine = {"route": route}, "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))" if route else ""
-        functions = self._read("SELECT id, file, qualname, nth FROM function")
-        now = {r["id"]: self.source.find(r["file"], r["qualname"], r.pop("nth")) for r in functions}      # None: it is no longer in the code
-        calls = self._read(f"""SELECT f.function_id AS a, f.route_id AS route, f.callee_id AS b, f.type AS via, v.code_hash AS mark, v.is_current AS running FROM fact f
-                              LEFT JOIN function_version v ON v.id = f.version_id
-                               WHERE f.kind = 'call' {mine} ORDER BY f.id""", n)
-        calls = [c for c in calls if now[c["b"]] and (c["a"] is None or now[c["a"]])]
-        for c in calls:                                            # old: the caller was changed since it made this call
-            mark, running = c.pop("mark"), c.pop("running")
-            if mark == "unknown" and running:                      # its code was never read: nothing newer is known
-                mark = None
-            c["old"] = int(c["a"] is not None and mark is not None and now[c["a"]][1] not in (None, mark))
+        functions, now, calls = self._calls(mine, n)
         ids = {i for c in calls for i in (c["a"], c["b"]) if i}
         out = {r["id"]: {**r, "line": now[r["id"]][0], "runs": 0, "errors": [], "external": []} for r in functions if r["id"] in ids}
         for r in self._read(f"SELECT v.function_id AS f, count(DISTINCT c.run_id) AS n FROM call c JOIN function_version v ON v.id = c.version_id {'JOIN run r ON r.id = c.run_id AND r.route_id = :route' if route else ''} GROUP BY 1", n):
@@ -188,14 +213,17 @@ class Reading:
                  "median_us": done[len(done) // 2] if done else None, "max_us": done[-1] if done else None,
                  "first_at": times[0]["at"] if times else None, "last_at": max(t["at"] for t in times) if times else None,
                  "last": [[t["run_id"], t["step"], t["us"], t["raised"]] for t in times[-60:]]}
-        return {**found[0], "recent": recent, "stats": stats,
-                "facts": self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee
+        made = {(c["a"], c["b"]) for c in self._calls()[2] if not c["old"]}      # as on the Map, for every route
+        facts = self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee, f.callee_id AS b
                               FROM fact f JOIN function fn ON fn.id = f.function_id
                                        LEFT JOIN function g ON g.id = f.callee_id WHERE f.function_id = ?
-                                       ORDER BY f.id""", (id,)),
-                "callers": self._read("""SELECT DISTINCT fn.qualname, t.method, t.path AS route FROM fact f
+                                       ORDER BY f.id""", (id,))
+        callers = self._read("""SELECT DISTINCT f.function_id AS a, fn.qualname, t.method, t.path AS route FROM fact f
                               LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN route t ON t.id = f.route_id
-                                         WHERE f.kind = 'call' AND f.callee_id = ? ORDER BY f.id""", (id,)),
+                                         WHERE f.kind = 'call' AND f.callee_id = ? ORDER BY f.id""", (id,))
+        return {**found[0], "recent": recent, "stats": stats,
+                "facts": [f for f in facts if (id, f.pop("b")) in made or f["kind"] != "call"],
+                "callers": [c for c in callers if (c.pop("a"), id) in made],
                 "errors": self._read(_ERRORS.format(", e.statement, max(e.message) AS message, max(h.qualname) AS handler", "f, 2, 3, 4, e.statement", "AND v.function_id = :id", on.format("e")), n),
                 "external": self._read(_PLACES.format("AND v.function_id = :id", on.format("x")), n)}
 

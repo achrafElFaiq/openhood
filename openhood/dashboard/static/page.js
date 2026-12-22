@@ -830,16 +830,6 @@ function cardOf(e) {         // a recorded function -> its card: the same functi
   N[id] ||= { id, kind: inside && inside !== "<locals>" ? "method" : "function", name: e.name, full: e.qualname, file: e.file, line: e.line, first: e.line, observed: true };
   return id;
 }
-let FNAT = null;
-function nodeOf(step) {          // a recorded function -> its node; its first line can be a decorator's
-  if (!FNAT) { FNAT = {}; for (const n of G.nodes) if (FN(n)) (FNAT[`${n.file}:${n.name.replace(/@\d+$/, "")}`] ||= []).push(n); for (const k in FNAT) FNAT[k].sort((a, b) => a.line - b.line); }
-  return (FNAT[`${step.file}:${step.name}`] || []).find((n) => n.line >= step.line)?.id;
-}
-function linkFor(a, b) {         // how the graph goes from a to b: a link, or two through a library; null when it has none
-  if ((OUTI[a] || []).some((l) => l.b === b)) return [[a, b]];
-  const lib = (OUTI[a] || []).find((l) => N[l.b]?.kind === "library" && (OUTI[l.b] || []).some((x) => x.b === b));
-  return lib ? [[a, lib.b], [lib.b, b]] : null;
-}
 // The number of a step: one more than everything that had to finish before it. Steps that overlap get the same number.
 // top: the highest number inside a step; past: the highest number among the calls a step has finished
 const callerOf = (run, s) => (s.parent == null ? run : run.steps[s.parent]);
@@ -1391,16 +1381,20 @@ function layered(ids, links, { start = () => 0, high = 62, thin = 20 } = {}) {
 }
 // The map is the union of the graphs of all runs: a function is known by its file and name, a link by its two ends, so a run only adds what is missing.
 function mapGraph() {            // {nodes: id -> card, links: "a>b" -> {a, b}}
-  const nodes = new Map(), links = new Map(), D = MAP.data, idOf = {}, route = API.routes.find((r) => `${r.method} ${r.full_path}` === MAP.route), used = new Set();
+  const nodes = new Map(), links = new Map(), D = MAP.data, route = API.routes.find((r) => `${r.method} ${r.full_path}` === MAP.route);
   if (route) nodes.set(route.id, { id: route.id, route: N[route.id].name });
+  // the calls the route still leads to: one made before its caller was changed is out until it is made again
+  const from = new Map(), reached = new Set(), calls = [];
+  for (const c of D.calls) if (!c.old) { const a = c.route ? "route" : c.a; (from.get(a) || from.set(a, []).get(a)).push(c); }
+  for (const todo = ["route"]; todo.length;) for (const c of from.get(todo.pop()) || []) { calls.push(c); if (!reached.has(c.b)) { reached.add(c.b); todo.push(c.b); } }
   for (const f of D.functions) {
-    const name = f.qualname.split(".").pop(), own = nodeOf({ file: f.file, line: f.line, name }), id = idOf[f.id] = own && !used.has(own) ? own : `f${f.id}`; used.add(id);
-    nodes.set(id, { id, fn: f, name, full: f.qualname.split("<locals>.").pop(), file: f.file });
+    if (!reached.has(f.id)) continue;
+    const id = `f${f.id}`;
+    nodes.set(id, { id, fn: f, name: f.qualname.split(".").pop(), full: f.qualname.split("<locals>.").pop(), file: f.file });
   }
   const link = (a, b) => { const k = `${a}>${b}`; if (!links.has(k)) links.set(k, { a, b }); };
-  for (const c of D.calls) {
-    let a = c.route ? route?.id : idOf[c.a]; const b = idOf[c.b]; if (!a || !b) continue;
-    if (c.old && !linkFor(a, b)) continue;                     // seen before the caller was changed, and no longer in its code
+  for (const c of calls) {
+    let a = c.route ? route?.id : `f${c.a}`; const b = `f${c.b}`; if (!a || !nodes.has(b)) continue;
     if (c.via) { const box = `via:${a}:${c.via}`; nodes.set(box, { id: box, lib: c.via }); link(a, box); a = box; }
     link(a, b);
   }

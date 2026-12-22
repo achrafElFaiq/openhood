@@ -219,6 +219,8 @@ class Save:
                                  self.id)).fetchone()[0]
             if function:
                 self.db.execute("INSERT INTO route_fact VALUES (?, ?) ON CONFLICT DO NOTHING", (self.route, i))
+            if kind == "call" and version:
+                self.db.execute("INSERT INTO call_version VALUES (?, ?) ON CONFLICT DO NOTHING", (i, version))
 
 
 def _json(body: bytes) -> tuple | None:
