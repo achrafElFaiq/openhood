@@ -12,9 +12,7 @@ import inspect
 import json
 import os
 import re
-import subprocess
 import sys
-import tempfile
 import threading
 import traceback
 import uuid
@@ -117,7 +115,7 @@ class _Start:
 class Live:
     def __init__(self, app, root: Path, store: Store, host: str, port: int):
         self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
-        self.site = self.httpd = self.loop = self.recorder = None
+        self.httpd = self.loop = self.recorder = None
         self.served: dict | None = None                          # endpoint -> its routes
         self.files = ProjectFiles(root)
         self.state: dict = {}
@@ -127,21 +125,18 @@ class Live:
     def start(self, state: dict | None) -> None:
         if self.httpd:
             return
-        from .dashboard.server import Site, listen
+        from .dashboard.server import listen
         self.loop, self.state = asyncio.get_running_loop(), state or {}
-        # runs are followed and saved from the first one: none of it needs the code to be analysed
         try:
             self._follow()
         except Exception as e:
             print(f"[openhood] runs are not followed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-        self.site = Site(live=self)
         try:
-            self.httpd = listen(self.site, self.host, self.port)
+            self.httpd = listen(self, self.host, self.port)
         except Exception as e:                                      # port taken by the system, not a number, too high...
             self.httpd = True
             return print(f"[openhood] dashboard not started: {e}", file=sys.stderr, flush=True)
         print(f"[openhood] http://{self.host}:{self.httpd.server_address[1]}", flush=True)
-        threading.Thread(target=self._analyse, daemon=True, name="openhood-analysis").start()
 
     def stop(self) -> None:
         if self.httpd not in (None, True):
@@ -158,32 +153,8 @@ class Live:
         self.served = own(self.app, self.files)
         self.store.about = {(m, p): about for routes in self.served.values() for m, p, about in routes}
 
-    def _analyse(self) -> None:
-        from .frameworks.served import actual
-        from .analysis.objects import settle
-        out = Path(tempfile.mkdtemp(prefix="openhood-")) / "map.json"
-        try:
-            p = subprocess.run([sys.executable, "-m", "openhood", str(self.root), "--python", sys.executable, "--dump",
-                                str(out)], capture_output=True, text=True, cwd=out.parent,
-                               env={**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).parents[1]), os.environ.get("PYTHONPATH", "")]).strip(os.pathsep)})
-            if p.returncode:
-                raise RuntimeError((p.stderr or p.stdout).strip()[-2000:])
-            data = json.loads(out.read_text())
-            data["api"] = actual(self.app, self.root, data["api"], data["model"])
-            try:
-                settle(data["graph"], self.root, self.app, self.state)
-            except Exception as e:                                  # the map from the code alone still stands
-                print(f"[openhood] objects of the app not read: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-            self.site.load(**data)
-        except Exception as e:
-            self.site.failed = f"{type(e).__name__}: {e}"
-            print(f"[openhood] analysis failed: {self.site.failed}", file=sys.stderr, flush=True)
-        finally:
-            out.unlink(missing_ok=True)
-            out.parent.rmdir()
-
     def about(self) -> dict:
-        return read_app(self.app, self.files)
+        return {"project": self.root.name, **read_app(self.app, self.files)}
 
     def openapi(self) -> dict:
         openapi, problem = read_openapi(self.app)
@@ -217,19 +188,31 @@ class Live:
         if rid in self.runs:
             self.runs[rid][1].cancel()
 
-    async def _call(self, run: Run, req: dict) -> None:
-        body, over = base64.b64decode(req.get("body") or ""), asyncio.Event()
+    def _scope(self, req: dict, body: bytes) -> dict:
+        """The request as a server would give it to the app."""
         path, query = req["path"], req.get("query", "")
-        headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req.get("headers", [])]
+        try:
+            headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req.get("headers", [])]
+        except UnicodeEncodeError as e:
+            raise ValueError(f"A header cannot hold the character {e.object[e.start]}") from None
         have = {k for k, _ in headers}
         headers += [x for x in ((b"host", b"localhost"), (b"accept", b"*/*"), (b"user-agent", b"openhood"),
                                 *([(b"content-length", str(len(body)).encode())] if body else [])) if x[0] not in have]
-        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
+        return {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
                  "method": req["method"], "scheme": "http", "path": path,
                  "raw_path": quote(path, safe="/:@!$&'()*+,;=~-._").encode(), "query_string": query.encode(), "root_path": "",
                  "headers": headers,
-                 "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state)}
-        scope["openhood.run"] = given = False
+                 "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state), "openhood.run": False}
+
+    async def _call(self, run: Run, req: dict) -> None:
+        try:
+            body = base64.b64decode(req.get("body") or "")
+            scope = self._scope(req, body)
+        except Exception as e:                                      # nothing was sent: the page is told why
+            run.add("response", ms=run.ms(), status=None, headers=[], size=0, error={"text": str(e), "trace": ""}, **_text(run.answer))
+            run.done = True
+            return
+        over, given = asyncio.Event(), False
 
         async def receive():
             nonlocal given

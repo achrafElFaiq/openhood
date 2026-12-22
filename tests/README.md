@@ -12,7 +12,6 @@ Results and every bug found: `docs/testing.md`.
 | `blackbox/dashboard` | every page in a browser, window sizes, large graphs | `./run.sh NAME` |
 | `blackbox/real_backends` | two open projects, unchanged; `REPOS` is the folder that holds them | `./run.sh NAME` |
 | `blackbox/slowdown` | time and memory added to the app; alone on the machine | `./run.sh NAME` |
-| `score_projects.py`, `compare_openapi.py` | what is read from the code of `test_projects/` | `python score_projects.py` |
 
 `cd tests/blackbox && OPENHOOD_VENV=/path/to/venv ./run.sh databases servers`: the environment is a Python 3.12 one with openhood and the libraries of the set.
 Each set runs on a copy outside the repository, because openhood takes the repository an app is in as its project. Counts go to `results/`.

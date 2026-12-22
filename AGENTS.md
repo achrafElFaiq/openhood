@@ -29,9 +29,8 @@ Paths are in `openhood/`.
 | Dashboard addresses (`/api/...`) | `dashboard/server.py` |
 | The pages: Overview, API, Map, Runs, Compare | `dashboard/static/page.js`, one section per page |
 | Colours, sizes, layout | `dashboard/static/style.css` |
-| Routes of the running app | `frameworks/served.py` |
-
-`analysis/`, `frameworks/fastapi.py` and `frameworks/swagger.py` read the project's code at start. They will be removed (issue #4): do not build on them.
+| The app's name, routes and documentation | `read_app.py` |
+| Which route a request is for, what it receives and returns | `frameworks/served.py` |
 
 Outside the package: `documentation/` is the documentation site, `docs/example/` a small app to try a change on, `tests/` the tests.
 

@@ -1,8 +1,8 @@
 # How it works
 
-This page explains how OpenHood reads your code, follows requests and saves runs, and what it costs per request.
+This page explains what OpenHood reads at start, how it follows requests and saves runs, and what it costs per request.
 
-**Reading the code.** At start, OpenHood reads your project's files in the background, finds the app, its routers and routes, and every function they can reach.
+**At start.** OpenHood asks the running app for its name, its routes and its OpenAPI document. It does not read your project's files.
 
 **Following requests.** While one of your routes runs, Python's own monitoring (`sys.monitoring`, Python 3.12+) reports each of your functions as it starts and ends, and the lines it runs.
 Library code is skipped, which keeps the cost low.

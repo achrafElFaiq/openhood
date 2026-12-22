@@ -1,21 +1,12 @@
-"""The routes the running app really serves. The code gives each route its documentation; the app decides which routes exist."""
+"""The routes of the running app: which one a request is for, and what it receives and returns."""
 
 from __future__ import annotations
 
 import functools
 import inspect
-import os
-import sys
-from pathlib import Path
 
 from ..read_app import all_routes, methods_of, place_of
 from ..recording.label import of_type
-
-
-def _walk(routes):
-    """(route, full path) of every route, inside mounted apps too."""
-    for path, route in all_routes(routes):
-        yield route, path
 
 
 def routed(app, scope: dict):
@@ -56,84 +47,6 @@ def _where(fn):
     return (code.co_filename, code.co_firstlineno, code.co_name) if code else None
 
 
-def with_links(files: dict[str, str]) -> dict[str, str]:
-    """`files`, also under the paths Python knows them by when it imports the project through a symbolic link."""
-    out = dict(files)
-    for entry in sys.path:
-        real = os.path.realpath(entry)
-        if entry and real != os.path.abspath(entry):
-            for file, shown in files.items():
-                if Path(file).is_relative_to(real):
-                    out[os.path.join(os.path.abspath(entry), os.path.relpath(file, real))] = shown
-    return out
-
-
-def actual(app, root: Path, api: dict, model: dict) -> dict:
-    """`api` with the served routes only, at the paths they are served at."""
-    defs: dict = {}
-    files = with_links({str(root / f["file"]): f["file"] for f in model["files"]})
-    for sid, s in model["scopes"].items():
-        if s["kind"] in ("FunctionDef", "AsyncFunctionDef"):
-            defs.setdefault((str(root / s["file"]), s["name"]), []).append((s["line"], sid))
-
-    def scope_of(fn) -> str | None:
-        at = _where(fn)
-        if not at:
-            return None
-        # the first line includes decorators
-        return next((sid for line, sid in sorted(defs.get((at[0], at[2]), [])) if line >= at[1]), None)
-
-    def depends(d) -> list[dict]:
-        return [{"text": getattr(x.call, "__name__", type(x.call).__name__), "ids": [i] if (i := scope_of(x.call)) else [],
-                 "scheme": None, "library": "", "scopes": []}
-                for x in getattr(d, "dependencies", []) if x.call]
-
-    def merged(old: list[dict], new: list[dict]) -> list[dict]:     # the app's dependencies, with what the code says about them
-        have = {i for x in old for i in x["ids"]}
-        return old + [x for x in new if x["ids"] and not have & set(x["ids"])]
-
-    sub = {k: list(v) for k, v in api.get("sub_dependencies", {}).items()}
-
-    def nested(d) -> None:
-        for x in getattr(d, "dependencies", []):
-            if a := scope_of(x.call):
-                for y in x.dependencies:
-                    if (b := scope_of(y.call)) and b not in sub.setdefault(a, []):
-                        sub[a].append(b)
-            nested(x)
-
-    read = [dict(r) for r in api["routes"]]
-    out = []
-    for r, path in _walk(app.routes):
-        handler = scope_of(r.endpoint)
-        at = _where(r.endpoint)
-        if not handler and not (at and at[0] in files):
-            continue                                                # /docs, /openapi.json, a library's own routes
-        ws = not getattr(r, "methods", None)
-        for method in ["WEBSOCKET"] if ws else sorted(r.methods - ({"HEAD"} if len(r.methods) > 1 else set())):
-            same = [x for x in read if handler and x["handler"] == handler and x["method"] == method]
-            found = (next((x for x in same if x["full_path"] == path), None)
-                     or next((x for x in same if x["path"] and path.endswith(x["path"])), None)
-                     or (same[0] if len(same) == 1 else None))
-            # a lambda has no function of its own
-            s = model["scopes"][handler] if handler else {"file": files[at[0]], "line": at[1]}
-            deps = depends(getattr(r, "dependant", None))
-            nested(getattr(r, "dependant", None))
-            x = {**found, "depends_on": merged(found["depends_on"], deps)} if found else {
-                "method": method, "path": path, "router": None, "app": None, "handler": handler, "file": s["file"],
-                "line": s["line"],
-                "dependencies": [d["text"] for d in deps], "depends_on": deps,
-                "docs": {"tags": [str(t) for t in getattr(r, "tags", None) or []],
-                         "summary": getattr(r, "summary", None) or (r.name or "").replace("_", " ").title(),
-                         "description": getattr(r, "description", "") or "",
-                         "operation_id": "", "deprecated": bool(getattr(r, "deprecated", False)),
-                         "in_schema": getattr(r, "include_in_schema", True), "parameters": [], "body": None, "security": [],
-                         "responses": [], "extra": None}}
-            out.append({**x, "full_path": path, "served": True})
-    out.sort(key=lambda r: (r["full_path"], r["method"]))
-    return {**api, "routes": out, "sub_dependencies": sub}
-
-
 def _read_names(d) -> set[str]:
     """The headers and cookies a route asks for, its dependencies included."""
     names = {(getattr(f, "alias", None) or f.name).lower().replace("_", "-") for k in ("header_params", "cookie_params")
@@ -159,7 +72,7 @@ def _about(r, path: str) -> dict:
     for x in getattr(d, "dependencies", None) or []:
         body = [*body, *(getattr(x, "body_params", None) or [])]
     info = getattr(body[0], "field_info", None) if len(body) == 1 else None
-    return {"socket": not getattr(r, "methods", None), "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
+    return {"socket": methods_of(r) == ["WEBSOCKET"], "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
             "input": of_type(getattr(info, "annotation", None)),
             "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
 

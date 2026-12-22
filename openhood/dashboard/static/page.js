@@ -1,60 +1,26 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const G = await (await fetch("/api/graph")).json();
-const LIVE = await (await fetch("/api/live")).json();      // is the app running, and its OpenAPI document
-const APP = LIVE.live ? await (await fetch("/api/app")).json() : null;      // what the app says about itself; null for `openhood /path`, which has no running app
+const LIVE = await (await fetch("/api/live")).json();      // the OpenAPI document of the app
+const APP = await (await fetch("/api/app")).json();       // what the app says about itself
 
 // colour = kind of object (fixed palette)
 const KIND = {
-  module:    ["#f472b6", "File", "files"],
-  class:     ["#c084fc", "Class", "classes"],
-  function:  ["#60a5fa", "Function", "functions"],
-  method:    ["#22d3ee", "Method", "methods"],
-  variable:  ["#fb923c", "Variable", "variables"],
-  attribute: ["#fbbf24", "Attribute", "attributes"],
-  external:  ["#a1a1aa", "Library object", "library objects"],
-  library:   ["#52525b", "Library (black box)", "library boxes"],
+  function: "#60a5fa",
+  method:   "#22d3ee",
+  library:  "#a1a1aa",
 };
-const colorOf = (n) => (KIND[n.kind] || KIND.external)[0];
-const N = Object.fromEntries(G.nodes.map((n) => [n.id, n]));
-const OUT = {}, IN = {};
-for (const e of G.edges) { (OUT[e.source] ||= []).push(e); (IN[e.target] ||= []).push(e); }
-const showStd = false;               // standard-library objects stay hidden
-const visible = (n) => n && (showStd || !n.stdlib);
-const label = (n) => n.kind === "external" ? n.full_name : n.name;
-const shortId = (n) => n.kind === "external" ? n.full_name : n.id;
+const colorOf = (n) => KIND[n.kind];
+const N = {};                    // every card: a route, a function that ran, a library in between
 const where = (n) => n.file ? `${n.file}:${n.line}${n.end_line && n.end_line !== n.line ? "–" + n.end_line : ""}` : "";
 
-document.title = `${G.name} · openhood`;
+document.title = `${APP.project} · openhood`;
 
 // ------------------------------------------------------------------ theme
 
 $("#theme-toggle").onclick = () => { const t = document.documentElement.dataset.theme === "light" ? "dark" : "light"; document.documentElement.dataset.theme = t; localStorage.setItem("cba-theme", t); };
 
-// ------------------------------------------------------------------ the code, piece by piece
-// every line of a file belongs to one item: its <module> code, its __main__ block, a class body, a function or a method
-const ITEM = (n) => n && ["module", "main", "class", "function", "method", "library"].includes(n.kind);
-const FLOW = new Set(["calls", "instantiates", "passes", "returns", "overridden_by", "registers", "implicit", "into_library", "library_runs", "in_memory", "wrapped_by"]);      // the last two: read from the objects of the started app
-const SURE = new Set(["calls", "instantiates", "into_library"]);
-const toItem = (id) => { const t = N[id]; if (!t) return null; if (t.kind === "class") return N[id + ".__init__"] ? id + ".__init__" : id; return ITEM(t) ? id : null; };
-const OUTI = {}, INI = {};
-{
-  const best = {};
-  for (const e of G.edges) {
-    if (!FLOW.has(e.kind) || !ITEM(N[e.source])) continue;
-    const t = toItem(e.target);
-    if (!t || t === e.source) continue;
-    const k = e.source + ">" + t, sure = SURE.has(e.kind) || !!e.only;
-    if (best[k] && (best[k].sure || !sure)) continue;
-    best[k] = { a: e.source, b: t, kind: e.kind, origin: e.origin, lines: e.sites.map((x) => x.line), sure, line: e.sites[0]?.line || 0, args: (e.sites[0]?.args || []).filter(([, v]) => v !== ""), text: e.sites[0]?.text || "" };
-  }
-  for (const l of Object.values(best)) { (OUTI[l.a] ||= []).push(l); (INI[l.b] ||= []).push(l); }
-  for (const k in OUTI) OUTI[k].sort((x, y) => x.line - y.line);
-}
-KIND.main = ["#f472b6", "Main block", "main blocks"];
-
 let current = null;
-let apiMode = false, apiRoute = null;
+let apiRoute = null;
 const FN = (n) => n.kind === "function" || n.kind === "method";
 const renderTree = () => renderRoutes();
 $("#tree").addEventListener("click", (e) => {
@@ -155,24 +121,13 @@ function moveTo(to) {            // zoom and centre move together, so the view g
   motion = { raf: requestAnimationFrame(step) };
 }
 const CW = 230, CH = 44, GAP = 90, DY = 18;
-const TAG = { function: "fn", method: "method", class: "class", module: "module", main: "main", run: "route" };
-const mctx = document.createElement("canvas").getContext("2d");
-const tw = (t, font) => { mctx.font = font; return mctx.measureText(t).width; };
-function cardParts(id) {          // what a card shows: kind tag, full name, owner and location
-  const n = N[id];
-  if (n.kind === "run") return { n, tag: "route", name: n.name, sub: "", c: "#f472b6" };
-  const owner = n.kind === "method" ? (n.full || n.id).split(".").slice(-2, -1)[0] : null;
-  const name = n.kind === "module" ? n.file.split("/").pop() : n.kind === "main" ? `${n.file.split("/").pop()} __main__` : n.name;
-  return { n, tag: TAG[n.kind] || n.kind, owner, name, sub: `${n.file}:${n.line}`, c: colorOf(n) };
-}
 const wrapName = (t) => esc(t).replace(/([._])/g, "$1<wbr>");     // long names break at . and _ instead of being cut
 function card(id) {         // a pill: the function's name(), a file's name, a class name
-  const q = cardParts(id), n = q.n;
-  const file = n.kind === "module" || n.kind === "main" || n.kind === "run";
+  const n = N[id];
   if (n.kind === "library") return `<div class="card libbox" data-id="${esc(id)}" style="--c:#71717a;width:${CW}px;height:${CH}px">`
     + `<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="lt"><em>${n.name === n.package ? "" : `${esc(n.package)} · `}library</em><b>${esc(n.name)}</b></span></div>`;
-  const text = FN(n) ? `${n.name}()` : n.kind === "class" ? n.name : n.kind === "main" ? `${n.file.split("/").pop()} · __main__` : n.kind === "run" ? n.name : n.file.split("/").pop();
-  return `<div class="card pill${file ? " file" : ""}" data-id="${esc(id)}" style="--c:${q.c};width:${CW}px;height:${CH}px"><span class="nm">${wrapName(text)}</span></div>`;
+  const text = FN(n) ? `${n.name}()` : n.name;
+  return `<div class="card pill${n.entry ? " file" : ""}" data-id="${esc(id)}" style="--c:${n.entry ? "#f472b6" : colorOf(n)};width:${CW}px;height:${CH}px"><span class="nm">${wrapName(text)}</span></div>`;
 }
 function edgesHtml(pos, links = shown.links, at = lit && pos.has(current) ? current : null) {
   const mid = CH / 2;
@@ -182,7 +137,7 @@ function edgesHtml(pos, links = shown.links, at = lit && pos.has(current) ? curr
     if (l.a === l.b) { d = `M${a.x + CW - 46},${a.y} c0,-28 -50,-28 -50,-5`; tip = `M${a.x + CW - 96},${a.y} l-4,-7 l8,0 z`; }      // it called itself
     else if (b.x > a.x) { const m = Math.max(36, (b.x - a.x - CW) / 2); d = `M${a.x + CW},${a.y + mid} C${a.x + CW + m},${a.y + mid} ${b.x - m},${b.y + mid} ${b.x},${b.y + mid}`; }
     else { const x0 = a.x === b.x ? a.x + CW : a.x, m = a.x === b.x ? 64 : -44; d = `M${x0},${a.y + mid} C${x0 + m},${a.y + mid} ${b.x + CW + 64},${b.y + mid} ${b.x + CW + 6},${b.y + mid}`; tip = `M${b.x + CW},${b.y + mid} l7,-4 l0,8 z`; }      // back to a card on the left, or in the same column
-    return `<g class="lk ran${hot ? " hot" : ""}"${hot ? ` style="--c:${cardParts(at).c}"` : ""}><path class="ln" d="${d}"/><path class="head" d="${tip}"/></g>`;
+    return `<g class="lk ran${hot ? " hot" : ""}"${hot ? ` style="--c:${N[at].entry ? "#f472b6" : colorOf(N[at])}"` : ""}><path class="ln" d="${d}"/><path class="head" d="${tip}"/></g>`;
   }).join("");
 }
 // Left to right: who called whom. Top to bottom: the order they started. A card gets its place when it appears, next to the one that
@@ -258,11 +213,11 @@ function strip(list, lo, hi) {   // a route's last runs, one tick each: its heig
 async function renderOverview() {
   const raw = await fetch("/api/overview").then((x) => (x.ok ? x.text() : "")).catch(() => "");
   if (raw === OV.raw && $("#overview .ofit")) return; OV.raw = raw;
-  const d = OV.data = raw ? JSON.parse(raw) : null, app = APP || { name: G.name, routes: API.routes.map((r) => ({ ...r, path: r.full_path })) }, R = app.routes, fmt = (n) => n.toLocaleString();
+  const d = OV.data = raw ? JSON.parse(raw) : null, app = APP, R = app.routes, fmt = (n) => n.toLocaleString();
   const ran = new Map((d?.routes || []).map((r) => [routeKey(r), r])), hit = R.filter((r) => ran.has(routeKey(r))).length, pts = d?.points || [];
   const say = [app.summary, app.description].filter(Boolean).join(" · ").replace(/\s+/g, " ");
   const head = `<div class="ohead"><h2>${esc(app.name)}</h2>${app.version ? `<em>${esc(app.version)}</em>` : ""}${say ? `<span>${esc(say)}</span>` : ""}</div>`;
-  const w = d?.warnings || {}, warns = [[w.dropped?.length, "runs stopped being followed after 5,000 function calls"], [w.untraced?.length, "runs came in before the code was read: their functions were not followed"],
+  const w = d?.warnings || {}, warns = [[w.dropped?.length, "runs stopped being followed after 5,000 function calls"], [w.untraced?.length, "runs were saved without their functions: they could not be followed"],
     [d?.lost, `runs could not be saved${d?.failed ? `: ${esc(d.failed)}` : ""}`]].filter(([n]) => n);
   const warn = warns.length ? `<details class="owarn"><summary>${warns.length} warning${warns.length > 1 ? "s" : ""}</summary>${warns.map(([n, t]) => `<div><b>${fmt(n)}</b> ${t}</div>`).join("")}</details>` : "";
   // the numbers
@@ -360,7 +315,7 @@ async function goRuns(only = "", route = 0, open = 0, step = null) {      // ste
 }
 $("#overview").addEventListener("click", (e) => {
   const t = (k) => e.target.closest(`[data-${k}]`)?.dataset[k];
-  if (t("oapi")) { apiMode = true; return openRoute(API.routes.find((r) => `${r.method} ${r.full_path}` === t("oapi")).id); }
+  if (t("oapi")) { return openRoute(API.routes.find((r) => `${r.method} ${r.full_path}` === t("oapi")).id); }
   if (t("omap")) { MAP.from = apiRoute; Object.assign(MAP, { route: t("omap"), pick: null }); return showMap(); }
   if (t("oruns")) return goRuns("", +t("oruns"));
   if (t("ofail")) return goRuns("errors", +t("ofail"));
@@ -371,7 +326,7 @@ $("#overview").addEventListener("click", (e) => {
   if (t("onew")) { const [route, run] = t("onew").split(":").map(Number); return goRuns("", route, run); }
 });
 function showOverview() {
-  current = null; apiMode = false;
+  current = null;
   document.body.classList.remove("api"); renderFlow();
   closeSide(); keepOverview();
 }
@@ -379,87 +334,47 @@ function keepOverview() {
   clearInterval(OV.timer);
   OV.timer = setInterval(() => { if (current || !document.body.classList.contains("ov") || document.body.classList.contains("rv") || document.body.classList.contains("mv")) return clearInterval(OV.timer); if (!document.hidden) renderOverview(); }, 3000);
 }
-// ------------------------------------------------------------------ the project model: files and the scopes written in them
-let M = null;
-const DEFS = new Set(["FunctionDef", "AsyncFunctionDef", "ClassDef"]);
-const FUNCS = new Set(["FunctionDef", "AsyncFunctionDef"]);
-function prepModel(raw) {
-  const S = raw.scopes, kidScopes = {}, defOf = {};
-  for (const sc of Object.values(S)) if (sc.parent) (kidScopes[sc.parent] ||= []).push(sc.id);
-  for (const sc of Object.values(S)) if (sc.parent && DEFS.has(sc.kind)) defOf[sc.parent + ":" + sc.name] ??= sc.id;
-  const fileOfMod = Object.fromEntries(raw.files.map((f) => [f.module, f.file]));
-  const desc = (sid) => { const out = [sid]; for (let i = 0; i < out.length; i++) out.push(...(kidScopes[out[i]] || [])); return out; };
-  return { ...raw, S, kidScopes, defOf, fileOfMod, desc };
-}
-
-let FACTS = null;                // what reading the code says about each function
-
 // ------------------------------------------------------------------ API: FastAPI routes, each opening its call graph
-let API = null;
 const MCOLOR = { GET: "#22c55e", POST: "#3b82f6", PUT: "#f59e0b", PATCH: "#f59e0b", DELETE: "#ef4444", WEBSOCKET: "#a855f7" };
-// the routes come from the running app. `old`, what the code says, only links them to the functions of the graph
-function fromApp(old) {
-  const was = new Map(old.routes.map((r) => [`${r.method} ${r.full_path}`, r]));
-  const routes = APP.routes.map((r) => {
-    const o = was.get(routeKey(r)), body = r.parameters.filter((p) => p.in === "body");
-    return { method: r.method, full_path: r.path, file: r.file, line: r.line, fn: r.function, served: true, handler: o?.handler, depends_on: o?.depends_on || [],
-      docs: { summary: r.summary || "", description: r.description || "", tags: r.tags, deprecated: r.deprecated, in_schema: r.in_schema, extra: r.openapi_extra, security: [], responses: [],
-        parameters: r.parameters.filter((p) => p.in !== "body"), body: body.length ? { media_type: (body.find((p) => /multipart/.test(p.media_type)) || body[0]).media_type } : null } };
-  });
-  return { ...old, routes, routers: [{ about: { openapi_tags: APP.tags } }] };
-}
-async function loadApi() {
-  if (!API) {
-    const [r, m] = await Promise.all([fetch("/api/routes").then((x) => x.json()), M ? null : fetch("/api/model").then((x) => x.json())]);
-    if (m) M = prepModel(m);
-    API = APP ? fromApp(r) : r;
-    const byPos = {};
-    for (const n of G.nodes) if (n.file && n.line) byPos[`${n.file}:${n.line}:${n.name}`] = n.id;
-    API.routes.forEach((rt, i) => {                // a route is a starting point of the call graph, like a command
-      const sc = rt.handler && M.S[rt.handler], gid = sc && byPos[`${sc.file}:${sc.line}:${sc.name}`];
-      rt.gid = gid; rt.id = "route:" + i; rt.fn ??= sc?.name;
-      N[rt.id] = { id: rt.id, kind: "run", entry: true, name: `${rt.method} ${rt.full_path}`, file: rt.file, line: rt.line };
-      const deps = [...new Set(rt.depends_on.flatMap((d) => d.ids))].map(gidOf).filter(Boolean).map(toItem).filter(Boolean);      // run before the handler
-      OUTI[rt.id] = [...deps.map((b) => ({ a: rt.id, b, kind: "depends", sure: true, line: 0, args: [], text: "" })),
-        ...(gid ? [{ a: rt.id, b: gid, kind: "registers", sure: true, line: 0, args: [], text: "" }] : [])];
-      for (const l of OUTI[rt.id]) (INI[l.b] ||= []).push(l);
-    });
-    for (const [sid, list] of Object.entries(API.sub_dependencies)) {      // a dependency and those it declares itself
-      const a = toItem(gidOf(sid)); if (!a) continue;
-      for (const b of list.map(gidOf).map(toItem)) if (b && !(OUTI[a] || []).some((l) => l.b === b)) {
-        const l = { a, b, kind: "depends", sure: true, line: 0, args: [], text: "" }; (OUTI[a] ||= []).unshift(l); (INI[b] ||= []).push(l); }
-    }
-  }
-}
+const API = {
+  tags: APP.tags,
+  routes: APP.routes.map((r, i) => {
+    const body = r.parameters.filter((p) => p.in === "body");
+    return { id: `route:${i}`, method: r.method, full_path: r.path, file: r.file, line: r.line, fn: r.function,
+      docs: { summary: r.summary || "", description: r.description || "", tags: r.tags, deprecated: r.deprecated, in_schema: r.in_schema, extra: r.openapi_extra,
+        parameters: r.parameters.filter((p) => p.in !== "body"), any_body: !r.parameters_known,
+        body: body.length ? { media_type: (body.find((p) => /multipart/.test(p.media_type)) || body[0]).media_type } : null } };
+  }),
+};
+for (const r of API.routes) N[r.id] = { id: r.id, kind: "run", entry: true, name: `${r.method} ${r.full_path}`, file: r.file, line: r.line };
 async function showApi() {
   const here = !document.body.classList.contains("ov");
   document.body.classList.remove("inv", "api", "rv", "mv", "cv");
-  await loadApi();
-  apiMode = true; current = "api"; lit = false; closeSide();
+  current = "api"; lit = false; closeSide();
   setBig(here || !RUN); renderTree(); renderFlow();      // pressed again: back to the big card
 }
 async function openRoute(id) {
-  await loadApi(); document.body.classList.remove("inv", "api", "rv", "mv", "cv");
-  apiMode = true; current = "api"; lit = false; apiRoute = id; closeSide();
+  document.body.classList.remove("inv", "api", "rv", "mv", "cv");
+  current = "api"; lit = false; apiRoute = id; closeSide();
   setBig(RUN?.route !== id); renderTree(); renderFlow();
 }
 const playBtn = (r) => `<button type="button" class="play" data-run="${esc(r.id)}"><svg viewBox="0 0 24 24"><path class="a" d="M8 5.5v13l11-6.5z"/><path class="b" d="M7 7h10v10H7z"/></svg></button>`;
 function groupsOf(list) {
   // grouped by first tag, in the order the app declares them; no headings when nothing is tagged
-  const declared = (API?.routers || []).flatMap((o) => (Array.isArray(o.about?.openapi_tags) ? o.about.openapi_tags : []));
+  const declared = API.tags;
   const groups = new Map(declared.map((t) => [t.name, []])), says = new Map(declared.map((t) => [t.name, t.description]));
   for (const r of list) { const t = r.docs.tags[0] || ""; (groups.get(t) || groups.set(t, []).get(t)).push(r); }
   return { says, shownGroups: [...groups].filter(([, l]) => l.length).sort(([a], [b]) => !a - !b) };
 }
 function grouped(list, row) {
-  const { says, shownGroups } = groupsOf(list), tagged = (API?.routes || []).some((r) => r.docs.tags.length);
+  const { says, shownGroups } = groupsOf(list), tagged = API.routes.some((r) => r.docs.tags.length);
   return shownGroups.map(([t, l]) => (tagged ? `<div class="rg">${esc(t || "No tag")}${says.get(t) ? `<em>${esc(says.get(t))}</em>` : ""}<span>${l.length}</span></div>` : "") + l.map(row).join("")).join("") || `<div class="xnote">Nothing matches.</div>`;
 }
 // the title someone wrote; without one, FastAPI makes it from the function's name, which says nothing more
 const titleOfRoute = (r) => { const t = r.docs.summary || ""; return r.fn && t.toLowerCase() === r.fn.replace(/_/g, " ").toLowerCase() ? "" : t; };
 function renderRoutes() {
   const q = $("#search").value.trim().toLowerCase();
-  const list = (API?.routes || []).filter((r) => !q || `${r.method} ${r.full_path} ${r.file} ${r.docs.tags.join(" ")} ${r.docs.summary}`.toLowerCase().includes(q));
+  const list = API.routes.filter((r) => !q || `${r.method} ${r.full_path} ${r.file} ${r.docs.tags.join(" ")} ${r.docs.summary}`.toLowerCase().includes(q));
   const bar = (r) => {
     const open = r.id === apiRoute;
     return `<section class="rcard${open ? " ropen" : ""}${r.docs.deprecated ? " dep" : ""}" style="--c:${MCOLOR[r.method] || "#a1a1aa"}"><div class="rr${open ? " sel" : ""}" data-route="${esc(r.id)}"><span class="mth">${esc(r.method)}</span>`
@@ -508,125 +423,39 @@ function highlightPy(src) {
   }
   return lines.join("");
 }
-function docSection(raw) {
-  const txt = String(raw || "").trim();
-  if (!txt) return "";
-  const cut = txt.search(/\n\s*\n/), head = cut < 0 ? txt : txt.slice(0, cut), rest = cut < 0 ? "" : txt.slice(cut).trim();
-  const ticks = (t) => esc(t).replace(/`{1,2}([^`\n]+)`{1,2}/g, "<code>$1</code>");
-  return `<h3>What it does</h3><div class="docbox"><div class="dh"><div class="sum">${ticks(head.replace(/\s*\n\s*/g, " "))}</div>${rest ? `<button class="more" onclick="this.closest('.docbox').classList.toggle('open')">More</button>` : ""}</div>${rest ? `<div class="rest">${ticks(rest)}</div>` : ""}</div>`;
-}
-const SRC = {};
 const codeBox = (file, line, src) => (src.trim() ? `<h3>Code <span class="h3n">${esc(file)}:${line}</span></h3><pre class="code" style="--start:${line - 1}">${highlightPy(src.replace(/\s+$/, ""))}</pre>` : "");
-async function codeSection(n) {
+async function codeSection(n) {      // the code of a function that ran, from its file
   if (!n.file) return "";
-  if (n.observed) {              // a function that ran: its code, from its file
-    const c = await fetch(`/api/code?file=${encodeURIComponent(n.file)}&name=${encodeURIComponent(n.full)}&line=${n.first}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (!c) return "";
-    n.line = n.first + c.skipped; n.end_line = n.line + c.code.split("\n").length - 1; return codeBox(n.file, n.line, c.code);
-  }
-  SRC[n.file] ||= fetch(`/api/source?file=${encodeURIComponent(n.file)}`).then((r) => (r.ok ? r.text() : ""));
-  const lines = (await SRC[n.file]).split("\n");
-  const a = n.kind === "module" ? 1 : n.line, b = n.kind === "module" ? Math.min(lines.length, 400) : (n.end_line || n.line);
-  return codeBox(n.file, a, lines.slice(a - 1, b).join("\n"));
+  const c = await fetch(`/api/code?file=${encodeURIComponent(n.file)}&name=${encodeURIComponent(n.full)}&line=${n.first}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!c) return "";
+  n.line = n.first + c.skipped; n.end_line = n.line + c.code.split("\n").length - 1; return codeBox(n.file, n.line, c.code);
 }
-// the panel of a graph node: what the code says it does, then the code
-const STD = new Set(G.nodes.filter((n) => n.kind === "external" && n.stdlib).map((n) => n.package));
-let GID = null;                  // scope id -> graph node
-const gidOf = (sid) => { if (!GID) { GID = {}; const at = {}; for (const n of G.nodes) if (n.file && n.line) at[`${n.file}:${n.line}:${n.name}`] = n.id;
-  for (const sc of Object.values(M.S)) GID[sc.id] = at[`${sc.file}:${sc.line}:${sc.name}`]; } return GID[sid]; };
-const sidOf = (n) => Object.values(M.S).find((sc) => sc.file === n.file && sc.line === n.line && sc.name === n.name)?.id;
-const titleOf = (n) => (FN(n) ? `${n.kind === "method" ? (n.full || n.id).split(".").slice(-2).join(".") : n.name}()` : n.kind === "module" ? n.file.split("/").pop() : n.name);
+const titleOf = (n) => (FN(n) ? `${n.kind === "method" ? n.full.split(".").slice(-2).join(".") : n.name}()` : n.name);
 const block = (title, rows) => (rows.length ? `<h3>${title} <span class="h3n">${rows.length}</span></h3><div class="tbl">${rows.join("")}</div>` : "");
 const linkRow = (n, meta = "") => `<div class="tr go" data-go="${esc(n.id)}"><span class="who" style="--c:${n.entry ? "#f472b6" : colorOf(n)}"><i></i><code>${esc(titleOf(n))}</code>${n.file ? `<span class="mod">${esc(n.file)}</span>` : ""}</span><span class="meta">${esc(meta)}</span></div>`;
-const textRow = (a, b = "", meta = "") => `<div class="tr"><span class="txt"><code>${esc(a)}</code>${b ? `<span>${esc(b)}</span>` : ""}</span><span class="meta">${esc(meta)}</span></div>`;
-const linesOf = (a) => (a.length > 3 ? `lines ${a.slice(0, 3).join(", ")}…` : `line${a.length > 1 ? "s" : ""} ${a.join(", ")}`);
-function sideFunction(n) {
-  const f = FACTS.functions[sidOf(n)]; if (!f) return "";
-  const own = new Map(), lib = new Map();
-  const put = (m, k, c) => (m.get(k) || m.set(k, []).get(k)).push(c.line);
-  for (const c of f.calls) {
-    const t = c.target;
-    if (["function", "method", "class"].includes(t.kind)) { const g = gidOf(t.id); if (g) put(own, g, c); }
-    else if (t.kind === "library" && !STD.has(t.package)) put(lib, t.id, c);
-  }
-  const uniq = (a) => [...new Set(a)];
-  // what the code alone does not say: found in the objects of the started app, or seen in a run
-  const more = (OUTI[n.id] || []).filter((l) => !own.has(l.b) && ["in_memory", "wrapped_by"].includes(l.kind))
-    .map((l) => linkRow(N[l.b], l.kind === "wrapped_by" ? "decorator · memory" : `${linesOf(uniq(l.lines))} · memory`));
-  const HOW = { passes: "hands it over", returns: "returns it", library_runs: "may run it", registers: "route", depends: "depends on it", overridden_by: "base method", implicit: "implicit", in_memory: "calls it · memory", wrapped_by: "decorated by it" };
-  const callers = (INI[n.id] || []).filter((l) => N[l.a]);
-  const needs = (OUTI[n.id] || []).filter((l) => l.kind === "depends");
-  return block("Depends on", needs.map((l) => linkRow(N[l.b]))) + block("Takes", f.params.map((x) => textRow((x.kind === "*args" ? "*" : x.kind === "**kwargs" ? "**" : "") + x.name, x.annotation || "", x.default ? `= ${x.default}` : "")))
-    + block("Calls", [...[...own].map(([g, l]) => linkRow(N[g], linesOf(uniq(l)))), ...more])
-    + block("Library calls", [...lib].map(([t, l]) => textRow(t, "", linesOf(uniq(l)))))
-    + block(f.is_generator ? "Yields and returns" : "Returns", f.returns.filter((x) => x.value).map((x) => textRow(x.value, "", `line ${x.line}`)))
-    + block("Raises", f.raises.map((x) => textRow(x.value || "re-raise", "", `line ${x.line}`)))
-    + block("Used by", callers.map((l) => linkRow(N[l.a], HOW[l.kind] || "calls it")));
-}
-// what Swagger says about a route: FastAPI's own rules, applied to the code
-const LIMIT = { gt: ">", ge: "≥", lt: "<", le: "≤", multiple_of: "multiple of", min_length: "min length", max_length: "max length", pattern: "pattern", max_digits: "max digits", decimal_places: "decimals" };
 const oneLine = (v) => (typeof v === "string" ? v : JSON.stringify(v));
-// one line per field: name, type = default; its notes below. A model named in a type opens its own panel
-const typeHtml = (type, refs) => (refs || []).filter((id) => API.models[id]).reduce((h, id) => { const nm = API.models[id].name;
-  return h.replace(new RegExp(`(?<![\\w>"])${nm}(?!\\w)`, "g"), `<a data-model="${esc(id)}">${nm}</a>`); }, esc(type));
+// one line per field: name, type; its notes below
 const row = (name, type, format = "", notes = [], cls = "") => `<div class="fr ${cls}"><b>${name}</b><span>${type}</span><small>${esc(format)}</small>${notes.filter(Boolean).map((t) => `<div class="nt">${esc(t)}</div>`).join("")}</div>`;
-// where: path, query, json... for what a request carries; a model field shows its default there
-function fieldRow(f, where = f.in) {
-  const lim = [where && f.default != null ? `default ${f.default}` : "", ...Object.entries(f.limits || {}).map(([k, v]) => `${LIMIT[k] || k} ${v}`), f.examples != null ? `example ${oneLine(f.examples)}` : "",
-    f.from && gidOf(f.from) ? `from ${titleOf(N[gidOf(f.from)])}` : "", f.computed ? "computed, in responses only" : f.hidden_out ? "in requests only" : "", f.out_name && f.out_name !== f.name ? `${f.out_name} in responses` : ""].filter(Boolean).join(" · ");
-  return row(`${esc(f.name)}${f.required ? "<i>required</i>" : ""}`, typeHtml(f.type, f.refs), where || (f.default != null ? `= ${f.default}` : ""), [lim, f.description], f.deprecated ? "dep" : "");
-}
+const fieldRow = (f) => row(`${esc(f.name)}${f.required ? "<i>required</i>" : ""}`, esc(f.type), f.in, [f.default != null ? `default ${f.default}` : ""]);
 // a long list shows its start, and how many more there are
 const capped = (rows, keep = 10) => (rows.length <= keep + 2 ? rows.join("") : `${rows.slice(0, keep).join("")}<div class="rest" hidden>${rows.slice(keep).join("")}</div><button type="button" class="more">Show ${(rows.length - keep).toLocaleString()} more</button>`);
 const STATUS = (c) => ({ 2: "#34d399", 3: "#60a5fa", 4: "#fb923c", 5: "#f87171" })[String(c)[0]] || "#a1a1aa";
 function sideRoute(n) {
   const r = API.routes.find((x) => x.id === n.id);
-  const d = r.docs, body = d.body;
-  const scheme = (x) => [x.type === "http" ? x.how : x.type === "apiKey" ? `${x.how}${x.key ? `: ${x.key}` : ""}` : x.how, x.tokenUrl && `token URL ${x.tokenUrl}`, x.authorizationUrl && `authorization URL ${x.authorizationUrl}`, x.openIdConnectUrl,
-    x.scopes.length && `scopes ${x.scopes.join(", ")}`, x.description].filter(Boolean).join(" · ");
-  const media = (t) => (/[/+]json$/.test(t || "") ? "" : (t || "").replace("x-www-form-urlencoded", "form").replace(/[\w-]+\//g, ""));      // only what is not JSON is worth a word
-  const own = (t) => (["Successful Response", "Validation Error"].includes(t) ? "" : t);      // FastAPI's own words for 200 and 422 say nothing more than the number
-  const inside = (x, way) => { const m = x.refs?.length === 1 && API.models[x.refs[0]];
-    return m && m.kind !== "enum" ? capped(m.fields.filter((f) => !(way === "in" ? f.computed : f.hidden_out)).map((f) => fieldRow(f).replace('class="fr ', 'class="fr sub '))) : ""; };
-  const input = capped(d.parameters.map((f) => fieldRow(f)))
-    + (!body ? "" : body.fields ? capped(body.fields.map((f) => fieldRow(f, media(body.media_type)))) : row(`body${body.required ? "<i>required</i>" : ""}`, typeHtml(body.type, body.refs), media(body.media_type), [body.description]) + inside(body, "in"))
-    + d.security.map((x) => row(esc(x.name), esc(x.type), "security", [scheme(x)])).join("");
-  const output = d.responses.map((x) => row(`<em style="--c:${STATUS(x.status)}">${esc(x.status)}</em>${esc(own(x.description))}`, x.type ? typeHtml(x.type, x.refs) : x.media_type ? "—" : "No body", media(x.media_type)) + inside(x, "out")).join("");
+  const d = r.docs;
   const op = opOf(r), text = op?.description ?? d.description;
-  const marks = [d.deprecated ? "deprecated" : "", r.method !== "WEBSOCKET" && !d.in_schema ? "hidden in Swagger" : "", r.served ? "" : "router not included in an app"].filter(Boolean);
+  const marks = [d.deprecated ? "deprecated" : "", r.method !== "WEBSOCKET" && !d.in_schema ? "hidden in Swagger" : ""].filter(Boolean);
   const title = titleOfRoute(r);
   const about = (title ? `<b>${esc(title)}</b>` : "") + (text ? `<p>${esc(text.trim()).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/([^\n])\n(?![\n\s*-])/g, "$1 ")}</p>` : "")
     + (marks.length ? `<div class="chips">${marks.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : "");
-  const runs = LIVE.live && r.method !== "WEBSOCKET";
+  const runs = r.method !== "WEBSOCKET";
   const part = (name, html) => `<div class="part"><div class="sh">${name}</div>${html}</div>`;
-  return (runs ? `<div class="rrun">${runForm(r)}<div id="runout">${runResult(r)}</div></div>` : part("Parameters", input || `<p class="nop">No parameters</p>`))
+  return (runs ? `<div class="rrun">${runForm(r)}<div id="runout">${runResult(r)}</div></div>` : part("Parameters", capped(d.parameters.map(fieldRow)) || `<p class="nop">No parameters</p>`))
     + `<div class="rdoc">`
-    + (about ? `<div class="rd">${about}</div>` : "") + (op ? part("Responses", responsesOf(op)) : APP ? "" : part("Responses", output || `<p class="nop">No declared response</p>`))
+    + (about ? `<div class="rd">${about}</div>` : "") + (op ? part("Responses", responsesOf(op)) : "")
     + (d.extra ? part("OpenAPI extra", `<div class="ex"><pre class="val">${esc(typeof d.extra === "string" ? d.extra : JSON.stringify(d.extra, null, 2))}</pre></div>`) : "") + "</div>";
 }
-// a model has its own panel: its fields, the routes that read or return it, its code
-function sideModel(sid) {
-  const m = API.models[sid], uses = (x) => (x?.refs || []).includes(sid) || (x?.fields || []).some((f) => f.refs.includes(sid));
-  const routes = API.routes.map((r) => [r, [uses(r.docs.body) || r.docs.parameters.some(uses) ? "input" : "", r.docs.responses.some(uses) ? "output" : ""].filter(Boolean).join(", ")]).filter(([, u]) => u);
-  const inside = Object.entries(API.models).filter(([id, x]) => id !== sid && x.fields.some((f) => f.refs.includes(sid)));
-  const rows = m.kind === "enum" ? m.values.map((v) => row(esc(oneLine(v)), "")) : m.fields.map((f) => fieldRow(f));
-  return docSection(m.doc) + `<div class="io"><section class="iocard model"><h4><i></i>${m.kind === "enum" ? "Values" : "Fields"}</h4>${rows.join("") || `<p class="none">No fields</p>`}</section></div>`
-    + block("Routes", routes.map(([r, u]) => linkRow(N[r.id], u)))
-    + block("Part of", inside.map(([id, x]) => `<div class="tr go" data-model="${esc(id)}"><span class="who" style="--c:#c084fc"><i></i><code>${esc(x.name)}</code><span class="mod">${esc(x.file)}</span></span><span class="meta"></span></div>`));
-}
 let panel = null, trail = [], hop = null;      // what the panel shows, what it showed before, and the panel a link is being followed from
-async function openModel(sid, back = false) {
-  const m = API.models[sid]; if (!m) return;
-  if (!back && panel && $("#side").classList.contains("open")) trail.push(panel);
-  $("#side").classList.add("open"); document.body.classList.add("side-open");
-  const me = panel = { model: sid };
-  $("#side .shead").style.setProperty("--c", "#c084fc");
-  $("#s-title").textContent = m.name; $("#s-sub").textContent = `${m.kind === "enum" ? "Enum" : "Model"} · ${m.file}:${m.line}`;
-  $("#s-back").hidden = !trail.length;
-  $("#s-body").innerHTML = sideModel(sid); $("#s-body").scrollTop = 0;
-  const g = N[gidOf(sid)], code = g ? await codeSection(g) : "";
-  if (panel === me) $("#s-body").insertAdjacentHTML("beforeend", code);
-}
 function sideLibrary(n) {
   const name = (id) => N[id];
   const links = [...(RUN?.links.values() || [])];
@@ -637,33 +466,25 @@ async function openSide(id, back = false) {
   const n = N[id]; if (!n || n.entry) return;
   if (!back) trail = hop ? [...trail, hop] : [];
   hop = null;
-  const model = n.kind === "class" && API && sidOf(n);      // a model in the graph has the same panel as one opened from a route
-  if (model && API.models[model]) { $("#side").classList.add("open"); document.body.classList.add("side-open"); return openModel(model, true); }
   const me = panel = { node: id };
   $("#s-back").hidden = !trail.length;
-  $("#side .shead").style.setProperty("--c", n.entry ? "#f472b6" : colorOf(n));
+  $("#side .shead").style.setProperty("--c", colorOf(n));
   $("#s-title").textContent = titleOf(n);
-  $("#s-sub").textContent = n.kind === "library" ? `${n.package} · library` : `${n.entry ? "Route" : KIND[n.kind][1]} · ${where(n)}`;
+  $("#s-sub").textContent = n.kind === "library" ? `${n.package} · library` : where(n);
   $("#side").classList.add("open"); document.body.classList.add("side-open");
   $("#s-body").innerHTML = ""; $("#s-body").scrollTop = 0;
-  if (apiMode && FN(n) && stepsOf(id).length) {      // a function of the run's graph: what it did in this run, nothing else
-    const sub = () => { $("#s-sub").textContent = `Run at ${new Date(RUN.at).toLocaleTimeString([], { hour12: false })} · ${where(n)}`; }; sub();
-    $("#s-body").innerHTML = `<div class="runfn"></div>`; await showIn(n); if (panel === me) sub(); return;      // its last line is known with its code
-  }
-  if (FN(n) && !n.observed) FACTS ||= await fetch("/api/facts").then((x) => x.json());
-  const code = n.kind === "library" ? "" : await codeSection(n);
-  if (panel !== me) return;      // something else was opened meanwhile
-  $("#s-body").innerHTML = (n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div class="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) && !n.observed ? sideFunction(n) : "")) + code;
-  markLines(n);
+  if (n.kind === "library") return void ($("#s-body").innerHTML = sideLibrary(n));
+  // a function: what it did in this run
+  const sub = () => { $("#s-sub").textContent = `Run at ${new Date(RUN.at).toLocaleTimeString([], { hour12: false })} · ${where(n)}`; }; sub();
+  $("#s-body").innerHTML = `<div class="runfn"></div>`; await showIn(n); if (panel === me) sub();      // its last line is known with its code
 }
-$("#s-back").onclick = () => { const p = trail.pop(); if (!p) return; if (p.model) return openModel(p.model, true);
+$("#s-back").onclick = () => { const p = trail.pop(); if (!p) return;
   if (!shown?.pos.has(p.node)) return openSide(p.node, true);
   hop = trail.pop() || null; lit = true; select(p.node); pulse(); };      // in the graph too
 $("#s-body").addEventListener("click", (e) => {
   const cn = e.target.closest("[data-call]"); if (cn) { PICK[panel.node] = +cn.dataset.call; return fillRun(N[panel.node]); }
   inPanel(e); });
-function inPanel(e) {            // a model or a function named in a panel: open it
-  const md = e.target.closest("[data-model]"); if (md) { openModel(md.dataset.model); return true; }
+function inPanel(e) {            // a function named in a panel: open it
   const r = e.target.closest("[data-go]"); if (!r || !N[r.dataset.go]) return !!e.target.closest(".rbody");
   const from = () => { hop = panel && panel.node !== r.dataset.go ? panel : null; };
   if (shown?.pos.has(r.dataset.go)) { if (!N[r.dataset.go].entry) from(); lit = true; if (!N[r.dataset.go].entry) document.body.classList.add("side-open"); select(r.dataset.go); pulse(); } else if (N[r.dataset.go].entry) { apiRoute = r.dataset.go; renderTree(); } else { from(); openSide(r.dataset.go); }
@@ -732,13 +553,14 @@ function sample(schema, depth = 0) {      // a value that fits a schema: its exa
   if (x.type === "array") return depth > 5 || !x.items ? [] : [sample(x.items, depth + 1)];
   return { integer: x.minimum ?? 0, number: x.minimum ?? 0, boolean: true, string: { "date-time": "2026-01-01T00:00:00Z", date: "2026-01-01", time: "00:00:00", email: "user@example.com", uri: "https://example.com", uuid: "3fa85f64-5717-4562-b3fc-2c963f66afa6" }[x.format] || "string" }[x.type] ?? null;
 }
-// the fields of a request: from the app's OpenAPI, else from what the code says
+// the fields of a request: from the app's OpenAPI, else from what the route asks for
 function requestOf(r) {
   const doc = pathOf(r), op = doc?.[r.method.toLowerCase()], fields = [];
   if (!op) {
     for (const [, name] of r.full_path.matchAll(/{(\w+)(?::\w+)?}/g)) fields.push({ in: "path", name, required: true, schema: {} });
     for (const f of r.docs.parameters) if (f.in !== "path") fields.push({ in: f.in, name: f.name, required: f.required, schema: {} });
-    if (r.docs.body || !r.handler && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: r.docs.body?.media_type || "application/json", schema: {}, value: "" });
+    if (r.docs.body) fields.push({ in: "body", name: "body", media: r.docs.body.media_type, schema: {}, value: "" });
+    else if (r.docs.any_body && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: "text/plain", any: true, schema: {}, value: "" });
     return fields;
   }
   for (const p of [...(doc.parameters || []), ...(op.parameters || [])].map(deref)) fields.push({ in: p.in, name: p.name, required: p.required, says: p.description, raw: p.schema, schema: deref(p.schema), value: p.example ?? p.schema?.default ?? deref(p.schema).default ?? "" });
@@ -771,6 +593,7 @@ function runForm(r) {
   return `<form class="ask${body ? " in" : ""}" novalidate><div>${small.length ? `<div class="sh">Parameters</div>${list(small)}` : `<div class="${body || form.length ? "bo" : ""}"><div class="sh">Parameters</div><p class="nop">No parameters</p></div>`}${form.length ? head(form[0], deref(op?.requestBody).required) + list(form) : ""}`
     + `${body ? head(body, body.required) + (c?.schema ? twoTabs(field(body), schemaHtml(c.schema)) : `<div class="ex">${field(body)}</div>`) : ""}</div>${playBtn(r)}</form><div id="s-runmsg"></div>`;
 }
+const isJson = (text) => { try { JSON.parse(text); return true; } catch { return false; } };
 async function buildRequest(r) {
   const at = (f) => $(`#tree [data-f="${CSS.escape(keyOf(f))}"]`), q = new URLSearchParams(), headers = [], cookies = [], form = new FormData();
   let path = r.full_path, body = null, media = null;
@@ -778,7 +601,7 @@ async function buildRequest(r) {
     const el = at(f), v = el.value;
     if (f.required && !v) throw new Error(`${f.name} is required`);
     if (f.in === "path") path = path.replace(new RegExp(`{${f.name}(:\\w+)?}`), () => v);
-    else if (f.in === "body") { if (/json/.test(f.media) && v.trim()) try { JSON.parse(v); } catch (e) { throw new Error(`The body is not valid JSON: ${e.message}`); } body = v; media = f.media; }
+    else if (f.in === "body") { if (/json/.test(f.media) && v.trim()) try { JSON.parse(v); } catch (e) { throw new Error(`The body is not valid JSON: ${e.message}`); } body = v; media = f.any && isJson(v) ? "application/json" : f.media; }
     else if (f.in === "form") { media = f.media; for (const x of f.file ? el.files : v === "" && !f.required ? [] : [v]) form.append(f.name, x); }
     else if (v === "" && !f.required) continue;
     else if (f.in === "query") (f.schema.type === "array" || (f.schema.anyOf || []).some((x) => x.type === "array") ? v.split(",").map((x) => x.trim()) : [v]).forEach((x) => q.append(f.name, x));
@@ -827,7 +650,7 @@ async function startRun(r) {
 }
 function cardOf(e) {         // a recorded function -> its card: the same function is the same card, whoever called it
   const id = `run:${e.file}:${e.qualname}:${e.line}`, inside = e.qualname.split(".").at(-2);
-  N[id] ||= { id, kind: inside && inside !== "<locals>" ? "method" : "function", name: e.name, full: e.qualname, file: e.file, line: e.line, first: e.line, observed: true };
+  N[id] ||= { id, kind: inside && inside !== "<locals>" ? "method" : "function", name: e.name, full: e.qualname, file: e.file, line: e.line, first: e.line };
   return id;
 }
 // The number of a step: one more than everything that had to finish before it. Steps that overlap get the same number.
@@ -1053,10 +876,9 @@ const place = (x) => (x.port ? `${x.host}:${x.port}` : x.host), shortErr = (x) =
 const spot = (f) => f.place.replace(/<[^>]*>/g, "");
 const logUrl = (more) => `/api/runs?only=${LOG.only}&route=${LOG.route}${more}`;
 async function showRuns() {
-  closeSide(); current = null; apiMode = false;
+  closeSide(); current = null;
   document.body.classList.remove("api", "inv", "cv", "mv"); document.body.classList.add("ov", "rv");
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "runs"));
-  await loadApi();
   await loadRuns();
   clearInterval(LOG.timer);
   LOG.timer = setInterval(async () => {
@@ -1273,7 +1095,7 @@ async function startCompare(a, b) {
   showCompare();
 }
 function showCompare() {
-  closeSide(); current = null; apiMode = false; hideTip();
+  closeSide(); current = null; hideTip();
   document.body.classList.remove("api", "inv", "rv", "mv"); document.body.classList.add("ov", "cv");
   $('#topbar [data-view="compare"]').hidden = false;
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "compare"));
@@ -1314,10 +1136,9 @@ $("#cmpv").addEventListener("click", (e) => {
 // ------------------------------------------------------------------ map: what all the runs of a route proved, each function once
 const MAP = { route: "", from: null, data: null, raw: "", pick: null, full: null, timer: 0 };
 async function showMap() {
-  closeSide(); current = null; apiMode = false;
+  closeSide(); current = null;
   document.body.classList.remove("api", "inv", "rv", "cv"); document.body.classList.add("ov", "mv");
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "map"));
-  await loadApi();
   MAP.data ||= await fetch("/api/known?route=0").then((x) => (x.ok ? x.json() : null)).catch(() => null) || { routes: [], functions: [], calls: [] };
   const name = (r) => `${r.method} ${r.full_path}`, last = API.routes.find((r) => r.id === apiRoute);
   if (last && MAP.from !== apiRoute) { MAP.from = apiRoute; if (MAP.route !== name(last)) Object.assign(MAP, { route: name(last), pick: null }); }      // the route last used in API
@@ -1484,5 +1305,4 @@ $("#mapv").addEventListener("click", async (e) => {
 });
 
 // ------------------------------------------------------------------ navigation
-await loadApi();
 renderFlow(); keepOverview();

@@ -92,7 +92,7 @@ def t_main():
     time.sleep(1)
     runs = a.dash("/api/runs")["runs"]
     n_early = sum(1 for r in runs if "early" in (r["input"] or ""))
-    check("requests sent right after start (dashboard still 'Reading the code') are saved", 3, n_early, n_early == 3)
+    check("requests sent right after start are saved", 3, n_early, n_early == 3)
     try:
         before_total = a.dash("/api/runs")["total"]
         # large json body

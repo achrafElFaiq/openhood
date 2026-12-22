@@ -4,7 +4,7 @@ import socket
 S = Suite("two apps")
 FLOW, DUO = os.path.join(HERE, "apps", "flow"), os.path.join(HERE, "apps", "duo")
 u = lambda port, path: f"http://127.0.0.1:{port}{path}"
-routes = lambda base: sorted({r["full_path"] for r in json.loads(http(base + "/api/routes")[1])["routes"]})
+routes = lambda base: sorted({r["path"] for r in json.loads(http(base + "/api/app")[1])["routes"]})
 listed = lambda base: sorted(x["path"] for x in json.loads(http(base + "/api/runs?only=all&route=0")[1])["runs"] if "loop" not in x["path"])
 addr = lambda p: (until(lambda: dashboards(S.log(p)), 10) or ["none"])[-1]
 

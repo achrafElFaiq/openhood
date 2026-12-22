@@ -19,6 +19,8 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 - Some connections opened by C libraries (gRPC, for example) can be missed.
 - WebSocket routes cannot be run from the dashboard. Their runs appear when they close, without their messages.
 - A file the app loads again by itself, with `importlib.reload` for example: restart the app to update the Map. `uvicorn --reload` and `fastapi dev` restart it.
+- A file edited while the app runs, without a restart: the panel of a function shows the new code, next to the values of the code that ran.
+- A function that a library runs in a thread: it is shown, without the card of the library.
 
 ## Under heavy traffic
 

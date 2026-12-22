@@ -6,7 +6,7 @@ def copy(tag):
 def edit(d, a, b, f="helpers.py", settle=1.5):
     time.sleep(settle)      # uvicorn misses an edit made before its first look at the files
     p = os.path.join(d, f); s = open(p).read(); assert a in s, a
-    open(p, "w").write(s.replace(a, b)); t = time.time() + 2; os.utime(p, (t, t))
+    open(p, "w").write(s.replace(a, b))
 
 def scenario(tag, port, dash, hood):
     """Returns what the clients saw, plus facts about the dashboard"""

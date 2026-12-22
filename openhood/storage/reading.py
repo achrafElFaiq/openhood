@@ -12,7 +12,14 @@ from .source import places
 class Reading:
     """The questions of the page. `file`, `failed`, `problem`, `lost` and `source` are kept by the Store."""
 
+    def _ready(self) -> bool:
+        if self.thread:
+            self.opened.wait(30)                                   # the page can ask before the file is ready
+        return not self.failed and self.file.exists()
+
     def _read(self, sql: str, args=()) -> list[dict]:
+        if not self._ready():
+            return []
         db = sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=5)
         try:
             db.row_factory = sqlite3.Row
@@ -21,7 +28,7 @@ class Reading:
             db.close()
 
     def list(self, before: int = 0, after: int = 0, only: str = "", route: int = 0) -> dict:
-        if self.failed or not self.file.exists():
+        if not self._ready():
             return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost}
         where = ["r.id > :after", "(:before = 0 OR r.id < :before)", "(:route = 0 OR r.route_id = :route)"]
         where += {"new": ["EXISTS (SELECT 1 FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared)"],
@@ -80,7 +87,7 @@ class Reading:
         """The first page: is recording working, what fails, what is new, what the app reaches outside, each route in numbers."""
         base = {"file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost, "total": 0, "last": None, "routes": [],
                 "failing": [], "new": [], "external": [], "warnings": {}}
-        if self.failed or not self.file.exists():
+        if not self._ready():
             return base
         runs = self._read("""SELECT r.id, r.route_id, r.started_at, r.duration_us, r.status, r.stopped, r.dropped, r.traced,
               EXISTS (SELECT 1 FROM error e WHERE e.run_id = r.id AND e.caught_step IS NULL) AS unhandled, EXISTS (SELECT 1
@@ -171,7 +178,7 @@ class Reading:
 
     def known(self, route: int = 0) -> dict:
         """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
-        if self.failed or not self.file.exists():
+        if not self._ready():
             return {"routes": [], "functions": [], "calls": []}
         n, mine = {"route": route}, "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))" if route else ""
         functions, now, calls = self._calls(mine, n)

@@ -16,6 +16,6 @@ for n in (1, 2, 3):
         for f in ("backend/__init__.py", "backend/server/__init__.py"): open(f"{P}/{f}", "w").write("")
         if nested: open(P + "/backend/requirements.txt", "w").write("fastapi\n")
         open(P + "/backend/server/app.py", "w").write("import os\nfrom fastapi import FastAPI\nfrom engine.core import think\nfrom openhood import openhood\napp = FastAPI()\n@app.get('/t')\ndef t():\n    return think(1)\nopenhood(app, port=int(os.environ['OH_PORT']))\n")
-        a = go(P, "backend.server.app:app", d); http(20345, "GET", "/t"); x = saved(20346, runs(20346, 1)[0][0]["id"]); root = http(20346, "GET", "/api/graph")[1]["root"]
-        check(f"run {n}: project folder and functions, {'with' if nested else 'without'} a backend/requirements.txt", ("project", ["t", "think"]), (os.path.relpath(os.path.realpath(root), os.path.realpath(d)), [c["qualname"] for c in x["calls"]])); stop(a)
+        a = go(P, "backend.server.app:app", d); http(20345, "GET", "/t"); x = saved(20346, runs(20346, 1)[0][0]["id"]); project = http(20346, "GET", "/api/app")[1]["project"]
+        check(f"run {n}: project folder and functions, {'with' if nested else 'without'} a backend/requirements.txt", ("project", ["t", "think"]), (project, [c["qualname"] for c in x["calls"]])); stop(a)
 finish("misc")
