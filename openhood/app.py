@@ -21,7 +21,7 @@ from urllib.parse import quote
 
 from .recording import network
 from .project import ProjectFiles
-from .read_app import place_of, read_app, read_openapi
+from .read_app import is_fastapi_page, read_app, read_openapi
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
@@ -150,7 +150,7 @@ class Live:
 
     def _routes(self) -> None:
         from .frameworks.served import own
-        self.served = own(self.app, self.files)
+        self.served = own(self.app)
         self.store.about = {(m, p): about for routes in self.served.values() for m, p, about in routes}
 
     def about(self) -> dict:
@@ -319,7 +319,7 @@ class Live:
                 print(f"[openhood] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     def _save(self, run: Run, scope) -> None:
-        """Only the calls of the project's own routes."""
+        """Only the calls of the routes a user can call: not /docs."""
         if self.served is None:
             return
         method, path, end = scope.get("method", "WEBSOCKET"), scope.get("path", ""), scope["endpoint"]
@@ -328,7 +328,7 @@ class Live:
             from .frameworks.served import routed
             end, params = routed(self.app, scope)
             run.request["params"] = run.request["params"] or params
-            if end is not None and id(end) not in self.served and self.files[place_of(end)[0]] is not None:
+            if end is not None and id(end) not in self.served and not is_fastapi_page(end):
                 self._routes()                                      # a route added while the app runs
                 self.served.setdefault(id(end), [])                 # looked for once
         found = [(p, about) for m, p, about in self.served.get(id(end), []) if m == method]

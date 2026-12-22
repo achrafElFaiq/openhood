@@ -381,7 +381,7 @@ function renderRoutes() {
       + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span class="sum">${esc(titleOfRoute(r) || r.docs.description.trim().split("\n")[0])}</span><span class="src">${r.fn ? esc(r.fn) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>${open ? `<div class="rbody">${sideRoute(N[r.id])}</div>` : ""}</section>`;
   };
   const models = Object.entries(LIVE.openapi?.components?.schemas || {}).filter(([k]) => !q || k.toLowerCase().includes(q));
-  $("#tree").innerHTML = grouped(list, bar) + (models.length ? `<div class="schemas bo"><div class="rg">Schemas<span>${models.length}</span></div>${models.map(([k, x]) => `<details class="sf"><summary class="sr"><b>${esc(k)}</b><span>${esc(typeOf(x))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="kids" data-refs="${esc(JSON.stringify([`#/components/schemas/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`]))}"></div></details>`).join("")}</div>` : "");
+  $("#tree").innerHTML = (APP.problem ? `<p class="nop">OpenAPI document not available: ${esc(APP.problem)}</p>` : "") + grouped(list, bar) + (models.length ? `<div class="schemas bo"><div class="rg">Schemas<span>${models.length}</span></div>${models.map(([k, x]) => `<details class="sf"><summary class="sr"><b>${esc(k)}</b><span>${esc(typeOf(x))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="kids" data-refs="${esc(JSON.stringify([`#/components/schemas/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`]))}"></div></details>`).join("")}</div>` : "");
   playButtons();
 }
 $("#topbar .tabs").addEventListener("click", (e) => {

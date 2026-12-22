@@ -520,7 +520,7 @@ def late(): return "late"
 
 
 @pytest.mark.parametrize("handler", ["lambda n=1: n", "functools.partial(base, n=1)", "Callable()", "Callable().method", "Callable.shared",
-                                     "functools.lru_cache(base)", "functools.wraps(base)(lambda **k: 1)"])
+                                     "made['made_up']", "somelib.twice", "functools.lru_cache(base)", "functools.wraps(base)(lambda **k: 1)"])
 def test_odd_handlers(serve, tmp_path, handler):
     """Tries to break the list of routes with a handler that has no plain function, name or file behind it."""
     folder = write(tmp_path / "p", {"main.py": ODD_APP.replace("HANDLER", handler)})

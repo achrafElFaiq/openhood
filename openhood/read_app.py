@@ -3,6 +3,7 @@
 import functools
 import inspect
 import json
+import types
 
 import fastapi.routing
 from fastapi.encoders import jsonable_encoder
@@ -41,18 +42,15 @@ def read_openapi(app):
 
 # ------------------------------------------------------------------ routes
 def read_routes(app, project_files):
-    """The routes written in the project: not /docs, nor those of a library."""
     routes = []
-    for path, route in all_routes(app.routes):
+    for path, route in user_routes(app):
         file, line, name = place_of(route.endpoint)
-        if project_files[file] is None:
-            continue
         for method in methods_of(route):
             routes.append({
                 "method": method,
                 "path": path,
                 "function": name,
-                "file": project_files[file],
+                "file": project_files[file] or library_of(route.endpoint, file),
                 "line": line,
                 "summary": getattr(route, "summary", None),
                 "description": getattr(route, "description", None),
@@ -64,6 +62,26 @@ def read_routes(app, project_files):
                 "parameters_known": getattr(route, "dependant", None) is not None,  # not for a route made without FastAPI
             })
     return routes
+
+
+def user_routes(app):
+    """(path, route) of every route a user can call, those that come from a library too."""
+    for path, route in all_routes(app.routes):
+        if not is_fastapi_page(route.endpoint):
+            yield path, route
+
+
+def is_fastapi_page(endpoint):
+    """/docs, /redoc and /openapi.json, which FastAPI adds by itself."""
+    return getattr(endpoint, "__module__", None) == "fastapi.applications"
+
+
+def library_of(endpoint, file):
+    """The module of a route's function when it is not in the project: "auth_library.router"."""
+    if not file or file.startswith("<"):  # made by a program, or not written in Python
+        return ""
+    module = getattr(inspect.unwrap(endpoint), "__module__", None)
+    return module if isinstance(module, str) else ""
 
 
 def all_routes(routes, prefix="", parents=()):
@@ -115,7 +133,9 @@ def place_of(endpoint):
     if not hasattr(endpoint, "__code__"):
         endpoint = type(endpoint).__call__
     code = getattr(endpoint, "__code__", None)
-    return (code.co_filename, code.co_firstlineno, code.co_name) if code else (None, None, None)
+    if type(code) is not types.CodeType:  # not written in Python; a mock passes isinstance
+        return None, None, None
+    return code.co_filename, code.co_firstlineno, code.co_name
 
 
 # ------------------------------------------------------------------ parameters
