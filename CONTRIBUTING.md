@@ -27,16 +27,7 @@ A typo or a small correction in the documentation can go straight to `master`.
 
 ## Where things are
 
-| Folder | Content |
-|---|---|
-| `openhood/app.py` | `openhood(app)`: starts, stops, follows each request |
-| `openhood/recording/` | functions, values and outside calls of a request |
-| `openhood/storage/` | the SQLite file: writes the runs, answers the dashboard |
-| `openhood/dashboard/` | the server and the page |
-| `openhood/frameworks/` | the routes of the app |
-| `openhood/analysis/` | reads the project's code |
-| `documentation/` | the documentation site |
-| `tests/`, `test_projects/` | the tests, and the small apps they use |
+See `AGENTS.md`: how OpenHood works, and which file to open for each kind of change.
 
 ## Tests
 
