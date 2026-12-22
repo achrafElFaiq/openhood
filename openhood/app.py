@@ -23,6 +23,7 @@ from urllib.parse import quote
 
 from .recording import network
 from .analysis.graph import find_python_files
+from .read_app import read_app
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
@@ -117,6 +118,7 @@ class Live:
         self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
         self.site = self.httpd = self.loop = self.recorder = None
         self.served: dict | None = None                          # endpoint -> its routes
+        self.files: dict[str, str] = {}                          # the project's files: absolute path -> path shown
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
 
@@ -147,7 +149,7 @@ class Live:
 
     def _follow(self) -> None:
         from .frameworks.served import own, with_links
-        files = with_links({str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)})
+        files = self.files = with_links({str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)})
         self.recorder, self.served = Recorder(files), own(self.app, files)
         self.store.start(sorted(set(files.values())), {(m, p): about for routes in self.served.values() for m, p, about in routes})
 
@@ -175,6 +177,9 @@ class Live:
         finally:
             out.unlink(missing_ok=True)
             out.parent.rmdir()
+
+    def about(self) -> dict:
+        return read_app(self.app, self.files)
 
     def openapi(self) -> dict:
         try:

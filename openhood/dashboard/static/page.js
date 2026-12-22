@@ -2,6 +2,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const G = await (await fetch("/api/graph")).json();
 const LIVE = await (await fetch("/api/live")).json();      // is the app running, and its OpenAPI document
+const APP = LIVE.live ? await (await fetch("/api/app")).json() : null;      // what the app says about itself; null for `openhood /path`, which has no running app
 
 // colour = kind of object (fixed palette)
 const KIND = {
@@ -257,10 +258,10 @@ function strip(list, lo, hi) {   // a route's last runs, one tick each: its heig
 async function renderOverview() {
   const raw = await fetch("/api/overview").then((x) => (x.ok ? x.text() : "")).catch(() => "");
   if (raw === OV.raw && $("#overview .ofit")) return; OV.raw = raw;
-  const d = OV.data = raw ? JSON.parse(raw) : null, apps = API.routers.filter((o) => o.kind === "app"), R = API.routes, fmt = (n) => n.toLocaleString();
-  const ran = new Map((d?.routes || []).map((r) => [routeKey(r), r])), hit = R.filter((r) => ran.has(`${r.method} ${r.full_path}`)).length, pts = d?.points || [];
-  const a = apps.map((o) => o.about).find((x) => x?.title), say = a && [a.summary, a.description].filter(Boolean).join(" · ").replace(/\s+/g, " ");
-  const head = `<div class="ohead"><h2>${esc(a?.title || G.name)}</h2>${a?.version ? `<em>${esc(a.version)}</em>` : ""}${say ? `<span>${esc(say)}</span>` : ""}</div>`;
+  const d = OV.data = raw ? JSON.parse(raw) : null, app = APP || { name: G.name, routes: API.routes.map((r) => ({ ...r, path: r.full_path })) }, R = app.routes, fmt = (n) => n.toLocaleString();
+  const ran = new Map((d?.routes || []).map((r) => [routeKey(r), r])), hit = R.filter((r) => ran.has(routeKey(r))).length, pts = d?.points || [];
+  const say = [app.summary, app.description].filter(Boolean).join(" · ").replace(/\s+/g, " ");
+  const head = `<div class="ohead"><h2>${esc(app.name)}</h2>${app.version ? `<em>${esc(app.version)}</em>` : ""}${say ? `<span>${esc(say)}</span>` : ""}</div>`;
   const w = d?.warnings || {}, warns = [[w.dropped?.length, "runs stopped being followed after 5,000 function calls"], [w.untraced?.length, "runs came in before the code was read: their functions were not followed"],
     [d?.lost, `runs could not be saved${d?.failed ? `: ${esc(d.failed)}` : ""}`]].filter(([n]) => n);
   const warn = warns.length ? `<details class="owarn"><summary>${warns.length} warning${warns.length > 1 ? "s" : ""}</summary>${warns.map(([n, t]) => `<div><b>${fmt(n)}</b> ${t}</div>`).join("")}</details>` : "";
@@ -280,11 +281,11 @@ async function renderOverview() {
   // A. routes: failing first
   const all = pts.filter((p) => p[3] > 0).map((p) => p[3]), lo = Math.min(...all, 1e9), hi = Math.max(...all, 1), byRoute = new Map();
   for (const p of pts) (byRoute.get(p[1]) || byRoute.set(p[1], []).get(p[1])).push([p[3], p[4]]);
-  const rows = R.map((r) => ({ r, x: ran.get(`${r.method} ${r.full_path}`) })).sort((p, q) => (q.x?.failed || 0) - (p.x?.failed || 0) || (q.x?.runs ?? -1) - (p.x?.runs ?? -1));
-  const routes = rows.map(({ r, x }) => `<div class="ort${x ? "" : " never"}"><div class="two">${otag(r.method, MCOLOR[r.method] || "#a1a1aa")}<b>${esc(r.full_path || "?")}</b></div>
+  const rows = R.map((r) => ({ r, x: ran.get(routeKey(r)) })).sort((p, q) => (q.x?.failed || 0) - (p.x?.failed || 0) || (q.x?.runs ?? -1) - (p.x?.runs ?? -1));
+  const routes = rows.map(({ r, x }) => `<div class="ort${x ? "" : " never"}"><div class="two">${otag(r.method, MCOLOR[r.method] || "#a1a1aa")}<b>${esc(r.path)}</b></div>
     ${x ? `<span class="n">${fmt(x.runs)}</span><span class="n${x.failed ? " fail" : " zero"}">${fmt(x.failed)}</span><div class="os">${strip((byRoute.get(x.id) || []).slice(-36), lo, hi)}</div><span class="n">${ms(x.median_us / 1000)}</span>
       <span class="lt">${x.last_status ? otag(x.last_status, OSTAT(x.last_status)) : ""}${esc(ago(x.last_at))}</span>` : `<span class="n zero">0</span><span></span><span></span><span></span><span class="lt zero">Never run</span>`}<span></span>
-    <div class="ogo"><button data-oapi="${esc(r.id)}">API</button>${x ? `<button data-omap="${esc(`${r.method} ${r.full_path}`)}">Map</button><button data-oruns="${x.id}">Runs</button>` : ""}</div></div>`).join("");
+    <div class="ogo"><button data-oapi="${esc(routeKey(r))}">API</button>${x ? `<button data-omap="${esc(routeKey(r))}">Map</button><button data-oruns="${x.id}">Runs</button>` : ""}</div></div>`).join("");
   // B. errors: status codes and errors that left the app, by count
   const errs = []; for (const f of d?.failing || []) { for (const [st, n] of f.statuses) errs.push({ label: String(st), status: st, n, route: `${f.method} ${f.path}`, id: f.route_id });
     for (const e of f.errors) errs.push({ label: e.exception.split(".").pop() + (e.code ? ` ${e.code}` : ""), n: e.n, route: `${f.method} ${f.path}`, id: f.route_id }); }
@@ -359,7 +360,7 @@ async function goRuns(only = "", route = 0, open = 0, step = null) {      // ste
 }
 $("#overview").addEventListener("click", (e) => {
   const t = (k) => e.target.closest(`[data-${k}]`)?.dataset[k];
-  if (t("oapi")) { apiMode = true; return openRoute(t("oapi")); }
+  if (t("oapi")) { apiMode = true; return openRoute(API.routes.find((r) => `${r.method} ${r.full_path}` === t("oapi")).id); }
   if (t("omap")) { MAP.from = apiRoute; Object.assign(MAP, { route: t("omap"), pick: null }); return showMap(); }
   if (t("oruns")) return goRuns("", +t("oruns"));
   if (t("ofail")) return goRuns("errors", +t("ofail"));

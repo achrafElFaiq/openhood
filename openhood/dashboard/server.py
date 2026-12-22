@@ -77,6 +77,8 @@ def _handler(site: Site, host: str):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if u.path.startswith("/fonts/") and u.path[7:] in fonts:
                 return self._send(fonts[u.path[7:]], "font/woff2")
+            if u.path == "/api/app" and site.live:                 # known as soon as the app has started
+                return self._json(site.live.about())
             if not site.ready:
                 from html import escape
                 text = f"The code could not be analysed.<pre style='white-space:pre-wrap;color:#f87171'>{escape(site.failed)}</pre>" if site.failed else "Reading the code…"
