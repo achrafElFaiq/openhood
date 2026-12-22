@@ -23,7 +23,7 @@ from .reading import Reading
 from .save import Save
 from .source import Source, functions_of, read
 
-VERSION = 7
+VERSION = 8
 CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
            3: ["ALTER TABLE run ADD COLUMN input_label TEXT", "ALTER TABLE run ADD COLUMN output_label TEXT"],
            4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"],
@@ -33,7 +33,10 @@ CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFA
                     AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""],
            6: ["ALTER TABLE call ADD COLUMN detail_id INTEGER REFERENCES payload(id) ON DELETE RESTRICT",
                "CREATE INDEX call_detail ON call(detail_id) WHERE detail_id IS NOT NULL"],
-           7: ["ALTER TABLE error ADD COLUMN line INTEGER"]}      # what brings a file to each version
+           7: ["ALTER TABLE error ADD COLUMN line INTEGER"],
+           8: ["""CREATE TABLE call_version (fact_id INTEGER NOT NULL REFERENCES fact(id) ON DELETE CASCADE,
+                    version_id INTEGER NOT NULL REFERENCES function_version(id) ON DELETE CASCADE, PRIMARY KEY (fact_id, version_id)) STRICT, WITHOUT ROWID""",
+               "INSERT INTO call_version SELECT id, version_id FROM fact WHERE kind = 'call' AND version_id IS NOT NULL"]}      # what brings a file to each version
 KEEP, WAITING = 10_000, 1000                                     # runs kept, runs waiting to be written
 
 
