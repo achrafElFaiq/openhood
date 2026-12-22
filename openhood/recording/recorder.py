@@ -167,7 +167,7 @@ class Recorder:
             run.shapes[n, "input"] = [shape(None if secret(k) and v is None else "" if secret(k) else v, k) for k, v in given]
         up = run.at.get(parent) if parent is not None else None      # the caller, on the line that led here
         run.add("start", id=n, parent=parent, from_line=up.f_lineno if up is not None else None, via=self._via(frame.f_back),
-                file=self.files[code.co_filename], line=code.co_firstlineno, name=code.co_name, args=args)
+                file=self.files[code.co_filename], line=code.co_firstlineno, name=code.co_name, qualname=code.co_qualname, args=args)
         return None
 
     def _via(self, frame) -> dict | None:

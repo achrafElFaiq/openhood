@@ -91,6 +91,9 @@ def _handler(site: Site, host: str):
             if u.path == "/api/source":
                 return (self._send((site.root / q["file"]).read_bytes(), "text/plain; charset=utf-8")
                         if q.get("file") in site.files else self._send(b"not found", "text/plain", 404))
+            if u.path == "/api/code" and site.live:
+                found = site.live.code(q.get("file", ""), q.get("name", ""), int(q["line"]) if q.get("line", "").isdigit() else 0)
+                return self._json(found) if found else self._send(b"not found", "text/plain", 404)
             if u.path in ("/api/graph", "/api/routes", "/api/model"):
                 return self._send({"/api/graph": site.graph, "/api/routes": site.api, "/api/model": site.model}[u.path])
             if u.path == "/api/facts":
