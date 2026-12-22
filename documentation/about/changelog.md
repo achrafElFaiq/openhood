@@ -14,6 +14,9 @@ Not released yet.
 - A route added while the app runs is recorded with its functions.
 - Fixed: routes whose handler is a class were not listed, and their requests were not recorded.
 - Fixed: with a custom `app.openapi`, opening the dashboard could keep routes added later out of the app's documentation.
+- Fixed: when several functions of one file have the same name, adding one above another mixed their runs.
+- Fixed: values that match `*args: int`, `**kwargs: int` or `-> Self` were marked as new.
+- Fixed: the line of a function was not known in a file that starts with a byte order mark.
 - Fixed: a wrong `port`, such as text or a number too high, stopped the app from starting. The app now runs without the dashboard, and the reason is printed.
 - Fixed: with a relative `OPENHOOD_DATA`, the dashboard could not read the runs.
 - Fixed: nothing was recorded when the project was loaded through a symbolic link.

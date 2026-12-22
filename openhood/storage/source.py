@@ -8,7 +8,7 @@ from pathlib import Path
 def read(path: Path):
     """The syntax tree of a file, or None when it cannot be read."""
     try:
-        return ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        return ast.parse(path.read_bytes())
     except (OSError, SyntaxError, ValueError, RecursionError):
         return None
 

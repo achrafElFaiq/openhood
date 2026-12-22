@@ -141,13 +141,15 @@ class Reading:
         n, mine = {"route": route}, "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))" if route else ""
         functions = self._read("SELECT id, file, qualname, nth FROM function")
         now = {r["id"]: self.source.find(r["file"], r["qualname"], r.pop("nth")) for r in functions}      # None: it is no longer in the code
-        calls = self._read(f"""SELECT f.function_id AS a, f.route_id AS route, f.callee_id AS b, f.type AS via, v.code_hash AS mark FROM fact f
+        calls = self._read(f"""SELECT f.function_id AS a, f.route_id AS route, f.callee_id AS b, f.type AS via, v.code_hash AS mark, v.is_current AS running FROM fact f
                               LEFT JOIN function_version v ON v.id = f.version_id
                                WHERE f.kind = 'call' {mine} ORDER BY f.id""", n)
         calls = [c for c in calls if now[c["b"]] and (c["a"] is None or now[c["a"]])]
         for c in calls:                                            # old: the caller was changed since it made this call
-            mark = c.pop("mark")
-            c["old"] = int(c["a"] is not None and now[c["a"]][1] not in (None, mark) and mark != "unknown")
+            mark, running = c.pop("mark"), c.pop("running")
+            if mark == "unknown" and running:                      # its code was never read: nothing newer is known
+                mark = None
+            c["old"] = int(c["a"] is not None and mark is not None and now[c["a"]][1] not in (None, mark))
         ids = {i for c in calls for i in (c["a"], c["b"]) if i}
         out = {r["id"]: {**r, "line": now[r["id"]][0], "runs": 0, "errors": [], "external": []} for r in functions if r["id"] in ids}
         for r in self._read(f"SELECT v.function_id AS f, count(DISTINCT c.run_id) AS n FROM call c JOIN function_version v ON v.id = c.version_id {'JOIN run r ON r.id = c.run_id AND r.route_id = :route' if route else ''} GROUP BY 1", n):

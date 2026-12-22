@@ -176,7 +176,9 @@ class Store(Reading):
                 if (self.root / file).stat().st_mtime > self.started:      # edited since the start: not the code that runs
                     continue
                 db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
-                for line, name, nth, mark in functions_of(tree):
+                functions = functions_of(tree)
+                self._keep_places(db, file, functions)
+                for line, name, nth, mark in functions:
                     lines[file, line] = self._function(db, file, name, nth, mark, now)
             self.lines.update(lines)
             for file in new:                                       # what was learned before the code changed
@@ -184,6 +186,28 @@ class Store(Reading):
             self._judge(db, "t.method = ? AND t.path = ?", run.served)
         self.read.update(new)
         self.judged.add(run.served)
+
+    @staticmethod
+    def _keep_places(db, file: str, functions: list[tuple]) -> None:
+        """Several functions of one name: each stays itself when another is written above it, or deleted. Its code tells which one it is."""
+        many = {name for _, name, nth, _ in functions if nth > 1}
+        many |= {name for name, in db.execute("SELECT qualname FROM function WHERE file = ? AND nth > 1", (file,))}
+        for name in many:
+            before = db.execute("SELECT id, nth FROM function WHERE file = ? AND qualname = ?", (file, name)).fetchall()
+            marks = set(db.execute("SELECT function_id, code_hash FROM function_version WHERE function_id IN "
+                                   "(SELECT id FROM function WHERE file = ? AND qualname = ?)", (file, name)))
+            now = {nth: mark for _, q, nth, mark in functions if q == name}
+            place = {}                                             # function -> its place now
+            for same_place in (True, False):
+                for nth, mark in now.items():
+                    for i, old in before:
+                        if i not in place and nth not in place.values() and (old == nth or not same_place) and (i, mark) in marks:
+                            place[i] = nth
+            for i, old in before:                                  # its code was changed
+                if i not in place and old in now and old not in place.values():
+                    place[i] = old
+            db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(1_000_000 + i, i) for i, _ in before])
+            db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(nth, i) for i, nth in place.items()])
 
     def _shown(self, path: str | None) -> str | None:
         return self.files[path] if path else None
