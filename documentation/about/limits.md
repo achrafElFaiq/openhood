@@ -21,6 +21,7 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 - A file the app loads again by itself, with `importlib.reload` for example: restart the app to update the Map. `uvicorn --reload` and `fastapi dev` restart it.
 - A file edited while the app runs, without a restart: the panel of a function shows the new code, next to the values of the code that ran.
 - A function that a library runs in a thread: it is shown, without the card of the library.
+- On a route that comes from a library, an `HTTPException` the library raises itself: it is shown by its status and output, not in the errors.
 
 ## Under heavy traffic
 

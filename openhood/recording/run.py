@@ -6,6 +6,7 @@ import itertools
 import json
 import re
 import time
+from urllib.parse import parse_qsl
 
 from .values import secret
 
@@ -23,7 +24,7 @@ class Run:
         self.text, self.traced, self.tokens = 0, False, None
         self.served: tuple[str, str] | None = None               # (method, path template) of the route that answered
         self.about: dict = {}                                    # what the code says about this route
-        self.request = {"path": "", "query": "", "type": "", "body": b"", "size": 0, "names": set()}
+        self.request = {"path": "", "query": "", "type": "", "body": b"", "size": 0, "names": set(), "headers": []}
         self.answer = {"status": None, "type": "", "headers": [], "body": b"", "size": 0}
         self.took, self.stopped = 0.0, False
         self.frames: dict = {}                                   # running frame -> its step
@@ -45,6 +46,36 @@ class Run:
             v = str.__str__(value)
             if not re.search(r"\s", v) and re.search(r"[^\d.,+-]", v) and (len(v) >= 16 or len(v) >= 8 and re.search(r"\d", v)):
                 self.hidden |= {v, json.dumps(v)[1:-1], json.dumps(v, ensure_ascii=False)[1:-1], repr(v)[1:-1]}
+
+    def hide_sent(self) -> None:
+        """The secrets of the request itself: the function that reads them may be a library's, whose values are not followed."""
+        sent = self.request
+        for name, value in sent["headers"]:
+            if name == "cookie":
+                for part in value.split(";"):
+                    cookie, _, held = part.strip().partition("=")
+                    self.keep_hidden(cookie, held)
+            else:                                                  # "Bearer abc": the app reads abc
+                self.keep_hidden(name, value.split(" ", 1)[-1] if name == "authorization" else value)
+        fields = [*parse_qsl(sent["query"]), *(sent.get("params") or {}).items()]
+        if "x-www-form-urlencoded" in sent["type"]:
+            fields += parse_qsl(sent["body"].decode("utf-8", "replace"))
+        for name, value in fields:
+            self.keep_hidden(name, value)
+        if "json" in sent["type"] or not sent["type"]:
+            try:
+                self._hide_in(json.loads(sent["body"]))
+            except (ValueError, RecursionError):
+                pass
+
+    def _hide_in(self, data) -> None:
+        if isinstance(data, dict):
+            for name, value in data.items():
+                self.keep_hidden(name, value)
+                self._hide_in(value)
+        elif isinstance(data, list):
+            for value in data:
+                self._hide_in(value)
 
     def mask(self, text: str) -> str:
         for v in sorted(self.hidden, key=len, reverse=True):

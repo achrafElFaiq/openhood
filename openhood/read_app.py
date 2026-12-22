@@ -35,7 +35,7 @@ def read_openapi(app):
             raise TypeError(f"app.openapi() returned {type(openapi).__name__}, not a dict")
         return json.loads(json.dumps(openapi), parse_constant=str), None
     except (Exception, SystemExit) as error:
-        return {}, str(error) or type(error).__name__
+        return {}, reason_of(error)
     finally:
         app.openapi_schema = kept  # the app keeps the first document it makes: ours must not be that one
 
@@ -73,15 +73,22 @@ def user_routes(app):
 
 def is_fastapi_page(endpoint):
     """/docs, /redoc and /openapi.json, which FastAPI adds by itself."""
-    return getattr(endpoint, "__module__", None) == "fastapi.applications"
+    return module_of(endpoint) == "fastapi.applications"
+
+
+def module_of(function):
+    try:
+        module = function.__module__
+    except Exception:  # an object without it, or that raises when it is looked at
+        return ""
+    return module if isinstance(module, str) else ""
 
 
 def library_of(endpoint, file):
     """The module of a route's function when it is not in the project: "auth_library.router"."""
     if not file or file.startswith("<"):  # made by a program, or not written in Python
         return ""
-    module = getattr(inspect.unwrap(endpoint), "__module__", None)
-    return module if isinstance(module, str) else ""
+    return module_of(function_of(endpoint))
 
 
 def all_routes(routes, prefix="", parents=()):
@@ -120,11 +127,22 @@ def methods_of(route):
     return sorted(methods) or ["ANY"]
 
 
-def place_of(endpoint):
-    """(file, line, name) of a route's function, also behind a decorator, a partial or an object that can be called."""
+def function_of(endpoint):
+    """The function behind partials and decorators."""
     while isinstance(endpoint, functools.partial):
         endpoint = endpoint.func
-    endpoint = inspect.unwrap(endpoint)
+    return inspect.unwrap(endpoint)
+
+
+def place_of(endpoint):
+    """(file, line, name) of a route's function, also behind a decorator, a partial or an object that can be called."""
+    try:
+        return find_place(function_of(endpoint))
+    except Exception:  # an object that raises when it is looked at
+        return None, None, None
+
+
+def find_place(endpoint):
     if inspect.isclass(endpoint):
         try:
             return inspect.getsourcefile(endpoint), inspect.getsourcelines(endpoint)[1], endpoint.__name__
@@ -197,6 +215,13 @@ def to_json(value):
         return json.loads(json.dumps(jsonable_encoder(value)), parse_constant=str)
     except Exception:
         return to_text(value)
+
+
+def reason_of(error):
+    try:
+        return str(error) or type(error).__name__
+    except Exception:
+        return type(error).__name__
 
 
 def to_text(value):

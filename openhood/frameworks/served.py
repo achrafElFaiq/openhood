@@ -36,6 +36,13 @@ def routed(app, scope: dict):
 
 def _where(fn):
     """(absolute file, first line, name) of the function behind an endpoint or a dependency."""
+    try:
+        return _find(fn)
+    except Exception:                                              # an object that raises when it is looked at
+        return None
+
+
+def _find(fn):
     while isinstance(fn, functools.partial):
         fn = fn.func
     fn = inspect.unwrap(fn)

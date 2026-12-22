@@ -14,6 +14,8 @@ Not released yet.
 - The name, the routes and their documentation come from the running app, not from the source files. Names, versions and tags computed by the code are now right.
 - Routes that come from a library, such as a ready-made login router, are listed and their runs saved. FastAPI's own pages (`/docs`, `/redoc`, `/openapi.json`) are not.
 - API: when the OpenAPI document cannot be made, the page shows the reason.
+- A secret sent in a request (header, cookie, address, form or JSON body) is also hidden where the answer repeats it.
+- Runs of a route that accepts any method are saved.
 - Routes that are not in the OpenAPI document show their parameters, not their responses. A WebSocket route shows no router tag: FastAPI does not keep it.
 - Functions are learned when they run. The project's files are no longer listed or saved at start.
 - A route added while the app runs is recorded with its functions.

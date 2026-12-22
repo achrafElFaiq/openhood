@@ -615,7 +615,7 @@ async function buildRequest(r) {
   if (body !== null) headers.push(["content-type", media]);
   const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body || new Uint8Array();
   let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { route: r.id, method: r.method, path, query: q.toString(), headers, body: btoa(bin) };
+  return { route: r.id, method: r.method === "ANY" ? "GET" : r.method, path, query: q.toString(), headers, body: btoa(bin) };
 }
 const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then((x) => { if (!x.ok) throw new Error(`The app answered ${x.status} to the dashboard`); return x.json(); });
 const playButtons = () => document.querySelectorAll("#tree [data-run]").forEach((b) => { const busy = RUN?.route === b.dataset.run && !RUN.done; b.classList.toggle("busy", busy); b.title = busy ? "Stop" : "Run"; });
