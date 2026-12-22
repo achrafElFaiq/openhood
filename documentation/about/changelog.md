@@ -8,6 +8,10 @@ Not released yet.
 
 - Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`, or `OPENHOOD=0` in the environment.
 - Removed: `openhood(app, save=False)`. To keep no run after a restart, set `OPENHOOD_DATA` to a temporary folder.
+- The name, the routes and their documentation come from the running app, not from the source files. Names, versions and tags computed by the code are now right.
+- Routes that are not in the OpenAPI document show their parameters, not their responses. A WebSocket route shows no router tag: FastAPI does not keep it.
+- Fixed: routes whose handler is a class were not listed, and their requests were not recorded.
+- Fixed: with a custom `app.openapi`, opening the dashboard could keep routes added later out of the app's documentation.
 - Fixed: a wrong `port`, such as text or a number too high, stopped the app from starting. The app now runs without the dashboard, and the reason is printed.
 - Fixed: with a relative `OPENHOOD_DATA`, the dashboard could not read the runs.
 - Fixed: nothing was recorded when the project was loaded through a symbolic link.
