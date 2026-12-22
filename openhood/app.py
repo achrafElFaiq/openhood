@@ -188,19 +188,31 @@ class Live:
         if rid in self.runs:
             self.runs[rid][1].cancel()
 
-    async def _call(self, run: Run, req: dict) -> None:
-        body, over = base64.b64decode(req.get("body") or ""), asyncio.Event()
+    def _scope(self, req: dict, body: bytes) -> dict:
+        """The request as a server would give it to the app."""
         path, query = req["path"], req.get("query", "")
-        headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req.get("headers", [])]
+        try:
+            headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req.get("headers", [])]
+        except UnicodeEncodeError as e:
+            raise ValueError(f"A header cannot hold the character {e.object[e.start]}") from None
         have = {k for k, _ in headers}
         headers += [x for x in ((b"host", b"localhost"), (b"accept", b"*/*"), (b"user-agent", b"openhood"),
                                 *([(b"content-length", str(len(body)).encode())] if body else [])) if x[0] not in have]
-        scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
+        return {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
                  "method": req["method"], "scheme": "http", "path": path,
                  "raw_path": quote(path, safe="/:@!$&'()*+,;=~-._").encode(), "query_string": query.encode(), "root_path": "",
                  "headers": headers,
-                 "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state)}
-        scope["openhood.run"] = given = False
+                 "client": ("127.0.0.1", 0), "server": ("localhost", 80), "state": dict(self.state), "openhood.run": False}
+
+    async def _call(self, run: Run, req: dict) -> None:
+        try:
+            body = base64.b64decode(req.get("body") or "")
+            scope = self._scope(req, body)
+        except Exception as e:                                      # nothing was sent: the page is told why
+            run.add("response", ms=run.ms(), status=None, headers=[], size=0, error={"text": str(e), "trace": ""}, **_text(run.answer))
+            run.done = True
+            return
+        over, given = asyncio.Event(), False
 
         async def receive():
             nonlocal given

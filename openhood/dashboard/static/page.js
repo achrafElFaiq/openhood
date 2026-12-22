@@ -559,7 +559,8 @@ function requestOf(r) {
   if (!op) {
     for (const [, name] of r.full_path.matchAll(/{(\w+)(?::\w+)?}/g)) fields.push({ in: "path", name, required: true, schema: {} });
     for (const f of r.docs.parameters) if (f.in !== "path") fields.push({ in: f.in, name: f.name, required: f.required, schema: {} });
-    if (r.docs.body || r.docs.any_body && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: r.docs.body?.media_type || "application/json", schema: {}, value: "" });
+    if (r.docs.body) fields.push({ in: "body", name: "body", media: r.docs.body.media_type, schema: {}, value: "" });
+    else if (r.docs.any_body && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: "text/plain", any: true, schema: {}, value: "" });
     return fields;
   }
   for (const p of [...(doc.parameters || []), ...(op.parameters || [])].map(deref)) fields.push({ in: p.in, name: p.name, required: p.required, says: p.description, raw: p.schema, schema: deref(p.schema), value: p.example ?? p.schema?.default ?? deref(p.schema).default ?? "" });
@@ -592,6 +593,7 @@ function runForm(r) {
   return `<form class="ask${body ? " in" : ""}" novalidate><div>${small.length ? `<div class="sh">Parameters</div>${list(small)}` : `<div class="${body || form.length ? "bo" : ""}"><div class="sh">Parameters</div><p class="nop">No parameters</p></div>`}${form.length ? head(form[0], deref(op?.requestBody).required) + list(form) : ""}`
     + `${body ? head(body, body.required) + (c?.schema ? twoTabs(field(body), schemaHtml(c.schema)) : `<div class="ex">${field(body)}</div>`) : ""}</div>${playBtn(r)}</form><div id="s-runmsg"></div>`;
 }
+const isJson = (text) => { try { JSON.parse(text); return true; } catch { return false; } };
 async function buildRequest(r) {
   const at = (f) => $(`#tree [data-f="${CSS.escape(keyOf(f))}"]`), q = new URLSearchParams(), headers = [], cookies = [], form = new FormData();
   let path = r.full_path, body = null, media = null;
@@ -599,7 +601,7 @@ async function buildRequest(r) {
     const el = at(f), v = el.value;
     if (f.required && !v) throw new Error(`${f.name} is required`);
     if (f.in === "path") path = path.replace(new RegExp(`{${f.name}(:\\w+)?}`), () => v);
-    else if (f.in === "body") { if (/json/.test(f.media) && v.trim()) try { JSON.parse(v); } catch (e) { throw new Error(`The body is not valid JSON: ${e.message}`); } body = v; media = f.media; }
+    else if (f.in === "body") { if (/json/.test(f.media) && v.trim()) try { JSON.parse(v); } catch (e) { throw new Error(`The body is not valid JSON: ${e.message}`); } body = v; media = f.any && isJson(v) ? "application/json" : f.media; }
     else if (f.in === "form") { media = f.media; for (const x of f.file ? el.files : v === "" && !f.required ? [] : [v]) form.append(f.name, x); }
     else if (v === "" && !f.required) continue;
     else if (f.in === "query") (f.schema.type === "array" || (f.schema.anyOf || []).some((x) => x.type === "array") ? v.split(",").map((x) => x.trim()) : [v]).forEach((x) => q.append(f.name, x));

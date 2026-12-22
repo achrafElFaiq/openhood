@@ -72,7 +72,7 @@ def _about(r, path: str) -> dict:
     for x in getattr(d, "dependencies", None) or []:
         body = [*body, *(getattr(x, "body_params", None) or [])]
     info = getattr(body[0], "field_info", None) if len(body) == 1 else None
-    return {"socket": not getattr(r, "methods", None), "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
+    return {"socket": methods_of(r) == ["WEBSOCKET"], "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
             "input": of_type(getattr(info, "annotation", None)),
             "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
 

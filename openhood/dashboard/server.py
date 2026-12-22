@@ -45,7 +45,7 @@ def _handler(live, host: str):
             """Another website open in the browser must not read the code or start a run."""
             name = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             origin = self.headers.get("Origin")
-            return (name in LOCAL or name == host) and (not origin or urlparse(origin).netloc == self.headers.get("Host"))
+            return (name in LOCAL or name == host) and (not origin or origin.split("://")[-1] == self.headers.get("Host"))
 
         def do_GET(self):
             if not self._allowed():
@@ -85,7 +85,12 @@ def _handler(live, host: str):
         def do_POST(self):
             if not self._allowed() or self.headers.get("Content-Type") != "application/json":
                 return self._send(b"forbidden", "text/plain", 403)
-            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
+            try:
+                data = json.loads(self.rfile.read(_number(self.headers, "Content-Length") or 0) or "{}")
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                return self._send(b"not a JSON object", "text/plain", 400)
             if self.path == "/api/run":
                 return self._json({"id": live.run(data)})
             if self.path == "/api/cancel":
