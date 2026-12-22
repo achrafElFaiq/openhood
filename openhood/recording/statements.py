@@ -8,15 +8,15 @@ import functools
 import linecache
 import re
 
+from ..parse import parse
 from .values import hide
 
 
 @functools.lru_cache(500)
 def statements(filename: str) -> dict[int, tuple[int, int]]:
     """Each line of a file -> (first, last) line of the statement it belongs to. A block (if, for, with, def...) counts by its header only."""
-    try:
-        tree = ast.parse("".join(linecache.getlines(filename)))
-    except (SyntaxError, ValueError):
+    tree = parse("".join(linecache.getlines(filename)))
+    if tree is None:
         return {}
     out = {}
     for node in ast.walk(tree):

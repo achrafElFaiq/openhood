@@ -15,6 +15,9 @@ Not released yet.
 - Fixed: routes whose handler is a class were not listed, and their requests were not recorded.
 - Fixed: with a custom `app.openapi`, opening the dashboard could keep routes added later out of the app's documentation.
 - Fixed: when several functions of one file have the same name, adding one above another mixed their runs.
+- The code of a function in its panel comes from the function that ran. It is also shown for files created after the start.
+- Fixed: a property and its setter were one card in Runs and Compare.
+- Fixed: warnings about the project's code, such as an invalid escape sequence, were printed again and again.
 - Fixed: values that match `*args: int`, `**kwargs: int` or `-> Self` were marked as new.
 - Fixed: the line of a function was not known in a file that starts with a byte order mark.
 - Fixed: a wrong `port`, such as text or a number too high, stopped the app from starting. The app now runs without the dashboard, and the reason is printed.

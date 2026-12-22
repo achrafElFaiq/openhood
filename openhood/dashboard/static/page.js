@@ -161,7 +161,7 @@ const tw = (t, font) => { mctx.font = font; return mctx.measureText(t).width; };
 function cardParts(id) {          // what a card shows: kind tag, full name, owner and location
   const n = N[id];
   if (n.kind === "run") return { n, tag: "route", name: n.name, sub: "", c: "#f472b6" };
-  const owner = n.kind === "method" ? n.id.split(".").slice(-2, -1)[0] : null;
+  const owner = n.kind === "method" ? (n.full || n.id).split(".").slice(-2, -1)[0] : null;
   const name = n.kind === "module" ? n.file.split("/").pop() : n.kind === "main" ? `${n.file.split("/").pop()} __main__` : n.name;
   return { n, tag: TAG[n.kind] || n.kind, owner, name, sub: `${n.file}:${n.line}`, c: colorOf(n) };
 }
@@ -516,13 +516,18 @@ function docSection(raw) {
   return `<h3>What it does</h3><div class="docbox"><div class="dh"><div class="sum">${ticks(head.replace(/\s*\n\s*/g, " "))}</div>${rest ? `<button class="more" onclick="this.closest('.docbox').classList.toggle('open')">More</button>` : ""}</div>${rest ? `<div class="rest">${ticks(rest)}</div>` : ""}</div>`;
 }
 const SRC = {};
+const codeBox = (file, line, src) => (src.trim() ? `<h3>Code <span class="h3n">${esc(file)}:${line}</span></h3><pre class="code" style="--start:${line - 1}">${highlightPy(src.replace(/\s+$/, ""))}</pre>` : "");
 async function codeSection(n) {
   if (!n.file) return "";
+  if (n.observed) {              // a function that ran: its code, from its file
+    const c = await fetch(`/api/code?file=${encodeURIComponent(n.file)}&name=${encodeURIComponent(n.full)}&line=${n.first}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!c) return "";
+    n.line = n.first + c.skipped; n.end_line = n.line + c.code.split("\n").length - 1; return codeBox(n.file, n.line, c.code);
+  }
   SRC[n.file] ||= fetch(`/api/source?file=${encodeURIComponent(n.file)}`).then((r) => (r.ok ? r.text() : ""));
   const lines = (await SRC[n.file]).split("\n");
   const a = n.kind === "module" ? 1 : n.line, b = n.kind === "module" ? Math.min(lines.length, 400) : (n.end_line || n.line);
-  const src = lines.slice(a - 1, b).join("\n");
-  return src.trim() ? `<h3>Code <span class="h3n">${esc(n.file)}:${a}</span></h3><pre class="code" style="--start:${a - 1}">${highlightPy(src.replace(/\s+$/, ""))}</pre>` : "";
+  return codeBox(n.file, a, lines.slice(a - 1, b).join("\n"));
 }
 // the panel of a graph node: what the code says it does, then the code
 const STD = new Set(G.nodes.filter((n) => n.kind === "external" && n.stdlib).map((n) => n.package));
@@ -530,7 +535,7 @@ let GID = null;                  // scope id -> graph node
 const gidOf = (sid) => { if (!GID) { GID = {}; const at = {}; for (const n of G.nodes) if (n.file && n.line) at[`${n.file}:${n.line}:${n.name}`] = n.id;
   for (const sc of Object.values(M.S)) GID[sc.id] = at[`${sc.file}:${sc.line}:${sc.name}`]; } return GID[sid]; };
 const sidOf = (n) => Object.values(M.S).find((sc) => sc.file === n.file && sc.line === n.line && sc.name === n.name)?.id;
-const titleOf = (n) => (FN(n) ? `${n.kind === "method" ? n.id.split(".").slice(-2).join(".") : n.name}()` : n.kind === "module" ? n.file.split("/").pop() : n.name);
+const titleOf = (n) => (FN(n) ? `${n.kind === "method" ? (n.full || n.id).split(".").slice(-2).join(".") : n.name}()` : n.kind === "module" ? n.file.split("/").pop() : n.name);
 const block = (title, rows) => (rows.length ? `<h3>${title} <span class="h3n">${rows.length}</span></h3><div class="tbl">${rows.join("")}</div>` : "");
 const linkRow = (n, meta = "") => `<div class="tr go" data-go="${esc(n.id)}"><span class="who" style="--c:${n.entry ? "#f472b6" : colorOf(n)}"><i></i><code>${esc(titleOf(n))}</code>${n.file ? `<span class="mod">${esc(n.file)}</span>` : ""}</span><span class="meta">${esc(meta)}</span></div>`;
 const textRow = (a, b = "", meta = "") => `<div class="tr"><span class="txt"><code>${esc(a)}</code>${b ? `<span>${esc(b)}</span>` : ""}</span><span class="meta">${esc(meta)}</span></div>`;
@@ -642,11 +647,11 @@ async function openSide(id, back = false) {
   $("#side").classList.add("open"); document.body.classList.add("side-open");
   $("#s-body").innerHTML = ""; $("#s-body").scrollTop = 0;
   if (apiMode && FN(n) && stepsOf(id).length) {      // a function of the run's graph: what it did in this run, nothing else
-    $("#s-sub").textContent = `Run at ${new Date(RUN.at).toLocaleTimeString([], { hour12: false })} · ${where(n)}`;
-    $("#s-body").innerHTML = `<div class="runfn"></div>`; return showIn(n);
+    const sub = () => { $("#s-sub").textContent = `Run at ${new Date(RUN.at).toLocaleTimeString([], { hour12: false })} · ${where(n)}`; }; sub();
+    $("#s-body").innerHTML = `<div class="runfn"></div>`; await showIn(n); if (panel === me) sub(); return;      // its last line is known with its code
   }
-  if (FN(n)) FACTS ||= await fetch("/api/facts").then((x) => x.json());
-  const code = n.kind === "library" || n.observed ? "" : await codeSection(n);
+  if (FN(n) && !n.observed) FACTS ||= await fetch("/api/facts").then((x) => x.json());
+  const code = n.kind === "library" ? "" : await codeSection(n);
   if (panel !== me) return;      // something else was opened meanwhile
   $("#s-body").innerHTML = (n.kind === "library" ? sideLibrary(n) : (FN(n) ? `<div class="runfn">${runPart(n)}</div>` : "") + docSection(n.doc) + (FN(n) && !n.observed ? sideFunction(n) : "")) + code;
   markLines(n);
@@ -794,7 +799,7 @@ const playButtons = () => document.querySelectorAll("#tree [data-run]").forEach(
 // the play button of the open route: run it, or stop it
 const play = (id) => (RUN?.route === id && !RUN.done ? stopRun() : startRun(API.routes.find((x) => x.id === id)));
 const stopRun = () => post("/api/cancel", { id: RUN.id });
-const newRun = (route, at = Date.now()) => ({ route, at, steps: [], nodes: new Map(), links: new Map(), ids: new Map(), pos: new Map(), first: new Map(), used: new Set(), ext: new Set(), free: [], response: null, done: false, no: 0, top: 0, past: 0 });
+const newRun = (route, at = Date.now()) => ({ route, at, steps: [], nodes: new Map(), links: new Map(), pos: new Map(), first: new Map(), ext: new Set(), free: [], response: null, done: false, no: 0, top: 0, past: 0 });
 async function startRun(r) {
   let req;
   try { req = await buildRequest(r); } catch (e) { $("#s-runmsg").textContent = e.message; return; }
@@ -820,10 +825,10 @@ async function startRun(r) {
     }
   } catch (e) { me.done = true; me.response = { error: { text: `Connection with the app lost: ${e.message}`, trace: "" }, headers: [], body: "" }; showRun(); }
 }
-function cardOf(run, e) {         // a recorded function -> its card: the same function is the same card, whoever called it
-  const k = e.key || `${e.file}:${e.line}:${e.name}`; let id = run.ids.get(k); if (id) return id;
-  id = nodeOf(e); if (!id || run.used.has(id)) N[id = `run:${k}`] = { id, kind: "function", name: e.name, file: e.file, line: e.line, observed: true };
-  run.ids.set(k, id); run.used.add(id); return id;
+function cardOf(e) {         // a recorded function -> its card: the same function is the same card, whoever called it
+  const id = `run:${e.file}:${e.qualname}:${e.line}`, inside = e.qualname.split(".").at(-2);
+  N[id] ||= { id, kind: inside && inside !== "<locals>" ? "method" : "function", name: e.name, full: e.qualname, file: e.file, line: e.line, first: e.line, observed: true };
+  return id;
 }
 let FNAT = null;
 function nodeOf(step) {          // a recorded function -> its node; its first line can be a decorator's
@@ -861,7 +866,7 @@ function take(run, e) {
   const id = run.steps[e.id]?.node; if (id) mark(run, id);
 }
 function begin(run, e) {         // a function starts: its card, and the link from the one that called it
-  const s = run.steps[e.id] = { ...e, node: cardOf(run, e), depth: e.parent == null ? 0 : run.steps[e.parent].depth + 1 };
+  const s = run.steps[e.id] = { ...e, node: cardOf(e), depth: e.parent == null ? 0 : run.steps[e.parent].depth + 1 };
   const up = callerOf(run, s); s.no = s.top = Math.max(up.no, up.past) + 1; s.past = 0; rise(run, s);
   let from = e.parent == null ? run.route : up.node; const link = (a, b) => { const k = `${a}>${b}`; if (!run.links.has(k)) run.links.set(k, { a, b }); if (a !== b && !run.first.has(b)) run.first.set(b, a); };
   if (e.via && e.parent != null) {      // the call went through a library
@@ -884,7 +889,7 @@ function savedRun(d) {
   N[route] ||= { id: route, kind: "run", entry: true, name, file: "", line: 0 };
   answered(run, d.run.status, d.run.duration_us / 1000, d.run.stopped && !d.run.status);
   for (const c of d.calls) {
-    const s = begin(run, { id: c.step, parent: run.steps[c.parent_step] ? c.parent_step : null, key: `${c.file}:${c.qualname}`, file: c.file, line: c.line, name: c.qualname.split(".").pop(), via: c.via_package && { package: c.via_package } });
+    const s = begin(run, { id: c.step, parent: run.steps[c.parent_step] ? c.parent_step : null, qualname: c.qualname, file: c.file, line: c.line, name: c.qualname.split(".").pop(), via: c.via_package && { package: c.via_package } });
     const x = c.detail || {};
     Object.assign(s, { over: c.duration_us != null && !(d.run.stopped && c.output == null && !c.error_no && !c.items), ms: (c.duration_us || 0) / 1000, error: c.error_no && (d.errors.find((e) => e.no === c.error_no)?.message || "Error"), args: c.input, value: c.output ?? undefined, items: c.items,
       from_line: x.from_line, lines: x.lines || [], seen: x.seen, texts: x.texts, spans: x.spans, own: x.own, head: x.head, vars: x.vars, caught: x.caught, wire: x.wire });
@@ -926,7 +931,7 @@ function runSteps(n) {           // what a function did in the run: one call of 
     ["External calls", out.length ? out.map(esc).join("<br>") : "0"], ...(s.error ? [["Error", `<span class="bad">${esc(String(s.error).split("\n")[0])}</span>`]] : []),
     ...(s.caught?.length ? [["Handled errors", s.caught.map((c) => `<span class="bad">${esc(c.error.split("\n")[0])}</span> · line ${c.line}`).join("<br>")]] : [])];
   return `<div class="io"><section class="iocard run"><h4><i></i>Execution</h4>${all.length > 1 ? `<div class="calln">${all.slice(0, 60).map((_, k) => `<button data-call="${k}" class="${k === i ? "on" : ""}">${k + 1}</button>`).join("")}</div>` : ""}${facts.map(([a, b]) => row(a, b)).join("")}</section>
-    ${CODE[codeKey(n)] ? `<section class="iocard code"><h4><i></i>Code</h4>${CODE[codeKey(n)]}</section>` : ""}
+    ${CODE[n.id] ? `<section class="iocard code"><h4><i></i>Code</h4>${CODE[n.id]}</section>` : ""}
     ${outside(s)}
     ${s.over ? `<section class="iocard ${s.error ? "err" : "out"}"><h4><i></i>${s.error ? "Raised" : s.value === undefined ? "Yielded" : "Returned"}</h4>${s.error ? `<pre class="val err">${esc(s.error)}</pre>` : s.value === undefined ? `<p class="none">${s.items} item${s.items === 1 ? "" : "s"}</p>` : `<pre class="val">${esc(s.value)}</pre>`}</section>` : ""}</div>`;
 }
@@ -942,13 +947,11 @@ function outside(s) {            // each external call: where to, from which lin
   return `<section class="iocard ext"><h4><i></i>External calls<span class="sp">${lines.size}</span></h4>${items.join("")}</section>`;
 }
 // the code of the function, its variables coloured: a click on one shows its value before the function ran, and after
-const CODE = {};                 // function and its last line -> its code
-const codeKey = (n) => `${n.id}:${n.end_line || 0}`;
+const CODE = {};                 // function -> its code
 const stepOf = (n) => { const all = stepsOf(n.id); return all[Math.min(nthOf(n), all.length - 1)]; };
 async function showIn(n) {       // fill the panel; the code comes once it is read
-  const s = stepOf(n); if (!n.end_line && s?.own?.length) n.end_line = Math.max(...s.own);
-  fillRun(n); if (CODE[codeKey(n)] !== undefined) return;
-  const k = codeKey(n); CODE[k] = ""; CODE[k] = (await codeSection(n)).replace(/^<h3>[\s\S]*?<\/h3>/, "");
+  fillRun(n); if (CODE[n.id] !== undefined) return;
+  CODE[n.id] = ""; CODE[n.id] = (await codeSection(n)).replace(/^<h3>[\s\S]*?<\/h3>/, "") || undefined;      // nothing: asked again next time
   if (lookNode() === n) fillRun(n);
 }
 const varsOf = (s) => new Map((s.over ? s.vars || [] : s.args.map((a) => ({ name: a.name, before: a.value }))).map((x) => [x.name, x]));

@@ -27,6 +27,7 @@ from .read_app import place_of, read_app, read_openapi
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
+from .storage.source import code_of
 from .storage.store import Store
 
 KEPT = 20                                                        # runs kept in memory
@@ -206,6 +207,11 @@ class Live:
         if run.hidden:
             events = json.loads(run.mask(json.dumps(events, ensure_ascii=False, default=str)))
         return {"events": events, "done": done, "dropped": run.dropped}
+
+    def code(self, file: str, name: str, line: int) -> dict | None:
+        """The code of a function that ran. Only the project's files are read."""
+        path = self.root / file
+        return code_of(path, name, line) if self.files[str(path)] == file else None
 
     def cancel(self, rid: str) -> None:
         if rid in self.runs:

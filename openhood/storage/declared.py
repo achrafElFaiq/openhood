@@ -95,6 +95,8 @@ class Declared:
 
         def walk(node, pre, owner=None):
             for c in ast.iter_child_nodes(node):
+                if isinstance(c, ast.expr):
+                    continue
                 if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     q, a = pre + c.name, c.args
                     seen[q] = seen.get(q, 0) + 1

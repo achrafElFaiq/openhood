@@ -23,7 +23,7 @@ Paths are in `openhood/`.
 | Database tables | `storage/schema.sql` |
 | Which files are the project's | `project.py` |
 | Saving a run | `storage/store.py`, `storage/save.py` |
-| Functions and their versions | `storage/source.py` |
+| Functions, their versions and their code | `storage/source.py` |
 | What the annotations say, for "New" | `storage/declared.py` |
 | What the pages ask the database | `storage/reading.py` |
 | Dashboard addresses (`/api/...`) | `dashboard/server.py` |
