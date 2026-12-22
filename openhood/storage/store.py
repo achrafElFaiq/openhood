@@ -59,6 +59,7 @@ class Store(Reading):
         self.root, self.dir = root, folder(root, name)
         self.file, self.lost = self.dir / "runs.db", 0
         self.failed: str | None = None                           # why no run can be saved
+        self.opened = threading.Event()                          # the file can be read
         self.problem: str | None = None                          # why the last run was not saved
         self.queue: queue.Queue = queue.Queue(WAITING)
         self.source = Source(root)
@@ -99,6 +100,8 @@ class Store(Reading):
         except Exception as e:
             self.failed = f"{type(e).__name__}: {e}"
             return print(f"[openhood] runs are not saved: {self.failed}", file=sys.stderr, flush=True)
+        finally:
+            self.opened.set()
         count, problem = 0, None
         while (run := self.queue.get()) is not None:
             try:

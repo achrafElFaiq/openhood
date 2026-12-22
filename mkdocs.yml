@@ -57,7 +57,6 @@ nav:
       - Where runs are stored: use/data.md
       - Secrets: use/secrets.md
       - Servers and deployment: use/servers.md
-      - Without starting the app: use/cli.md
   - About:
       - How it works: about/how.md
       - Limits: about/limits.md

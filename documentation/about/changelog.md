@@ -8,6 +8,9 @@ Not released yet.
 
 - Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`, or `OPENHOOD=0` in the environment.
 - Removed: `openhood(app, save=False)`. To keep no run after a restart, set `OPENHOOD_DATA` to a temporary folder.
+- Removed: the command `openhood /path`, which showed a project without running it. Use `openhood(app)`.
+- The dashboard opens as soon as the app has started. The project's code is no longer read at start, and OpenHood installs no other package.
+- API: the name of a model no longer opens a panel with its code. The schemas are unchanged.
 - The name, the routes and their documentation come from the running app, not from the source files. Names, versions and tags computed by the code are now right.
 - Routes that are not in the OpenAPI document show their parameters, not their responses. A WebSocket route shows no router tag: FastAPI does not keep it.
 - Functions are learned when they run. The project's files are no longer listed or saved at start.

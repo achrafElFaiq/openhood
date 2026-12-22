@@ -13,6 +13,8 @@ class Reading:
     """The questions of the page. `file`, `failed`, `problem`, `lost` and `source` are kept by the Store."""
 
     def _read(self, sql: str, args=()) -> list[dict]:
+        if self.thread:
+            self.opened.wait(30)                                   # the page can ask before the file is ready
         db = sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=5)
         try:
             db.row_factory = sqlite3.Row

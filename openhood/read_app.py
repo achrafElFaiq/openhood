@@ -61,6 +61,7 @@ def read_routes(app, project_files):
                 "in_schema": getattr(route, "include_in_schema", True),
                 "openapi_extra": to_json(getattr(route, "openapi_extra", None)),
                 "parameters": read_parameters(getattr(route, "dependant", None)),
+                "parameters_known": getattr(route, "dependant", None) is not None,  # not for a route made without FastAPI
             })
     return routes
 

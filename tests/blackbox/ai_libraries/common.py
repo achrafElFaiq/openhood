@@ -54,7 +54,9 @@ def save(name):
 def ready(e):
     c = httpx.Client(timeout=30, trust_env=False); t = time.time()
     while time.time() - t < 60:
-        if "Reading the code" not in c.get(f"http://127.0.0.1:{e.dash}").text: return c
+        try:
+            if c.get(f"http://127.0.0.1:{e.dash}/api/app").status_code == 200: return c
+        except httpx.HTTPError: pass
         time.sleep(.3)
     raise SystemExit("dashboard never ready")
 

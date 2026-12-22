@@ -40,7 +40,7 @@ CREATE TABLE run (
   duration_us  INTEGER NOT NULL CHECK (duration_us >= 0),
   status       INTEGER CHECK (status BETWEEN 100 AND 599), -- NULL: no answer was started
   stopped      INTEGER NOT NULL CHECK (stopped IN (0, 1)), -- before its end, by the page or by a client that left
-  traced       INTEGER NOT NULL CHECK (traced IN (0, 1)),  -- 0: the functions were not followed (the code was still being read)
+  traced       INTEGER NOT NULL CHECK (traced IN (0, 1)),  -- 0: the functions were not followed (another tool holds Python's monitoring)
   input_id     INTEGER REFERENCES payload(id) ON DELETE RESTRICT,
   output_id    INTEGER REFERENCES payload(id) ON DELETE RESTRICT,
   input_label  TEXT,                                       -- one word for each: ChatRequest, JSON, File, Nothing (label.py)

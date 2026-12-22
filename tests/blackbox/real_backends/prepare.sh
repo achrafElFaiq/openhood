@@ -7,7 +7,7 @@ X="--exclude=.env* --exclude=.git --exclude=.venv --exclude=.DS_Store --exclude=
 rsync -a --delete $X --exclude=/src/ui --exclude=reports --exclude=.deepeval "$S/langgraph-ai-compliance-assistant/" "$H/apps/compliance/"
 rsync -a --delete $X --exclude=/docs --exclude=terraform --exclude=/frontend/nextjs "$S/gpt-researcher/" "$H/apps/gptr/"
 SP="$H/../venv/lib/python3.12/site-packages"
-for p in openhood jedi parso; do ln -sfn "$SP/$p" "$H/ohpath/$p"; done
+ln -sfn "$SP/openhood" "$H/ohpath/openhood"
 cd "$H/apps/compliance"
 # 1. the LLM address becomes a setting  2. the dashboard port becomes a setting
 sed -i '' 's#"https://openrouter.ai/api/v1"#os.environ["STUB_LLM"]#' src/config/init_llm.py src/infrastructure/embed/openrouter_embedder.py
