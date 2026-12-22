@@ -32,7 +32,7 @@ class ProjectFiles(dict):
     def _is_library(self, inside: Path) -> bool:
         """In a virtual environment or a hidden folder of the project."""
         folders = inside.parts[:-1]
-        if any(name.startswith(".") or name in NOT_THE_PROJECT for name in folders):
+        if any(name.startswith(".") or name.casefold() in NOT_THE_PROJECT for name in folders):
             return True
         return any((self.root / Path(*folders[:n]) / "pyvenv.cfg").exists() for n in range(1, len(folders) + 1))
 

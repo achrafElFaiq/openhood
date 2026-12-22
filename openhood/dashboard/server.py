@@ -43,6 +43,12 @@ class Site:
         return self.facts
 
 
+def _number(q: dict, name: str) -> int | None:
+    """A number of the address; None when it is missing or is not one."""
+    text = q.get(name, "")
+    return int(text) if text.isascii() and text.isdigit() and len(text) < 16 else None
+
+
 def _handler(site: Site, host: str):
     fonts = {p.name: p.read_bytes() for p in (STATIC / "fonts").glob("*.woff2")}
 
@@ -92,7 +98,8 @@ def _handler(site: Site, host: str):
                 return (self._send((site.root / q["file"]).read_bytes(), "text/plain; charset=utf-8")
                         if q.get("file") in site.files else self._send(b"not found", "text/plain", 404))
             if u.path == "/api/code" and site.live:
-                found = site.live.code(q.get("file", ""), q.get("name", ""), int(q["line"]) if q.get("line", "").isdigit() else 0)
+                line = _number(q, "line")
+                found = None if line is None else site.live.code(q.get("file", ""), q.get("name", ""), line)
                 return self._json(found) if found else self._send(b"not found", "text/plain", 404)
             if u.path in ("/api/graph", "/api/routes", "/api/model"):
                 return self._send({"/api/graph": site.graph, "/api/routes": site.api, "/api/model": site.model}[u.path])
@@ -100,20 +107,20 @@ def _handler(site: Site, host: str):
                 return self._send(site.get_facts())
             if u.path == "/api/live":
                 return self._json({"live": bool(site.live), "openapi": site.live.openapi() if site.live else None})
-            if u.path == "/api/run" and site.live and (found := site.live.events(q.get("id", ""), int(q.get("since", 0)))):
+            if u.path == "/api/run" and site.live and (found := site.live.events(q.get("id", ""), _number(q, "since") or 0)):
                 return self._json(found)
             if u.path == "/api/runs" and site.live:
-                n = {k: int(q[k]) for k in ("before", "after", "route") if q.get(k, "").isdigit()}
+                n = {k: v for k in ("before", "after", "route") if (v := _number(q, k)) is not None}
                 return self._json(site.live.store.list(only=q.get("only", ""), **n))
-            if (u.path == "/api/saved" and site.live and q.get("id", "").isdigit()
-                and (found := site.live.store.one(int(q["id"])))):
+            if (u.path == "/api/saved" and site.live and _number(q, "id") is not None
+                and (found := site.live.store.one(_number(q, "id")))):
                 return self._json(found)
             if u.path == "/api/overview" and site.live:
                 return self._json(site.live.store.overview())
             if u.path == "/api/known" and site.live:
-                return self._json(site.live.store.known(int(q["route"]) if q.get("route", "").isdigit() else 0))
-            if (u.path == "/api/function" and site.live and q.get("id", "").isdigit()
-                and (found := site.live.store.function(int(q["id"]), int(q["route"]) if q.get("route", "").isdigit() else 0))):
+                return self._json(site.live.store.known(_number(q, "route") or 0))
+            if (u.path == "/api/function" and site.live and _number(q, "id") is not None
+                and (found := site.live.store.function(_number(q, "id"), _number(q, "route") or 0))):
                 return self._json(found)
             self._send(b"not found", "text/plain", 404)
 

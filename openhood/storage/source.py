@@ -5,12 +5,14 @@ import hashlib
 import tokenize
 from pathlib import Path
 
+from ..parse import parse
+
 
 def read(path: Path):
     """The syntax tree of a file, or None when it cannot be read."""
     try:
-        return ast.parse(path.read_bytes())
-    except (OSError, SyntaxError, ValueError, RecursionError):
+        return parse(path.read_bytes())
+    except (OSError, ValueError):
         return None
 
 
@@ -18,23 +20,46 @@ def _defs(tree) -> list[tuple]:
     """[(first line, qualified name, nth of that name, its node)]: the first line is the one of its first decorator."""
     out, seen = [], {}
 
-    def walk(node, prefix):
+    def walk(node, prefix, shared=()):
         for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.expr):                        # no function is written in an expression
+                continue
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                name = prefix + child.name
+                name = child.name if child.name in shared else prefix + child.name
                 seen[name] = seen.get(name, 0) + 1
                 line = min([child.lineno, *(d.lineno for d in child.decorator_list)])
                 out.append((line, name, seen[name], child))
-                walk(child, f"{name}.<locals>.")
+                walk(child, f"{name}.<locals>.", _globals(child))
+            elif isinstance(child, ast.ClassDef):
+                walk(child, f"{child.name}." if child.name in shared else f"{prefix}{child.name}.")
             else:
-                walk(child, f"{prefix}{child.name}." if isinstance(child, ast.ClassDef) else prefix)
+                walk(child, prefix, shared)
     walk(tree, "")
     return out
 
 
+def _globals(function) -> set[str]:
+    """The names this function declares `global`: Python names what it defines under them as if it were outside."""
+    names, todo = set(), list(function.body)
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.Global):
+            names.update(node.names)
+        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.expr)):
+            todo.extend(ast.iter_child_nodes(node))
+    return names
+
+
+def _mark(node) -> str:
+    try:
+        return hashlib.sha256(ast.dump(node).encode()).hexdigest()
+    except RecursionError:
+        return "too deep"
+
+
 def functions_of(tree) -> list[tuple]:
     """[(first line, qualified name, nth of that name, mark of its code)]: the mark ignores comments and layout."""
-    return [(line, name, nth, hashlib.sha256(ast.dump(node).encode()).hexdigest()) for line, name, nth, node in _defs(tree)]
+    return [(line, name, nth, _mark(node)) for line, name, nth, node in _defs(tree)]
 
 
 def code_of(path: Path, name: str, line: int) -> dict | None:
