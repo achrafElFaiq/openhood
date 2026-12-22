@@ -17,7 +17,7 @@ description: Change the OpenHood package - fix a bug, add, change or remove a fe
 ## 2. Prepare
 
 1. Check that `git status` is clean. If it is not, ask: the changes may be the maintainer's.
-2. Create the branch from `master`: `git switch -c NUMBER-few-words`.
+2. Create the branch from the one of the version (the issue's milestone): `git switch -c NUMBER-few-words 0.3.0`.
 
 ## 3. Change
 
@@ -37,5 +37,5 @@ description: Change the OpenHood package - fix a bug, add, change or remove a fe
 ## 5. Hand over
 
 1. Show the maintainer what changed, what was checked and how, and what was not checked.
-2. Ask before pushing and opening the pull request. It starts with `Closes #NUMBER`.
+2. Ask before pushing and opening the pull request. It goes into the branch of the version, and starts with `Closes #NUMBER`.
 3. Leave the merge and the release to the maintainer.

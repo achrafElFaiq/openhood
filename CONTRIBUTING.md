@@ -1,6 +1,6 @@
 # Changing OpenHood
 
-One change is one issue, one branch and one pull request. `master` always works.
+One change is one issue, one branch and one pull request. Each version has its branch, such as `0.3.0`, which collects its changes. `master` is the last released version, and always works.
 
 ## Steps
 
@@ -8,12 +8,12 @@ One change is one issue, one branch and one pull request. `master` always works.
    - **Change:** what will be different.
    - **Why:** the problem it solves, with an example.
    - **Done when:** what can be checked at the end.
-2. **Branch.** From `master`, named with the issue number and a few words: `12-routes-from-app`.
+2. **Branch.** From the branch of the version, named with the issue number and a few words: `12-routes-from-app`.
 3. **Commits.** Small. The message says what changed: "Routes read from the running app".
-4. **Pull request.** It starts with `Closes #12`, then says what changed and how **Done when** was checked.
-5. **Merge.** The maintainer reads it and merges it.
+4. **Pull request.** Into the branch of the version. It starts with `Closes #12`, then says what changed and how **Done when** was checked.
+5. **Merge.** The maintainer reads it, merges it and closes the issue: GitHub closes it alone only when the change reaches `master`.
 
-A typo or a small correction in the documentation can go straight to `master`.
+A typo or a small correction in the documentation of the released version can go straight to `master`.
 
 ## Rules
 
@@ -39,6 +39,6 @@ What each set covers: `tests/README.md`.
 
 1. Every issue of the milestone is closed, and the tests pass.
 2. The version changes in `pyproject.toml`, and `documentation/about/changelog.md` lists what changed.
-3. The maintainer tags the commit (`v0.3.0`) and publishes it on PyPI.
+3. The maintainer merges the branch of the version into `master`, which also publishes the documentation, then tags the commit (`v0.3.0`) and publishes it on PyPI.
 
 Removing or changing something users rely on needs a new minor version (0.2 → 0.3) and a line in the release notes.

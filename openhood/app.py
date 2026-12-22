@@ -32,17 +32,15 @@ KEPT = 20                                                        # runs kept in 
 BODY = 200_000                                                   # bytes of a body kept
 
 
-def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None, enabled: bool = True,
-             save: bool = True) -> None:
-    """Serve the dashboard of `app` while it runs, and save each call of its routes on this machine (save=False: only show them).
-    `OPENHOOD=0` in the environment, or enabled=False, turns everything off; so does pytest, unless `OPENHOOD=1`."""
+def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None) -> None:
+    """Serve the dashboard of `app` while it runs, and save each call of its routes on this machine.
+    `OPENHOOD=0` in the environment turns everything off; so does pytest, unless `OPENHOOD=1`."""
     flag = os.environ.get("OPENHOOD", "").lower()
-    if not enabled or flag in ("0", "false", "off", "no") or (_testing() and flag not in ("1", "true", "on", "yes")):
+    if flag in ("0", "false", "off", "no") or (_testing() and flag not in ("1", "true", "on", "yes")):
         return
     file = Path(inspect.stack()[1].filename).resolve()
-    live = Live(app, _root(file) if root is None else Path(root).resolve(), host, port)
-    live.store = Store(live.root, str(file)) if save else None
-    app.add_middleware(_Start, live=live)
+    folder = _root(file) if root is None else Path(root).resolve()
+    app.add_middleware(_Start, live=Live(app, folder, Store(folder, str(file)), host, port))
 
 
 def _testing() -> bool:
@@ -115,9 +113,9 @@ class _Start:
 
 
 class Live:
-    def __init__(self, app, root: Path, host: str, port: int):
-        self.app, self.root, self.host, self.port = app, root, host, port
-        self.site = self.httpd = self.loop = self.recorder = self.store = None
+    def __init__(self, app, root: Path, store: Store, host: str, port: int):
+        self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
+        self.site = self.httpd = self.loop = self.recorder = None
         self.served: dict | None = None                          # endpoint -> its routes
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
@@ -136,7 +134,7 @@ class Live:
         self.site = Site(live=self)
         try:
             self.httpd = listen(self.site, self.host, self.port)
-        except OSError as e:
+        except Exception as e:                                      # port taken by the system, not a number, too high...
             self.httpd = True
             return print(f"[openhood] dashboard not started: {e}", file=sys.stderr, flush=True)
         print(f"[openhood] http://{self.host}:{self.httpd.server_address[1]}", flush=True)
@@ -145,15 +143,13 @@ class Live:
     def stop(self) -> None:
         if self.httpd not in (None, True):
             threading.Thread(target=lambda h=self.httpd: (h.shutdown(), h.server_close()), daemon=True).start()
-        if self.store:
-            self.store.stop()
+        self.store.stop()
 
     def _follow(self) -> None:
-        from .frameworks.served import own
-        files = {str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)}
+        from .frameworks.served import own, with_links
+        files = with_links({str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)})
         self.recorder, self.served = Recorder(files), own(self.app, files)
-        if self.store:
-            self.store.start(sorted(files.values()), {(m, p): about for routes in self.served.values() for m, p, about in routes})
+        self.store.start(sorted(set(files.values())), {(m, p): about for routes in self.served.values() for m, p, about in routes})
 
     def _analyse(self) -> None:
         from .frameworks.served import actual, served
@@ -329,7 +325,7 @@ class Live:
 
     def _save(self, run: Run, scope) -> None:
         """Only the calls of the project's own routes."""
-        if not self.store or self.served is None:
+        if self.served is None:
             return
         method, path, end = scope.get("method", "WEBSOCKET"), scope.get("path", ""), scope["endpoint"]
         # answered before it reached its route, or by a middleware that gave the app a copy of the request

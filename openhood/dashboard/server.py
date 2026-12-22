@@ -97,17 +97,17 @@ def _handler(site: Site, host: str):
                 return self._json({"live": bool(site.live), "openapi": site.live.openapi() if site.live else None})
             if u.path == "/api/run" and site.live and (found := site.live.events(q.get("id", ""), int(q.get("since", 0)))):
                 return self._json(found)
-            if u.path == "/api/runs" and site.live and site.live.store:
+            if u.path == "/api/runs" and site.live:
                 n = {k: int(q[k]) for k in ("before", "after", "route") if q.get(k, "").isdigit()}
                 return self._json(site.live.store.list(only=q.get("only", ""), **n))
-            if (u.path == "/api/saved" and site.live and site.live.store and q.get("id", "").isdigit()
+            if (u.path == "/api/saved" and site.live and q.get("id", "").isdigit()
                 and (found := site.live.store.one(int(q["id"])))):
                 return self._json(found)
-            if u.path == "/api/overview" and site.live and site.live.store:
+            if u.path == "/api/overview" and site.live:
                 return self._json(site.live.store.overview())
-            if u.path == "/api/known" and site.live and site.live.store:
+            if u.path == "/api/known" and site.live:
                 return self._json(site.live.store.known(int(q["route"]) if q.get("route", "").isdigit() else 0))
-            if (u.path == "/api/function" and site.live and site.live.store and q.get("id", "").isdigit()
+            if (u.path == "/api/function" and site.live and q.get("id", "").isdigit()
                 and (found := site.live.store.function(int(q["id"]), int(q["route"]) if q.get("route", "").isdigit() else 0))):
                 return self._json(found)
             self._send(b"not found", "text/plain", 404)

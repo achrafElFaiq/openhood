@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import functools
 import inspect
+import os
+import sys
 from pathlib import Path
 
 from ..recording.label import of_type
@@ -59,10 +61,22 @@ def _where(fn):
     return (code.co_filename, code.co_firstlineno, code.co_name) if code else None
 
 
+def with_links(files: dict[str, str]) -> dict[str, str]:
+    """`files`, also under the paths Python knows them by when it imports the project through a symbolic link."""
+    out = dict(files)
+    for entry in sys.path:
+        real = os.path.realpath(entry)
+        if entry and real != os.path.abspath(entry):
+            for file, shown in files.items():
+                if Path(file).is_relative_to(real):
+                    out[os.path.join(os.path.abspath(entry), os.path.relpath(file, real))] = shown
+    return out
+
+
 def actual(app, root: Path, api: dict, model: dict) -> dict:
     """`api` with the served routes only, at the paths they are served at."""
     defs: dict = {}
-    files = {str(root / f["file"]): f["file"] for f in model["files"]}
+    files = with_links({str(root / f["file"]): f["file"] for f in model["files"]})
     for sid, s in model["scopes"].items():
         if s["kind"] in ("FunctionDef", "AsyncFunctionDef"):
             defs.setdefault((str(root / s["file"]), s["name"]), []).append((s["line"], sid))

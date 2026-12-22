@@ -16,7 +16,7 @@ Inside, each project has its own folder with a `runs.db` file. The exact path is
 Set `OPENHOOD_DATA` to a folder.
 
 **How do I keep nothing on disk?**
-`openhood(app, save=False)`. Runs stay in memory while the app runs.
+Runs are always saved. To keep none after a restart, set `OPENHOOD_DATA` to a temporary folder.
 
 **How many runs are kept?**
 The last 10,000. Older ones are deleted first.

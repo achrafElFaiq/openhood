@@ -38,7 +38,7 @@ KEEP, WAITING = 10_000, 1000                                     # runs kept, ru
 def folder(root: Path, name: str) -> Path:
     """Out of the project, so it is never committed, copied into an image or synced with it."""
     if own := os.environ.get("OPENHOOD_DATA"):
-        base = Path(own).expanduser()
+        base = Path(own).expanduser().absolute()
     elif sys.platform == "darwin":
         base = Path.home() / "Library/Application Support/openhood"
     elif os.name == "nt":
@@ -69,7 +69,9 @@ def _functions(tree) -> list[tuple]:
 class Store(Reading):
     def __init__(self, root: Path, name: str):
         self.root, self.dir = root, folder(root, name)
-        self.file, self.failed, self.lost = self.dir / "runs.db", None, 0
+        self.file, self.lost = self.dir / "runs.db", 0
+        self.failed: str | None = None                           # why no run can be saved
+        self.problem: str | None = None                          # why the last run was not saved
         self.queue: queue.Queue = queue.Queue(WAITING)
         self.waiting: list[str] = []                             # files whose functions are not written yet
         self.lines: dict[tuple[str, int], tuple[int, int]] = {}  # (file, first line) -> (function, version)
@@ -111,6 +113,8 @@ class Store(Reading):
         count, problem = 0, None
         while (run := self._next(db)) is not None:
             try:
+                if not self.file.exists():
+                    raise FileNotFoundError(f"{self.file} was deleted while the app was running: restart the app")
                 if self.waiting:                                   # the functions of this run first
                     self._sync(db, sorted({e["file"] for e in run.events if e["t"] == "start"} & set(self.waiting)))
                 db.execute("BEGIN IMMEDIATE")
@@ -118,13 +122,15 @@ class Store(Reading):
                     Save(self, db, run)
                     db.execute("COMMIT")
                 except BaseException:
-                    db.execute("ROLLBACK")
+                    if db.in_transaction:                          # a full disk has already ended it
+                        db.execute("ROLLBACK")
                     raise
-                count += 1
+                count, self.problem = count + 1, None
                 if count % 100 == 1:
                     self._prune(db)
             except Exception as e:
                 self.lost += 1
+                self.problem = f"{type(e).__name__}: {e}"
                 if problem != (problem := type(e).__name__):       # once, not at every run
                     print(f"[openhood] a run was not saved: {problem}: {e}", file=sys.stderr, flush=True)
             if run.source != "dashboard":                          # the page still reads those
@@ -211,7 +217,8 @@ class Store(Reading):
                     lines[file, line] = self._function(db, file, name, nth, code, now)
             db.execute("COMMIT")
         except BaseException:
-            db.execute("ROLLBACK")
+            if db.in_transaction:
+                db.execute("ROLLBACK")
             raise
         self.lines.update(lines)
         self.waiting = [f for f in self.waiting if f not in read]
@@ -226,7 +233,8 @@ class Store(Reading):
             self._judge(db)
             db.execute("COMMIT")
         except BaseException:
-            db.execute("ROLLBACK")
+            if db.in_transaction:
+                db.execute("ROLLBACK")
             raise
 
     def _judge(self, db, run: int | None = None) -> None:

@@ -262,7 +262,7 @@ async function renderOverview() {
   const a = apps.map((o) => o.about).find((x) => x?.title), say = a && [a.summary, a.description].filter(Boolean).join(" · ").replace(/\s+/g, " ");
   const head = `<div class="ohead"><h2>${esc(a?.title || G.name)}</h2>${a?.version ? `<em>${esc(a.version)}</em>` : ""}${say ? `<span>${esc(say)}</span>` : ""}</div>`;
   const w = d?.warnings || {}, warns = [[w.dropped?.length, "runs stopped being followed after 5,000 function calls"], [w.untraced?.length, "runs came in before the code was read: their functions were not followed"],
-    [d?.lost, "runs could not be saved: too many were waiting"]].filter(([n]) => n);
+    [d?.lost, `runs could not be saved${d?.failed ? `: ${esc(d.failed)}` : ""}`]].filter(([n]) => n);
   const warn = warns.length ? `<details class="owarn"><summary>${warns.length} warning${warns.length > 1 ? "s" : ""}</summary>${warns.map(([n, t]) => `<div><b>${fmt(n)}</b> ${t}</div>`).join("")}</details>` : "";
   // the numbers
   const [perRun, perBad] = buckets(pts), ext = d?.external || [], calls = ext.reduce((s, x) => s + x.times, 0), total = d?.total || 0, failed = d?.failed_total || 0;

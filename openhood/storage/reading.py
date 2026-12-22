@@ -8,7 +8,7 @@ from collections import Counter
 
 
 class Reading:
-    """The questions of the page. `file`, `failed`, `lost` and `lines` are kept by the Store."""
+    """The questions of the page. `file`, `failed`, `problem`, `lost` and `lines` are kept by the Store."""
 
     def _read(self, sql: str, args=()) -> list[dict]:
         db = sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=5)
@@ -20,7 +20,7 @@ class Reading:
 
     def list(self, before: int = 0, after: int = 0, only: str = "", route: int = 0) -> dict:
         if self.failed or not self.file.exists():
-            return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self.failed, "lost": self.lost}
+            return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost}
         where = ["r.id > :after", "(:before = 0 OR r.id < :before)", "(:route = 0 OR r.route_id = :route)"]
         where += {"new": ["EXISTS (SELECT 1 FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared)"],
                   "errors": ["(r.status >= 400 OR EXISTS (SELECT 1 FROM error e WHERE e.run_id = r.id))"],
@@ -46,7 +46,7 @@ class Reading:
         for r in runs:
             r.update({k: json.loads(r[k]) for k in ("errors", "external", "new")})
         return {"runs": runs, "total": self._read("SELECT count(*) AS n FROM run")[0]["n"], "file": str(self.file),
-                "failed": None, "lost": self.lost,
+                "failed": self.problem, "lost": self.lost,
                 "routes": self._read("SELECT t.id, t.method, t.path, count(*) AS runs FROM route t JOIN run r ON r.route_id = t.id GROUP BY t.id ORDER BY t.path, t.method")}
 
     def one(self, rid: int) -> dict | None:
@@ -75,7 +75,7 @@ class Reading:
 
     def overview(self) -> dict:
         """The first page: is recording working, what fails, what is new, what the app reaches outside, each route in numbers."""
-        base = {"file": str(self.file), "failed": self.failed, "lost": self.lost, "total": 0, "last": None, "routes": [],
+        base = {"file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost, "total": 0, "last": None, "routes": [],
                 "failing": [], "new": [], "external": [], "warnings": {}}
         if self.failed or not self.file.exists():
             return base
