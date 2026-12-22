@@ -134,7 +134,7 @@ class Live:
         self.site = Site(live=self)
         try:
             self.httpd = listen(self.site, self.host, self.port)
-        except OSError as e:
+        except Exception as e:                                      # port taken by the system, not a number, too high...
             self.httpd = True
             return print(f"[openhood] dashboard not started: {e}", file=sys.stderr, flush=True)
         print(f"[openhood] http://{self.host}:{self.httpd.server_address[1]}", flush=True)
@@ -146,10 +146,10 @@ class Live:
         self.store.stop()
 
     def _follow(self) -> None:
-        from .frameworks.served import own
-        files = {str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)}
+        from .frameworks.served import own, with_links
+        files = with_links({str(f): str(f.relative_to(self.root)) for f in find_python_files(self.root)})
         self.recorder, self.served = Recorder(files), own(self.app, files)
-        self.store.start(sorted(files.values()), {(m, p): about for routes in self.served.values() for m, p, about in routes})
+        self.store.start(sorted(set(files.values())), {(m, p): about for routes in self.served.values() for m, p, about in routes})
 
     def _analyse(self) -> None:
         from .frameworks.served import actual, served
