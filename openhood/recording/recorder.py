@@ -74,9 +74,9 @@ def _guard(fn):
 
 
 class Recorder:
-    """Records the functions written in `files` (absolute path -> path shown)."""
+    """Records the functions written in `files`: files[absolute path] is the path shown, None for a library."""
 
-    def __init__(self, files: dict[str, str]):
+    def __init__(self, files):
         self.files, self.active, self.lock, self.tool = files, 0, threading.Lock(), None
         self.count = itertools.count()
         self.watched: set = set()                                # code of the library functions whose end is waited for
@@ -137,7 +137,7 @@ class Recorder:
     # -------------------------------------------------------------- events; `frame` is the project's
     def _mine(self, code) -> bool:
         # not a module, a class body, a lambda
-        return code.co_filename in self.files and code.co_name[0] != "<" and bool(code.co_flags & inspect.CO_OPTIMIZED)
+        return self.files[code.co_filename] is not None and code.co_name[0] != "<" and bool(code.co_flags & inspect.CO_OPTIMIZED)
 
     def _start(self, frame, code, offset):
         if not self._mine(code):
@@ -175,7 +175,7 @@ class Recorder:
         In a new task the stack stops at the event loop: the library that made the task is then the last one seen."""
         lib = None
         for _ in range(200):
-            if frame is None or frame.f_code.co_filename in self.files:
+            if frame is None or self.files[frame.f_code.co_filename] is not None:
                 return lib and {"package": lib[0], "name": lib[1]}
             pkg = str(frame.f_globals.get("__name__") or "").split(".")[0]
             if pkg == "asyncio":                                  # the name of an inner function of the library would say little
@@ -231,7 +231,7 @@ class Recorder:
         if not self._mine(code):
             return self._library(func, arg0)
         # the project's own function: followed by its own events
-        if type(func) is types.FunctionType and func.__code__.co_filename in self.files:
+        if type(func) is types.FunctionType and self.files[func.__code__.co_filename] is not None:
             return None
         if not (k := self._known(frame)):
             return None
@@ -249,7 +249,7 @@ class Recorder:
     def _driver(self, func) -> None:
         """`connect` of a database driver: the connection it returns has just been opened, so something was sent."""
         if (getattr(func, "__name__", None) != "connect" or (own := getattr(func, "__code__", None)) is None or own in self.opens
-            or own.co_filename in self.files):
+            or self.files[own.co_filename] is not None):
             return
         # what PEP 249 asks of every driver
         if hasattr(sys.modules.get(str(getattr(func, "__module__", "")).split(".")[0]), "apilevel"):
@@ -286,7 +286,7 @@ class Recorder:
         if len(run.inside) > 50 or any(c is conn and x[2] == n for _, c, x in list(run.inside.values())):
             return None
         own = getattr(func, "__code__", None)
-        if own is not None and own.co_filename in self.files:
+        if own is not None and self.files[own.co_filename] is not None:
             return None
         s = network.held(obj)
         if s is None:

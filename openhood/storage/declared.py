@@ -53,12 +53,24 @@ def types_of(node) -> list:
 
 
 class Declared:
-    def __init__(self):
+    def __init__(self, files_of):
+        """`files_of(class name)`: [(file, tree)] of the project files that may hold it. Read when an annotation names the class."""
+        self.files_of, self.asked, self.files = files_of, set(), set()
         self.classes: dict[str, tuple[dict, list]] = {}          # name -> (its fields, its bases)
         # (file, name, nth) -> (its arguments, what it returns)
         self.functions: dict[tuple[str, str, int], tuple[dict, list]] = {}
 
+    def _has(self, cls: str) -> bool:
+        if cls not in self.asked:
+            self.asked.add(cls)
+            for file, tree in self.files_of(cls):
+                self.read(file, tree)
+        return cls in self.classes
+
     def read(self, file: str, tree) -> None:
+        if file in self.files:
+            return
+        self.files.add(file)
         seen: dict[str, int] = {}
 
         def walk(node, pre):
@@ -92,7 +104,7 @@ class Declared:
         return [*found, default] if found and isinstance(default, ast.Constant) and default.value is None else found
 
     def _field(self, cls: str, name: str, above=()) -> list:
-        if cls not in self.classes:
+        if not self._has(cls):
             return [] if cls in _ROOTS else [SURE]
         fields, bases = self.classes[cls]
         return fields[name] if name in fields else [x for b in bases if b not in above
@@ -113,7 +125,7 @@ class Declared:
                     if own in _DICT and not items else [])
         if name:
             return self._field(own, name)
-        return [] if own in self.classes else [SURE]
+        return [] if self._has(own) else [SURE]
 
     def says(self, types: list, path: str, type: str, loose: bool = False) -> bool:
         """Is `type` at `path` (".items[].price") what `types` announces? `loose`: JSON, where a date is a text."""
@@ -141,4 +153,4 @@ class Declared:
         if own == type.rsplit(".", 1)[-1] or own == "Callable":
             return True
         # an alias: only its own class could say more
-        return data if own in self.classes else type != "null" and (data or type.islower())
+        return data if self._has(own) else type != "null" and (data or type.islower())

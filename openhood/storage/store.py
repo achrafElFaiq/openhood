@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import atexit
+import contextlib
 import hashlib
 import os
 import queue
@@ -17,9 +18,10 @@ import threading
 import time
 from pathlib import Path
 
-from ..analysis.declared import Declared, types_of
+from .declared import Declared, types_of
 from .reading import Reading
 from .save import Save
+from .source import Source, functions_of, read
 
 VERSION = 7
 CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
@@ -48,24 +50,6 @@ def folder(root: Path, name: str) -> Path:
     return base / f"{root.name}-{hashlib.sha256(f'{root}:{name}'.encode()).hexdigest()[:10]}"
 
 
-def _functions(tree) -> list[tuple]:
-    """[(first line, qualified name, nth, hash of its code)]: the hash ignores comments and layout."""
-    out, seen = [], {}
-
-    def walk(node, pre):
-        for c in ast.iter_child_nodes(node):
-            if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                q = pre + c.name
-                seen[q] = seen.get(q, 0) + 1
-                out.append((min([c.lineno, *(d.lineno for d in c.decorator_list)]), q, seen[q],
-                            hashlib.sha256(ast.dump(c).encode()).hexdigest()))
-                walk(c, f"{q}.<locals>.")
-            else:
-                walk(c, f"{pre}{c.name}." if isinstance(c, ast.ClassDef) else pre)
-    walk(tree, "")
-    return out
-
-
 class Store(Reading):
     def __init__(self, root: Path, name: str):
         self.root, self.dir = root, folder(root, name)
@@ -73,11 +57,13 @@ class Store(Reading):
         self.failed: str | None = None                           # why no run can be saved
         self.problem: str | None = None                          # why the last run was not saved
         self.queue: queue.Queue = queue.Queue(WAITING)
-        self.waiting: list[str] = []                             # files whose functions are not written yet
+        self.source = Source(root)
+        self.read: set[str] = set()                              # files whose functions are written
+        self.judged: set[tuple] = set()                          # routes whose facts were compared with the code
         self.lines: dict[tuple[str, int], tuple[int, int]] = {}  # (file, first line) -> (function, version)
         self.thread = None
         # what the source says; (method, path) -> what it says about a route
-        self.code, self.about = Declared(), {}
+        self.code, self.about = Declared(self._files_of), {}
 
     # -------------------------------------------------------------- called by the app
     def put(self, run) -> None:
@@ -87,9 +73,9 @@ class Store(Reading):
         except queue.Full:
             self.lost += 1
 
-    def start(self, files: list[str], about: dict) -> None:
-        self.about = about
-        self.thread = threading.Thread(target=self._work, args=(files,), daemon=True, name="openhood-runs")
+    def start(self, files) -> None:
+        self.files, self.started = files, time.time()
+        self.thread = threading.Thread(target=self._work, daemon=True, name="openhood-runs")
         self.thread.start()
         atexit.register(self.stop)
 
@@ -103,28 +89,20 @@ class Store(Reading):
             self.thread.join(3)
 
     # -------------------------------------------------------------- the writing thread
-    def _work(self, files: list[str]) -> None:
+    def _work(self) -> None:
         try:
             db = self._open()
-            self.waiting, self.files = list(files), set(files)
         except Exception as e:
             self.failed = f"{type(e).__name__}: {e}"
             return print(f"[openhood] runs are not saved: {self.failed}", file=sys.stderr, flush=True)
         count, problem = 0, None
-        while (run := self._next(db)) is not None:
+        while (run := self.queue.get()) is not None:
             try:
                 if not self.file.exists():
                     raise FileNotFoundError(f"{self.file} was deleted while the app was running: restart the app")
-                if self.waiting:                                   # the functions of this run first
-                    self._sync(db, sorted({e["file"] for e in run.events if e["t"] == "start"} & set(self.waiting)))
-                db.execute("BEGIN IMMEDIATE")
-                try:
+                self._note(db, run)
+                with _writing(db):
                     Save(self, db, run)
-                    db.execute("COMMIT")
-                except BaseException:
-                    if db.in_transaction:                          # a full disk has already ended it
-                        db.execute("ROLLBACK")
-                    raise
                 count, self.problem = count + 1, None
                 if count % 100 == 1:
                     self._prune(db)
@@ -137,23 +115,6 @@ class Store(Reading):
                 run.events.clear()
             run.shapes.clear()
         db.close()
-
-    def _next(self, db):
-        """The next run to write. While there is none, the functions of the project are, a few files at a time."""
-        while self.waiting:
-            try:
-                return self.queue.get_nowait()
-            except queue.Empty:
-                pass
-            try:
-                self._sync(db, self.waiting[:10])
-                if not self.waiting:
-                    self._synced(db)
-            except Exception as e:
-                self.waiting = []
-                print(f"[openhood] the functions of the project were not all saved: {type(e).__name__}: {e}", file=sys.stderr,
-                      flush=True)
-        return self.queue.get()
 
     def _open(self):
         if sqlite3.sqlite_version_info < (3, 37):
@@ -197,52 +158,51 @@ class Store(Reading):
                         p.rename(f"{self.file}.damaged-{int(time.time())}{end}")
         raise RuntimeError("the file of runs cannot be opened")
 
-    def _sync(self, db, files: list[str]) -> None:
-        """The functions of these files as they are written now."""
-        if not files:
+    def _note(self, db, run) -> None:
+        """Before a run is written: the functions of the files it ran in, read once each."""
+        files = {e["file"] for e in run.events if e["t"] == "start"}
+        if handler := self._shown((run.about.get("function") or (None,))[0]):
+            files.add(handler)
+        new = sorted(files - self.read)
+        if not new and run.served in self.judged:
             return
-        now, read, lines = time.time_ns() // 1000, {}, {}
-        for file in files:
-            try:
-                tree = ast.parse((self.root / file).read_text(encoding="utf-8", errors="replace"))
-                read[file] = _functions(tree)
+        now, lines = time.time_ns() // 1000, {}
+        with _writing(db):
+            for file in new:
+                tree = read(self.root / file)
+                if tree is None:
+                    continue
                 self.code.read(file, tree)
-            except (OSError, SyntaxError, ValueError, RecursionError):
-                read[file] = []
-        db.execute("BEGIN IMMEDIATE")
-        try:
-            for file, found in read.items():
+                if (self.root / file).stat().st_mtime > self.started:      # edited since the start: not the code that runs
+                    continue
                 db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
-                for line, name, nth, code in found:
-                    lines[file, line] = self._function(db, file, name, nth, code, now)
-            db.execute("COMMIT")
-        except BaseException:
-            if db.in_transaction:
-                db.execute("ROLLBACK")
-            raise
-        self.lines.update(lines)
-        self.waiting = [f for f in self.waiting if f not in read]
+                for line, name, nth, mark in functions_of(tree):
+                    lines[file, line] = self._function(db, file, name, nth, mark, now)
+            self.lines.update(lines)
+            for file in new:                                       # what was learned before the code changed
+                self._judge(db, "fn.file = ?", (file,))
+            self._judge(db, "t.method = ? AND t.path = ?", run.served)
+        self.read.update(new)
+        self.judged.add(run.served)
 
-    def _synced(self, db) -> None:
-        """All the code is known: forget the files that are gone, and compare what was learned with what the code says."""
-        db.execute("BEGIN IMMEDIATE")
-        try:
-            for file, in db.execute("SELECT DISTINCT file FROM function").fetchall():
-                if file not in self.files:
-                    db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
-            self._judge(db)
-            db.execute("COMMIT")
-        except BaseException:
-            if db.in_transaction:
-                db.execute("ROLLBACK")
-            raise
+    def _shown(self, path: str | None) -> str | None:
+        return self.files[path] if path else None
 
-    def _judge(self, db, run: int | None = None) -> None:
-        """Mark the facts that the code already says: those of one run, or all when the code has been read again."""
-        rows = db.execute("""SELECT f.id, f.kind, f.place, f.type, f.number, f.declared, fn.file, fn.qualname, fn.nth, t.method,
+    def _files_of(self, cls: str) -> list[tuple]:
+        """The project files that hold a class of this name, among the modules the app has imported."""
+        files = set()
+        for module in list(sys.modules.values()):
+            found = getattr(module, "__dict__", {}).get(cls)
+            if isinstance(found, type):
+                files.add(self._shown(getattr(sys.modules.get(found.__module__), "__file__", None)))
+        return [(file, tree) for file in sorted(files - {None}) if (tree := read(self.root / file))]
+
+    def _judge(self, db, which: str, args: tuple) -> None:
+        """Mark the facts that the code already says."""
+        rows = db.execute(f"""SELECT f.id, f.kind, f.place, f.type, f.number, f.declared, fn.file, fn.qualname, fn.nth, t.method,
                               t.path FROM fact f
                              LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN route t ON t.id = f.route_id
-                             WHERE ? IS NULL OR f.first_run_id = ?""", (run, run)).fetchall()
+                             WHERE {which}""", args).fetchall()
         db.executemany("UPDATE fact SET declared = ? WHERE id = ?",
                        [(new, r[0]) for r in rows if (new := int(self._said(db, *r[1:5], r[6:9], r[9:]))) != r[5]])
 
@@ -277,10 +237,7 @@ class Store(Reading):
 
     def _handler(self, about: dict) -> tuple | None:
         file, line, _ = about.get("function") or (None, None, None)
-        try:
-            return self.lines.get((Path(file).resolve().relative_to(self.root.resolve()).as_posix(), line)) if file else None
-        except ValueError:                                         # not in the project
-            return None
+        return self.lines.get((self._shown(file), line))
 
     def _arguments(self, db, function: int) -> dict:
         return self.code.functions.get(db.execute("SELECT file, qualname, nth FROM function WHERE id = ?",
@@ -303,6 +260,19 @@ class Store(Reading):
         if last:
             db.execute("DELETE FROM payload WHERE NOT EXISTS (SELECT 1 FROM call WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE output_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE detail_id = payload.id) "
                        "AND NOT EXISTS (SELECT 1 FROM run WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM run WHERE output_id = payload.id)")
+
+
+@contextlib.contextmanager
+def _writing(db):
+    """One transaction: all of it is written, or nothing."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        db.execute("COMMIT")
+    except BaseException:
+        if db.in_transaction:                                      # a full disk has already ended it
+            db.execute("ROLLBACK")
+        raise
 
 
 def _statements(sql: str) -> list[str]:

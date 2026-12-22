@@ -11,6 +11,7 @@ from starlette.routing import WebSocketRoute
 
 
 def read_app(app, project_files):
+    """`project_files[path]` is the path to show, None for a file of a library."""
     openapi, problem = read_openapi(app)
     return {
         "name": to_json(app.title),
@@ -44,7 +45,7 @@ def read_routes(app, project_files):
     routes = []
     for path, route in all_routes(app.routes):
         file, line, name = place_of(route.endpoint)
-        if file not in project_files:
+        if project_files[file] is None:
             continue
         for method in methods_of(route):
             routes.append({
