@@ -1,0 +1,67 @@
+site_name: OpenHood
+site_description: Swagger for FastAPI that shows your code run.
+site_url: https://achrafelfaiq.github.io/openhood/
+repo_url: https://github.com/achrafElFaiq/openhood
+repo_name: achrafElFaiq/openhood
+edit_uri: ""
+docs_dir: documentation
+
+theme:
+  name: material
+  font: false
+  logo: assets/logo.png
+  favicon: assets/icon.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.instant
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+extra_css: [assets/style.css]
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true, title: On this page }
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+nav:
+  - Get started: index.md
+  - Views:
+      - Overview: views/overview.md
+      - API: views/api.md
+      - Map: views/map.md
+      - Runs: views/runs.md
+  - Use it:
+      - Options: use/options.md
+      - Where runs are stored: use/data.md
+      - Secrets: use/secrets.md
+      - Servers and deployment: use/servers.md
+      - Without starting the app: use/cli.md
+  - About:
+      - How it works: about/how.md
+      - Limits: about/limits.md
+      - Release notes: about/changelog.md
+
+extra:
+  generator: false

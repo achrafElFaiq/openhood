@@ -1,0 +1,4 @@
+openhood
+fastapi
+uvicorn
+httpx

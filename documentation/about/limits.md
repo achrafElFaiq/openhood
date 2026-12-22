@@ -1,0 +1,31 @@
+# Limits
+
+This page lists what OpenHood keeps, what it cannot see, and what has not been tested yet.
+
+## What is kept
+
+| | Limit |
+|---|---|
+| Runs | The last 10,000 |
+| Function calls per run | The first 5,000 |
+| Passes of a loop | The first 20, per line |
+| Content of one outside call | About 256 KB |
+| Long values | Cut |
+
+## What is not seen
+
+- Requests and answers of libraries written in C, such as `psycopg` talking to Postgres: the address is shown, not the content.
+- With `uvloop`: the address of each call, not its content.
+- Some connections opened by C libraries (gRPC, for example) can be missed.
+- WebSocket routes cannot be run from the dashboard. Their runs appear when they close, without their messages.
+
+## Under heavy traffic
+
+- Above several hundred requests per second, some runs are not saved. The Overview says how many.
+- When the app stops while runs are waiting to be saved, some of them are lost.
+
+## Not tested yet
+
+Linux, Windows, Python 3.13 and later, Firefox and Safari, HTTPS, reverse proxies and Docker.
+
+Every test and every bug found: [`docs/testing.md`](https://github.com/achrafElFaiq/openhood/blob/master/docs/testing.md).

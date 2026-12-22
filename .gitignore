@@ -7,3 +7,12 @@ build/
 *.egg-info/
 # what the black-box tests give
 tests/blackbox/results/
+site/
+# local only
+.idea/
+.jbeval/
+/reports/
+/research_notes/
+/archive/
+docs/views/
+/PROGRESS.md
