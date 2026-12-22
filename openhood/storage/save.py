@@ -70,6 +70,7 @@ class Save:
 
     def _request(self) -> None:
         run, self.known = self.run, {}
+        run.hide_sent()
         given, seen, sent = {}, [], None
         if params := run.request.get("params"):                    # the values in the address
             given["path"] = {k: "•••" if secret(k) else hide(v) for k, v in params.items()}
@@ -102,7 +103,7 @@ class Save:
         refused = status == 422 and data is not None and isinstance(data[0], dict) and isinstance(data[0].get("detail"), list)
         labels = received(run.about, run.request, sent, refused), returned(run.about, run.answer, data, refused, self._returned())
         self.id = self.db.execute("INSERT INTO run(route_id, source, path, started_at, duration_us, status, stopped, traced, input_id, output_id, output_type, output_size, dropped, input_label, output_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                  (self.route, run.source, hide(run.request["path"]), run.started, int(run.took * 1000), status,
+                                  (self.route, run.source, run.mask(hide(run.request["path"])), run.started, int(run.took * 1000), status,
                                    run.stopped, run.traced,
                                    self._text(json.dumps(given, ensure_ascii=False)) if given else None, self._text(output),
                                    kind or None, run.answer["size"], run.dropped, *labels)).lastrowid

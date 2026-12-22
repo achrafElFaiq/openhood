@@ -381,7 +381,7 @@ function renderRoutes() {
       + `<span class="rp"><b>${esc(r.full_path || "?")}</b><span class="sum">${esc(titleOfRoute(r) || r.docs.description.trim().split("\n")[0])}</span><span class="src">${r.fn ? esc(r.fn) + "() · " : ""}${esc(r.file.split("/").pop())}</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>${open ? `<div class="rbody">${sideRoute(N[r.id])}</div>` : ""}</section>`;
   };
   const models = Object.entries(LIVE.openapi?.components?.schemas || {}).filter(([k]) => !q || k.toLowerCase().includes(q));
-  $("#tree").innerHTML = grouped(list, bar) + (models.length ? `<div class="schemas bo"><div class="rg">Schemas<span>${models.length}</span></div>${models.map(([k, x]) => `<details class="sf"><summary class="sr"><b>${esc(k)}</b><span>${esc(typeOf(x))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="kids" data-refs="${esc(JSON.stringify([`#/components/schemas/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`]))}"></div></details>`).join("")}</div>` : "");
+  $("#tree").innerHTML = (APP.problem ? `<p class="nop">OpenAPI document not available: ${esc(APP.problem)}</p>` : "") + grouped(list, bar) + (models.length ? `<div class="schemas bo"><div class="rg">Schemas<span>${models.length}</span></div>${models.map(([k, x]) => `<details class="sf"><summary class="sr"><b>${esc(k)}</b><span>${esc(typeOf(x))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><div class="kids" data-refs="${esc(JSON.stringify([`#/components/schemas/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`]))}"></div></details>`).join("")}</div>` : "");
   playButtons();
 }
 $("#topbar .tabs").addEventListener("click", (e) => {
@@ -615,7 +615,7 @@ async function buildRequest(r) {
   if (body !== null) headers.push(["content-type", media]);
   const bytes = typeof body === "string" ? new TextEncoder().encode(body) : body || new Uint8Array();
   let bin = ""; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { route: r.id, method: r.method, path, query: q.toString(), headers, body: btoa(bin) };
+  return { route: r.id, method: r.method === "ANY" ? "GET" : r.method, path, query: q.toString(), headers, body: btoa(bin) };
 }
 const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then((x) => { if (!x.ok) throw new Error(`The app answered ${x.status} to the dashboard`); return x.json(); });
 const playButtons = () => document.querySelectorAll("#tree [data-run]").forEach((b) => { const busy = RUN?.route === b.dataset.run && !RUN.done; b.classList.toggle("busy", busy); b.title = busy ? "Stop" : "Run"; });

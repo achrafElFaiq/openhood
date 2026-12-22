@@ -21,7 +21,7 @@ from urllib.parse import quote
 
 from .recording import network
 from .project import ProjectFiles
-from .read_app import place_of, read_app, read_openapi
+from .read_app import is_fastapi_page, read_app, read_openapi
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
@@ -150,7 +150,7 @@ class Live:
 
     def _routes(self) -> None:
         from .frameworks.served import own
-        self.served = own(self.app, self.files)
+        self.served = own(self.app)
         self.store.about = {(m, p): about for routes in self.served.values() for m, p, about in routes}
 
     def about(self) -> dict:
@@ -247,6 +247,10 @@ class Live:
                                                                    for k, v in scope.get("headers", []) if k == b"cookie"
                                                                    for c in v.decode("latin-1").split(";")})
 
+        ask["headers"] = [(k.decode("latin-1").lower(), v.decode("latin-1")) for k, v in scope.get("headers", [])]
+        if run.source == "dashboard":                               # shown while it runs; the others are hidden when they are saved
+            run.hide_sent()
+
         visitor = {"left": False, "ended": scope["type"] != "http"}
 
         def keep(side, chunk) -> None:
@@ -260,6 +264,8 @@ class Live:
                 visitor["left"] = not visitor["ended"]
             if m["type"] == "http.request":
                 keep(ask, m.get("body", b""))
+                if run.source == "dashboard":
+                    run.hide_sent()
             return m
 
         async def sending(m):
@@ -308,6 +314,7 @@ class Live:
             run.stopped = run.stopped or visitor["left"] and not visitor["ended"]
             ask["params"] = {str(k): str(v) for k, v in (scope.get("path_params") or {}).items()}
             if run.source == "dashboard":
+                run.hide_sent()                                     # the values in the path are known now
                 run.add("response", ms=run.took, status=answer["status"], headers=answer["headers"], size=answer["size"],
                         error=error, **_text(answer))
             if follow:
@@ -319,7 +326,7 @@ class Live:
                 print(f"[openhood] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     def _save(self, run: Run, scope) -> None:
-        """Only the calls of the project's own routes."""
+        """Only the calls of the routes a user can call: not /docs."""
         if self.served is None:
             return
         method, path, end = scope.get("method", "WEBSOCKET"), scope.get("path", ""), scope["endpoint"]
@@ -328,14 +335,15 @@ class Live:
             from .frameworks.served import routed
             end, params = routed(self.app, scope)
             run.request["params"] = run.request["params"] or params
-            if end is not None and id(end) not in self.served and self.files[place_of(end)[0]] is not None:
+            if end is not None and id(end) not in self.served and not is_fastapi_page(end):
                 self._routes()                                      # a route added while the app runs
                 self.served.setdefault(id(end), [])                 # looked for once
-        found = [(p, about) for m, p, about in self.served.get(id(end), []) if m == method]
+        found = [(p, about, m) for m, p, about in self.served.get(id(end), []) if m in (method, "ANY")]
         if len(found) > 1:                                          # one function behind several routes
             found = [x for x in found if re.search(re.sub(r"\\{[^{}]*\\}", lambda m: ".+" if ":path" in m[0] else "[^/]+", re.escape(x[0])) + "/?$", path)] or found
         if found:
-            run.served, run.about = (method, found[0][0]), found[0][1]
+            path, run.about, method = found[0]
+            run.served = method, path
             self.store.put(run)
 
 

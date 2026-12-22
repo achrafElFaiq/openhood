@@ -2,6 +2,8 @@
 
 The API view lists your app's routes and their documentation, as Swagger UI does. You can send a request to any route and follow its execution: the functions it called, in order, with their values and the outside calls they made.
 
+Routes that come from a library, such as a ready-made login router, are listed too, with the name of their module.
+
 ![](../assets/shots/api-light.png#only-light){ .shot }
 ![](../assets/shots/api-dark.png#only-dark){ .shot }
 

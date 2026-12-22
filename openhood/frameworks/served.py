@@ -5,7 +5,7 @@ from __future__ import annotations
 import functools
 import inspect
 
-from ..read_app import all_routes, methods_of, place_of
+from ..read_app import methods_of, user_routes
 from ..recording.label import of_type
 
 
@@ -36,6 +36,13 @@ def routed(app, scope: dict):
 
 def _where(fn):
     """(absolute file, first line, name) of the function behind an endpoint or a dependency."""
+    try:
+        return _find(fn)
+    except Exception:                                              # an object that raises when it is looked at
+        return None
+
+
+def _find(fn):
     while isinstance(fn, functools.partial):
         fn = fn.func
     fn = inspect.unwrap(fn)
@@ -77,11 +84,10 @@ def _about(r, path: str) -> dict:
             "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
 
 
-def own(app, files) -> dict[int, list[tuple[str, str, dict]]]:
+def own(app) -> dict[int, list[tuple[str, str, dict]]]:
     """The function object behind a route -> [(method, full path, what the code says about it)], for the routes the page lists."""
     out: dict = {}
-    for path, route in all_routes(app.routes):
-        if files[place_of(route.endpoint)[0]] is not None:
-            for method in methods_of(route):
-                out.setdefault(id(route.endpoint), []).append((method, path, _about(route, path)))
+    for path, route in user_routes(app):
+        for method in methods_of(route):
+            out.setdefault(id(route.endpoint), []).append((method, path, _about(route, path)))
     return out

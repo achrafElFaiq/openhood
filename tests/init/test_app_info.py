@@ -242,7 +242,7 @@ app.add_api_route("/after", h)
 
 
 def test_nested_late_and_library_routes(tmp_path, serve):
-    """Prefixes at every level, late routes, and what must stay out: libraries (even a .venv in the project), files, docs."""
+    """Prefixes at every level, late routes, routes of libraries (even a .venv in the project), and what must stay out: files, docs."""
     site = tmp_path / "p/.venv/lib/python3.12/site-packages"
     write(site, {"installed.py": "def answer(): return 1\n"})
     server = serve(write(tmp_path / "p", {"main.py": NESTED}), PYTHONPATH=site)
@@ -252,7 +252,7 @@ def test_nested_late_and_library_routes(tmp_path, serve):
         "GET /v1/outer/mid/inner", "DELETE /v1/outer/mid/inner/{name:path}",
         "GET /v2/outer/mid/inner", "DELETE /v2/outer/mid/inner/{name:path}",
         "GET /m/sub", "GET /m/{tenant}/deep", "POST /star/a/plain", "GET /plain",
-        "GET /in-lifespan", "GET /after"} | {f"GET {path}" for path in after_include}
+        "GET /in-lifespan", "GET /after", "GET /library", "GET /library-in-project"} | {f"GET {path}" for path in after_include}
 
 
 INHERITED = START + """
