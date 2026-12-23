@@ -1,0 +1,340 @@
+{
+  "title": "File store with every method and path converter",
+  "category": "routes",
+  "covers": [
+    "one route with three methods, HEAD dropped",
+    "HEAD alone, OPTIONS, TRACE",
+    "path, int, float and uuid converters, several parameters in one segment",
+    "with and without a final slash",
+    "same method and path twice",
+    "one function on three routes"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "File store",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/files/{name:path}",
+          "function": "file",
+          "file": "main.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/files/{name:path}",
+          "function": "file",
+          "file": "main.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "HEAD",
+          "path": "/quota",
+          "function": "quota",
+          "file": "main.py",
+          "line": 14,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "OPTIONS",
+          "path": "/quota",
+          "function": "quota_options",
+          "file": "main.py",
+          "line": 19,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "TRACE",
+          "path": "/echo",
+          "function": "echo",
+          "file": "main.py",
+          "line": 24,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/folders",
+          "function": "folders",
+          "file": "main.py",
+          "line": 29,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/folders/",
+          "function": "folders_slash",
+          "file": "main.py",
+          "line": 34,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/parts/{number:int}",
+          "function": "part",
+          "file": "main.py",
+          "line": 39,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "number",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/ratio/{value:float}",
+          "function": "ratio",
+          "file": "main.py",
+          "line": 44,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "value",
+              "type": "float",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/blobs/{blob:uuid}/v{version}.{extension}",
+          "function": "blob",
+          "file": "main.py",
+          "line": 49,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "blob",
+              "type": "UUID",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "version",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "extension",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/status",
+          "function": "status",
+          "file": "main.py",
+          "line": 54,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/status",
+          "function": "status",
+          "file": "main.py",
+          "line": 59,
+          "summary": null,
+          "description": "Never reached: the first one answers.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "PATCH",
+          "path": "/tags/{tag}",
+          "function": "change_tag",
+          "file": "main.py",
+          "line": 65,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tag",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/tags/{tag}",
+          "function": "change_tag",
+          "file": "main.py",
+          "line": 65,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tag",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/labels/{tag}",
+          "function": "change_tag",
+          "file": "main.py",
+          "line": 65,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tag",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

@@ -42,7 +42,7 @@ class Env:
     def run_app(s, module, on, extra=None, args=()):
         tag = "on" if on else "off"; data = s.dir / f"data-{tag}"
         src = s.dir / f"proj-{tag}"; shutil.rmtree(src, ignore_errors=True); src.mkdir(); shutil.copy(HERE / "apps" / f"{module}.py", src)
-        env = {**os.environ, "OPENHOOD": "1" if on else "0", "OPENHOOD_DATA": str(data), "OH_PORT": str(s.oh), "PG_PORT": str(s.pg), "RD_PORT": str(s.rd), "PYTHONUNBUFFERED": "1", **(extra or {})}
+        env = {**os.environ, **({} if on else {"PYTEST_VERSION": "0"}), "OPENHOOD_DATA": str(data), "OH_PORT": str(s.oh), "PG_PORT": str(s.pg), "RD_PORT": str(s.rd), "PYTHONUNBUFFERED": "1", **(extra or {})}
         p = s.spawn([PY, "-m", "uvicorn", f"{module}:app", "--app-dir", src, "--port", s.app, "--host", "127.0.0.1", *args], s.dir / f"app-{tag}.log", env)
         try:
             wait_port(s.app)

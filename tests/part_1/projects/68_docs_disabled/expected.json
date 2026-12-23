@@ -1,0 +1,78 @@
+{
+  "title": "Vault without documentation",
+  "category": "app information",
+  "covers": [
+    "openapi_url=None",
+    "mounted app with docs_url=None and its own /docs"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "openapi_url": null,
+      "name": "Vault",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/keys/{key}",
+          "function": "read_key",
+          "file": "main.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "key",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/partners/keys",
+          "function": "partner_keys",
+          "file": "main.py",
+          "line": 14,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/partners/docs",
+          "function": "partner_docs",
+          "file": "main.py",
+          "line": 19,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

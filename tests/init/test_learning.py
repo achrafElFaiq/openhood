@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from conftest import Server, clean_env, wait_for, write
+from conftest import NO_OPENHOOD, Server, clean_env, wait_for, write
 
 START = """
 from fastapi import FastAPI
@@ -1204,7 +1204,7 @@ def streamed():
 
 @pytest.fixture(scope="module")
 def with_and_without(shared):
-    return shared({"main.py": ODD}).ready(), shared({"main.py": ODD}, OPENHOOD="0")
+    return shared({"main.py": ODD}).ready(), shared({"main.py": ODD}, **NO_OPENHOOD)
 
 
 @pytest.mark.parametrize("path", [

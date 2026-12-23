@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import errno
 import json
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 STATIC = Path(__file__).parent / "static"
 PAGE = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
         "/page.js": ("page.js", "text/javascript")}
+NETWORK = ("0.0.0.0", "::", "")                                  # hosts that open the dashboard to other machines
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 
 
@@ -45,7 +48,7 @@ def _handler(live, host: str):
             """Another website open in the browser must not read the code or start a run."""
             name = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             origin = self.headers.get("Origin")
-            return (name in LOCAL or name == host) and (not origin or origin.split("://")[-1] == self.headers.get("Host"))
+            return (name in LOCAL or name in (host, f"[{host}]")) and (not origin or origin.split("://")[-1] == self.headers.get("Host"))
 
         def do_GET(self):
             if not self._allowed():
@@ -105,12 +108,33 @@ class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def listen(live, host: str, port: int) -> ThreadingHTTPServer:
-    """Serve in the background, on `port`; when it is taken, on a port the system gives, never one the app may be about to use."""
+class _Server6(_Server):
+    address_family = socket.AF_INET6
+
+
+def _answers(host: str, port: int) -> bool:
+    """Another program already answers at the address that will be printed. Some systems let two programs share a port, one per address."""
+    if port == 0:
+        return False
     try:
-        httpd = _Server((host, port), _handler(live, host))
+        socket.create_connection(("localhost" if host in NETWORK else host, port), timeout=0.2).close()
+        return True
     except OSError:
-        httpd = _Server((host, 0), _handler(live, host))
+        return False
+
+
+def listen(live, host: str, port: int) -> ThreadingHTTPServer:
+    """Serve in the background, on `port`; when it is taken, on a port the system gives, never one the app may be about to use.
+    Opened to the network, only `port` will do: a container does not publish another one."""
+    server = _Server6 if ":" in host else _Server
+    try:
+        if _answers(host, port):
+            raise OSError(errno.EADDRINUSE, "taken")
+        httpd = server((host, port), _handler(live, host))
+    except OSError as e:
+        if host in NETWORK:
+            raise OSError(f"port {port} is taken. Free it, or choose another one: openhood(app, port=...)") if e.errno == errno.EADDRINUSE else e
+        httpd = server((host, 0), _handler(live, host))
     threading.Thread(target=httpd.serve_forever, daemon=True, name="openhood-dashboard").start()
     return httpd
 

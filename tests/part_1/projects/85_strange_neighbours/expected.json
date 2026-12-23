@@ -1,0 +1,171 @@
+{
+  "title": "Zoo with strange routes among normal ones",
+  "category": "problems",
+  "covers": [
+    "route object without path and function",
+    "default whose repr fails",
+    "infinite and not-a-number defaults",
+    "object without the usual attributes",
+    "own route class"
+  ],
+  "apps": [
+    {
+      "start": [
+        "zoo.main:app"
+      ],
+      "name": "Zoo",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/animals",
+          "function": "animals",
+          "file": "zoo/main.py",
+          "line": 12,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "kind",
+              "type": "str",
+              "required": false,
+              "default": "'all'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/cries",
+          "function": "cries",
+          "file": "zoo/main.py",
+          "line": 17,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "kind",
+              "type": "str",
+              "required": false,
+              "default": {
+                "any": true
+              },
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/sizes",
+          "function": "sizes",
+          "file": "zoo/main.py",
+          "line": 22,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "most",
+              "type": "float",
+              "required": false,
+              "default": "inf",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "least",
+              "type": "float",
+              "required": false,
+              "default": "nan",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/timed/feeding",
+          "function": "feeding",
+          "file": "zoo/main.py",
+          "line": 27,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "hour",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/cages",
+          "function": "__call__",
+          "file": "zoo/strange.py",
+          "line": 44,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "cage",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/tickets",
+          "function": "tickets",
+          "file": "zoo/main.py",
+          "line": 38,
+          "summary": null,
+          "description": "Written after the strange ones.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

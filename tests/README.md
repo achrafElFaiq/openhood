@@ -3,6 +3,26 @@
 openhood is tested from the outside: each set starts real apps, sends requests, and compares the dashboard with what really happened.
 Results and every bug found: `docs/testing.md`.
 
+| Folder | What it covers |
+|---|---|
+| [`part_1/`](part_1/TESTED.md) | setup and reading the app: 88 projects with known answers, and the setup tests |
+| `init/` | functions, their code and the Map; to sort into the next parts |
+| `blackbox/` | the older sets, below |
+
+## Part 1
+
+In an environment with `part_1/requirements.txt`, pytest, websockets and the OpenHood of this repository:
+
+```bash
+python tests/part_1/run_projects.py          # the 88 projects; add names to run some of them
+pytest tests/part_1/setup                    # not `python -m pytest`: it would import from the repository's folder
+node tests/part_1/page_check.cjs             # 14 projects in a browser; needs playwright
+python tests/part_1/check_runner.py          # proves that run_projects.py can fail
+python tests/part_1/check_labels.py          # compares the answers of 01 to 50 with FastAPI; needs the libraries of the projects
+```
+
+## Older sets
+
 | Set | What it covers | Run |
 |---|---|---|
 | `blackbox/*.py`, `lifecycle/`, `browser/` | recording, concurrency, start and stop, the page | `python t_core.py`, ... |

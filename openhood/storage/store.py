@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from ..parse import parse
+from ..say import say
 from .declared import Declared, types_of
 from .reading import Reading
 from .save import Save
@@ -99,7 +100,7 @@ class Store(Reading):
             db = self._open()
         except Exception as e:
             self.failed = f"{type(e).__name__}: {e}"
-            return print(f"[openhood] runs are not saved: {self.failed}", file=sys.stderr, flush=True)
+            return say(f"runs are not saved: {self.failed}")
         finally:
             self.opened.set()
         count, problem = 0, None
@@ -117,7 +118,7 @@ class Store(Reading):
                 self.lost += 1
                 self.problem = f"{type(e).__name__}: {e}"
                 if problem != (problem := type(e).__name__):       # once, not at every run
-                    print(f"[openhood] a run was not saved: {problem}: {e}", file=sys.stderr, flush=True)
+                    say(f"a run was not saved: {problem}: {e}")
             if run.source != "dashboard":                          # the page still reads those
                 run.events.clear()
             run.shapes.clear()

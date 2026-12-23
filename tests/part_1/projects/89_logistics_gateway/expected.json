@@ -1,0 +1,453 @@
+{
+  "title": "Logistics gateway with a table of endpoints",
+  "category": "large",
+  "covers": [
+    "15 routes or more",
+    "own decorator filling a registry",
+    "modules found by pkgutil",
+    "description given and docstring",
+    "two parameters in one segment",
+    "TypedDict body among several bodies",
+    "Starlette app and Starlette route"
+  ],
+  "apps": [
+    {
+      "start": [
+        "gateway.main:app"
+      ],
+      "name": "Logistics gateway",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/carriers",
+          "function": "carriers",
+          "file": "gateway/endpoints/carriers.py",
+          "line": 4,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "carriers",
+            "public"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "country",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/carriers/{code}/rates",
+          "function": "rates",
+          "file": "gateway/endpoints/carriers.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "carriers"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "code",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "weights",
+              "type": "list[float]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "query",
+              "name": "currency",
+              "type": "str",
+              "required": false,
+              "default": "'EUR'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/carriers/{code}/health",
+          "function": "health",
+          "file": "gateway/endpoints/carriers.py",
+          "line": 14,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "code",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/hooks/{source}",
+          "function": "hook",
+          "file": "gateway/endpoints/hooks.py",
+          "line": 6,
+          "summary": null,
+          "description": "Receive a call of a carrier.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "source",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/hooks/{source}",
+          "function": "hook",
+          "file": "gateway/endpoints/hooks.py",
+          "line": 6,
+          "summary": null,
+          "description": "Receive a call of a carrier.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "source",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v0/hooks/{source}",
+          "function": "hook",
+          "file": "gateway/endpoints/hooks.py",
+          "line": 6,
+          "summary": null,
+          "description": "Receive a call of a carrier.",
+          "tags": [],
+          "deprecated": true,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "source",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/v0/hooks/{source}",
+          "function": "hook",
+          "file": "gateway/endpoints/hooks.py",
+          "line": 6,
+          "summary": null,
+          "description": "Receive a call of a carrier.",
+          "tags": [],
+          "deprecated": true,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "source",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/shipments",
+          "function": "create_shipment",
+          "file": "gateway/endpoints/shipments.py",
+          "line": 19,
+          "summary": null,
+          "description": "Create a shipment.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "idempotency-key",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "sender",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "body",
+              "name": "receiver",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "body",
+              "name": "size",
+              "type": "Size | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/shipments/{ref}",
+          "function": "shipment",
+          "file": "gateway/endpoints/shipments.py",
+          "line": 25,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "ref",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "expand",
+              "type": "list[Literal['events', 'price']]",
+              "required": false,
+              "default": "[]",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/shipments/{ref}",
+          "function": "shipment",
+          "file": "gateway/endpoints/shipments.py",
+          "line": 25,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "ref",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "expand",
+              "type": "list[Literal['events', 'price']]",
+              "required": false,
+              "default": "[]",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/shipments/{ref}/label.{format}",
+          "function": "label",
+          "file": "gateway/endpoints/shipments.py",
+          "line": 30,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "ref",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "format",
+              "type": "Literal['pdf', 'zpl']",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "dpi",
+              "type": "int",
+              "required": false,
+              "default": "203",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/shipments/{ref}/events",
+          "function": "events",
+          "file": "gateway/endpoints/shipments.py",
+          "line": 35,
+          "summary": "Where it has been",
+          "description": "Newest first.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "ref",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/legacy/track/{ref}",
+          "function": "track",
+          "file": "gateway/legacy.py",
+          "line": 7,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "POST",
+          "path": "/legacy/track/{ref}",
+          "function": "track",
+          "file": "gateway/legacy.py",
+          "line": 7,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "PUT",
+          "path": "/legacy/{rest:path}",
+          "function": "everything",
+          "file": "gateway/legacy.py",
+          "line": 11,
+          "summary": null,
+          "description": "Whatever the old clients still ask.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "GET",
+          "path": "/robots.txt",
+          "function": "robots",
+          "file": "gateway/main.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        }
+      ]
+    }
+  ]
+}

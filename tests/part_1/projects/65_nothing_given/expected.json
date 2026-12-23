@@ -1,0 +1,38 @@
+{
+  "title": "The smallest app",
+  "category": "app information",
+  "covers": [
+    "FastAPI's defaults for every field",
+    "no tag"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "FastAPI",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/",
+          "function": "root",
+          "file": "main.py",
+          "line": 7,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

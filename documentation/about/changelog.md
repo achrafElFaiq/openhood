@@ -6,9 +6,17 @@ The changes in each version of OpenHood.
 
 Not released yet.
 
-- Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`, or `OPENHOOD=0` in the environment.
+- Removed: `OPENHOOD=0` and `OPENHOOD=1` in the environment. **If you use `OPENHOOD=0` on a server, OpenHood starts there after the upgrade**: call it from your own settings, `if settings.debug: openhood(app)`.
+- Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`.
 - Removed: `openhood(app, save=False)`. To keep no run after a restart, set `OPENHOOD_DATA` to a temporary folder.
 - Removed: the command `openhood /path`, which showed a project without running it. Use `openhood(app)`.
+- `openhood(app)` called twice on the same app: one dashboard. The second call is ignored, with a message.
+- `root` must be a folder that exists.
+- Two apps created in the same file have separate runs.
+- Fixed: when the app and the dashboard were given the same port, the app did not start.
+- Fixed: the app did not start when nothing reads what it prints.
+- Fixed: `host="::1"` and `host="::"` never opened the dashboard.
+- With `host="0.0.0.0"` and the port taken, the dashboard does not start and the reason is printed. It used another port, which a container does not publish.
 - The dashboard opens as soon as the app has started. The project's code is no longer read at start, and OpenHood installs no other package.
 - API: the name of a model no longer opens a panel with its code. The schemas are unchanged.
 - The name, the routes and their documentation come from the running app, not from the source files. Names, versions and tags computed by the code are now right.

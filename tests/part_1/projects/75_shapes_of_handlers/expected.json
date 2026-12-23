@@ -1,0 +1,413 @@
+{
+  "title": "Bank with handlers of every shape",
+  "category": "routes",
+  "covers": [
+    "functools.wraps once and twice",
+    "decorator without wraps",
+    "partial of a partial",
+    "bound method, inherited and overridden",
+    "classmethod and staticmethod",
+    "object with __call__",
+    "Pydantic class as the handler",
+    "generators as handlers"
+  ],
+  "apps": [
+    {
+      "start": [
+        "bank.main:app"
+      ],
+      "name": "Bank",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/lille/queue",
+          "function": "queue",
+          "file": "bank/teller.py",
+          "line": 19,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "desk",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/lille/close",
+          "function": "close",
+          "file": "bank/teller.py",
+          "line": 22,
+          "summary": null,
+          "description": "Close the branch.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/metz/queue",
+          "function": "queue",
+          "file": "bank/teller.py",
+          "line": 19,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "desk",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/metz/close",
+          "function": "close",
+          "file": "bank/teller.py",
+          "line": 37,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/branches",
+          "function": "branches",
+          "file": "bank/teller.py",
+          "line": 26,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "country",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/rates",
+          "function": "rates",
+          "file": "bank/teller.py",
+          "line": 30,
+          "summary": null,
+          "description": "Rates of today.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/convert",
+          "function": "__call__",
+          "file": "bank/teller.py",
+          "line": 47,
+          "summary": null,
+          "description": {
+            "any_of": [
+              "Convert one amount.",
+              "Converts amounts."
+            ]
+          },
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "amount",
+              "type": "float",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "currency",
+              "type": "str",
+              "required": false,
+              "default": "'EUR'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/balance/{account}",
+          "function": "Balance",
+          "file": "bank/teller.py",
+          "line": 5,
+          "summary": null,
+          "description": "What is left on an account.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "account",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "cents",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/audit/{account}",
+          "function": "account_audit",
+          "file": "bank/main.py",
+          "line": 20,
+          "summary": null,
+          "description": "Checked by the audit team.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "account",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "year",
+              "type": "int",
+              "required": false,
+              "default": "2026",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/transfer",
+          "function": "transfer",
+          "file": "bank/main.py",
+          "line": 27,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "cents",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/lost",
+          "function": "replacement",
+          "file": "bank/wrappers.py",
+          "line": 24,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "amount",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/pay/eur",
+          "function": "pay",
+          "file": "bank/main.py",
+          "line": 41,
+          "summary": null,
+          "description": "partial(func, *args, **keywords) - new function with partial application\nof the given arguments and keywords.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "cents",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "note",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/pay/usd",
+          "function": "pay",
+          "file": "bank/main.py",
+          "line": 41,
+          "summary": null,
+          "description": "partial(func, *args, **keywords) - new function with partial application\nof the given arguments and keywords.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "cents",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "note",
+              "type": "str",
+              "required": false,
+              "default": "'usd'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/ticker",
+          "function": "ticker",
+          "file": "bank/main.py",
+          "line": 50,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/rows",
+          "function": "rows",
+          "file": "bank/main.py",
+          "line": 60,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "count",
+              "type": "int",
+              "required": false,
+              "default": "2",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/events",
+          "function": "events",
+          "file": "bank/main.py",
+          "line": 66,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "title": "Alarms with a body that cannot be described",
+  "category": "problems",
+  "covers": [
+    "a Callable field in a model: no OpenAPI document",
+    "the routes are listed all the same"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "Alarms",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "Home alarms.",
+      "tags": [
+        {
+          "name": "alarms",
+          "description": "All of them."
+        }
+      ],
+      "problem": "Callable",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/alarms",
+          "function": "create",
+          "file": "main.py",
+          "line": 19,
+          "summary": null,
+          "description": "Create an alarm.",
+          "tags": [
+            "alarms"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "alarm",
+              "type": "Alarm",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/alarms/{alarm_id}",
+          "function": "read",
+          "file": "main.py",
+          "line": 25,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "alarms"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "alarm_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "full",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/zones/{zone_id}",
+          "function": "rename",
+          "file": "main.py",
+          "line": 30,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "zone_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "zone",
+              "type": "Zone",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

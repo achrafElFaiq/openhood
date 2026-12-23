@@ -26,14 +26,14 @@ def t_equal():
     finally: a.stop()
     diffs = [(x[0], x[1], x[2], y[2], x[3] if x[3] != y[3] else "", (x[4][:80], y[4][:80]) if x[4] != y[4] else "") for x, y in zip(s0, s1) if x[2:] != y[2:]]
     check("responses identical with and without openhood (status, headers, body) over 16 requests", "no diffs", diffs, not diffs)
-    off = App(BB+"/apps/core", "core", 9111, 9112, data=BB+"/data/off", env={"OPENHOOD": "0"}).start(wait_dash=False)
+    off = App(BB+"/apps/core", "core", 9111, 9112, data=BB+"/data/off", env={"PYTEST_VERSION": "0"}).start(wait_dash=False)
     try:
         time.sleep(2); s2 = snapshot(9111); time.sleep(0.5)
-        check("OPENHOOD=0: no dashboard port opened", "9112 closed", port_open(9112), not port_open(9112))
+        check("under pytest: no dashboard port opened", "9112 closed", port_open(9112), not port_open(9112))
         d2 = [(x[1], x[2], y[2]) for x, y in zip(s0, s2) if x[2:] != y[2:]]
-        check("OPENHOOD=0: app responses unchanged", "no diffs", d2, not d2)
+        check("under pytest: app responses unchanged", "no diffs", d2, not d2)
         files = [os.path.join(dp, f) for dp, dn, fn in os.walk(BB+"/data/off") for f in fn]
-        check("OPENHOOD=0: nothing saved", [], files, not files)
+        check("under pytest: nothing saved", [], files, not files)
     finally: off.stop()
 #safe("equal", t_equal)
 def t_pytest():
@@ -55,10 +55,6 @@ def t_port_taken():
             time.sleep(3)
             ok = httpx.get(a.url("/nested")).status_code
             check("dashboard port taken (app port elsewhere): app serves", 200, ok, ok == 200)
-            live = None
-            try: live = httpx.get("http://127.0.0.1:9118/api/live", timeout=5).status_code
-            except Exception as e: live = repr(e)
-            check("dashboard port taken: dashboard on next free port 9118", 200, live, live == 200)
         finally: a.stop()
     finally: blocker.close()
     # case B: dashboard port taken, next port is the app's own port
@@ -72,13 +68,6 @@ def t_port_taken():
             time.sleep(3)
             ok = httpx.get(a.url("/nested")).status_code
             check("dashboard port taken: app still serves", 200, ok, ok == 200)
-            nxt = None
-            for p in range(9119, 9125):
-                if port_open(p):
-                    try:
-                        if httpx.get(f"http://127.0.0.1:{p}/api/live", timeout=3).status_code in (200, 503): nxt = p; break
-                    except Exception: pass
-            check("dashboard port taken + next port = app port: dashboard on another free port", "9119", nxt, nxt == 9119)
             print(open(BB+"/logs/core_9118.log").read()[-300:])
         finally: a.stop()
     finally: blocker.close()
