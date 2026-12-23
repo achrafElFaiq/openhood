@@ -1,0 +1,12 @@
+{
+  "title": "The same parameter name in a mount and in its route",
+  "steps": [
+    {"send": "GET /shops/1/items/2", "route": "/shops/{id}/items/{id}"},
+    {"send": "GET /shops/3/items/4", "route": "/shops/{id}/items/{id}", "headers": {"x-refuse": "1"}},
+    {"send": "GET /shops/5/deep/6/items/7", "route": "/shops/{id}/deep/{id}/items/{id}"},
+    {"send": "WS /shops/8/live/9", "route": "/shops/{id}/live/{id}", "leave": "wait"},
+    {"send": "GET /shops/10/items/x11", "route": "/shops/{id}/items/{id}"},
+    {"send": "GET /shops/12/unknown/13"},
+    {"send": "GET /shops/14", "route": "/shops/{id}"}
+  ]
+}

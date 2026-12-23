@@ -1,0 +1,13 @@
+{
+  "title": "One connection for many requests, requests sent without waiting, HTTP/1.0, upgrades, malformed HTTP",
+  "steps": [
+    {"same_connection": [{"send": "GET /items/1", "route": "/items/{n}"}, {"send": "GET /items/2", "route": "/items/{n}"}, {"send": "GET /items/3", "route": "/items/{n}"}, {"send": "GET /unknown/4"}, {"send": "GET /items/5", "route": "/items/{n}"}, {"send": "GET /items/6", "route": "/items/{n}"}, {"send": "GET /items/7", "route": "/items/{n}"}, {"send": "GET /unknown/8"}, {"send": "GET /items/9", "route": "/items/{n}"}, {"send": "GET /items/10", "route": "/items/{n}"}, {"send": "GET /items/11", "route": "/items/{n}"}, {"send": "GET /unknown/12"}]},
+    {"same_connection": [{"send": "POST /items/13", "body": "abc", "route": "/items/{n}"}, {"send": "POST /items/15", "chunks": ["a", "b"], "route": "/items/{n}"}, {"send": "HEAD /items/16", "route": "/items/{n}"}, {"send": "GET /items/17", "route": "/items/{n}"}, {"send": "GET /crash/14", "route": "/crash/{n}"}]},
+    {"raw": ["GET /items/18 HTTP/1.1\r\nHost: a\r\n\r\n", "POST /items/19 HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc", "GET /unknown/20 HTTP/1.1\r\nHost: a\r\n\r\n", "GET /items/21 HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n"], "listed": [{"send": "GET /items/18", "route": "/items/{n}"}, {"send": "POST /items/19", "route": "/items/{n}"}, {"send": "GET /unknown/20"}, {"send": "GET /items/21", "route": "/items/{n}"}]},
+    {"raw": ["GET /items/22 HTTP/1.0\r\n\r\n"], "listed": [{"send": "GET /items/22", "route": "/items/{n}"}]},
+    {"raw": ["POST /items/23 HTTP/1.0\r\nHost: a\r\nContent-Length: 1\r\n\r\nx"], "listed": [{"send": "POST /items/23", "route": "/items/{n}"}]},
+    {"raw": ["GET /items/24 HTTP/1.1\r\nHost: a\r\nConnection: Upgrade, close\r\nUpgrade: h2c\r\n\r\n"], "listed": [{"send": "GET /items/24", "route": "/items/{n}"}]},
+    {"raw": ["GET /items/25 HTTP/1.1\r\nHost: a\r\nX-Same: 1\r\nx-same: 2\r\nConnection: close\r\n\r\n"], "listed": [{"send": "GET /items/25", "route": "/items/{n}"}]},
+    {"raw": ["THIS IS NOT HTTP\r\n\r\n"], "listed": [{"send": "GET malformed"}]}
+  ]
+}

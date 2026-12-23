@@ -1,0 +1,28 @@
+{
+  "title": "FastAPI, Starlette and routers mounted in each other; static files and plain ASGI functions are not listed",
+  "steps": [
+    {"send": "GET /shop/items/1", "route": "/shop/items/{n}"},
+    {"send": "GET /shop/first/3", "route": "/shop/first/{n}"},
+    {"send": "GET /shop/", "route": "/shop/"},
+    {"send": "GET /shop"},
+    {"send": "GET /shop/items/6/"},
+    {"send": "GET /shop/items/x7", "route": "/shop/items/{n}"},
+    {"send": "GET /shop/items/8", "headers": {"x-closed": "1"}, "route": "/shop/items/{n}"},
+    {"send": "GET /shop/unknown/9", "headers": {"x-closed": "1"}},
+    {"send": "POST /shop/items/10"},
+    {"send": "GET /shop/docs"},
+    {"send": "GET /shop/openapi.json"},
+    {"send": "GET /old/things/11", "route": "/old/things/{n:int}"},
+    {"send": "HEAD /old/things/12", "route": "/old/things/{n:int}"},
+    {"send": "GET /old/things/x13"},
+    {"send": "GET /old/deeper/a/items/14", "route": "/old/deeper/{level}/items/{n}"},
+    {"send": "GET /loose/items/15", "route": "/loose/items/{n}"},
+    {"send": "GET /small/items/16", "route": "/small/items/{n}"},
+    {"send": "GET /late/items/17", "route": "/late/items/{n}"},
+    {"send": "GET /anywhere/18", "route": "/anywhere/{n}"},
+    {"send": "GET /plain/19"},
+    {"send": "GET /static/hello.txt"},
+    {"send": "GET /static/none-21.txt"},
+    {"send": "GET /nowhere/22"}
+  ]
+}

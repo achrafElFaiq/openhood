@@ -1,0 +1,19 @@
+{
+  "title": "The same function, router or app used at several places: each request has the route it was sent to",
+  "steps": [
+    {"send": "GET /a/1", "route": "/a/{n}"},
+    {"send": "GET /b/2", "route": "/b/{n}"},
+    {"send": "POST /b/3", "route": "/b/{n}"},
+    {"send": "GET /c/11", "route": "/c/{n}"},
+    {"send": "GET /old/c/12", "route": "/old/c/{n}"},
+    {"send": "GET /d/13", "route": "/d/{n}"},
+    {"send": "GET /shop/d/14", "route": "/shop/d/{n}"},
+    {"send": "GET /v1/books/4", "route": "/v1/books/{n}"},
+    {"send": "GET /v2/books/5", "route": "/v2/books/{n}"},
+    {"send": "GET /shop/items/6", "route": "/shop/items/{n}"},
+    {"send": "GET /cities/lyon/shop/items/7", "route": "/cities/{city}/shop/items/{n}"},
+    {"send": "WS /live/8", "route": "/live/{n}", "leave": "wait"},
+    {"send": "WS /old-live/9", "route": "/old-live/{n}", "leave": "wait"},
+    {"send": "GET /b/10", "route": "/b/{n}", "headers": {"x-refuse": "1"}}
+  ]
+}

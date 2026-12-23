@@ -1,0 +1,22 @@
+{
+  "title": "The browser's check before a CORS request is listed only when a route accepts OPTIONS there",
+  "steps": [
+    {"send": "GET /books/1", "headers": {"Origin": "https://good.example"}, "route": "/books/{n}"},
+    {"send": "GET /books/2", "headers": {"Origin": "https://bad.example"}, "route": "/books/{n}"},
+    {"send": "OPTIONS /books/3", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET"}},
+    {"send": "OPTIONS /books/4", "headers": {"Origin": "https://bad.example", "Access-Control-Request-Method": "GET"}},
+    {"send": "OPTIONS /books/5", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "DELETE"}},
+    {"send": "OPTIONS /books/6"},
+    {"send": "OPTIONS /unknown/7", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET"}},
+    {"send": "OPTIONS /choices/8", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET"}, "route": "/choices/{n}"},
+    {"send": "OPTIONS /choices/9", "headers": {"Origin": "https://good.example"}, "route": "/choices/{n}"},
+    {"send": "OPTIONS /choices/10", "headers": {"Access-Control-Request-Method": "GET"}, "route": "/choices/{n}"},
+    {"send": "OPTIONS /choices/11", "route": "/choices/{n}"},
+    {"send": "OPTIONS /closed/choices/12", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET"}, "route": "/closed/choices/{n}"},
+    {"send": "OPTIONS /open/books/13", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET"}},
+    {"send": "GET /open/books/14", "headers": {"Origin": "https://bad.example"}, "route": "/open/books/{n}"},
+    {"send": "OPTIONS /choices/15", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET", "x-refuse": "1"}, "route": "/choices/{n}"},
+    {"send": "OPTIONS /books/16", "headers": {"Origin": "https://good.example", "Access-Control-Request-Method": "GET", "x-refuse": "1"}},
+    {"send": "GET /books/17", "headers": {"Origin": "https://good.example", "x-refuse": "1"}, "route": "/books/{n}"}
+  ]
+}

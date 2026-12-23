@@ -1,0 +1,7 @@
+{
+  "title": "A FastAPI app mounted inside a middleware: mount('/shop', GZipMiddleware(shop))",
+  "steps": [
+    {"send": "GET /shop/items/1", "route": "/shop/items/{n}"},
+    {"send": "GET /shop/unknown/2"}
+  ]
+}

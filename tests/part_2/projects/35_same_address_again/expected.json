@@ -1,0 +1,17 @@
+{
+  "title": "The same address again and again: unknown, then a route, then unknown again",
+  "steps": [
+    {"repeat": [1, 300], "steps": [{"send": "GET /wanted"}]},
+    {"send": "POST /wanted"},
+    {"send": "WS /wanted"},
+    {"send": "POST /change/add", "route": "/change/{what}"},
+    {"repeat": [1, 50], "steps": [{"send": "GET /wanted", "route": "/wanted"}]},
+    {"send": "POST /wanted"},
+    {"send": "POST /change/remove", "route": "/change/{what}"},
+    {"repeat": [1, 50], "steps": [{"send": "GET /wanted"}]},
+    {"send": "POST /change/add", "route": "/change/{what}"},
+    {"send": "GET /wanted", "route": "/wanted"},
+    {"repeat": [1, 50], "steps": [{"send": "DELETE /only-get"}]},
+    {"send": "GET /only-get", "route": "/only-get"}
+  ]
+}

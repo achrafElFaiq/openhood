@@ -46,9 +46,10 @@ GitHub runs these on each pull request and every night:
 |---|---|---|
 | Read 88 FastAPI projects | OpenHood reads each app as its `expected.json` says, and changes nothing in it | `projects.yml` |
 | Setup of openhood(app) | the call, start and stop, difficult apps, the dashboard's answers | `setup.yml` |
+| Test that every request is caught | each request for a route is listed once and described correctly, and the app is not changed; also on hypercorn, granian and uvloop | `requests.yml` |
 | Dashboard pages in a browser | what the pages show for 14 projects | `pages.yml` |
 
-The first two run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green` and `Pages: 14 projects in a browser`.
+The first three run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green` and `Pages: 14 projects in a browser`.
 
 Two more run when what they test changes: `Read 88 projects on every FastAPI version` with `pyproject.toml`, and `Security of the workflows` with `.github/`.
 
