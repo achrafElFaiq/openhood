@@ -1,4 +1,5 @@
 """Start an app on a real server, find OpenHood's dashboard, read its list, stop the server."""
+import contextlib
 import http.client
 import importlib.util
 import json
@@ -22,6 +23,7 @@ from ports import free_port  # noqa: E402
 HELPERS = HERE / "helpers"
 WITHOUT_OPENHOOD = HERE.parent / "part_1" / "support" / "without"
 LIMIT = 30  # seconds: the longest wait for anything; reaching it is a failure
+STUCK = 8  # seconds: a server that has not stopped is asked what it is doing; granian kills its workers after 10
 ANNOUNCE = re.compile(r"\[openhood\] (http://[\w.-]+:\d+)")  # several workers may print on one line
 # What some servers do differently, whatever the app is
 KILLS_ITS_WORKERS = {"hypercorn"}  # with several workers, it does not wait for the end of their lifespan
@@ -67,7 +69,7 @@ def server_command(kind, target, port, workers=1, root_path="", factory=False):
 def clean_environment(folders, extra):
     """The environment of the app: no PYTEST_*, no proxy, sets always in the same order, the given folders importable."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_") and k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
-    env.update(PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0", PYTHONPATH=os.pathsep.join(str(f) for f in folders))
+    env.update(PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0", PYTHONPATH=os.pathsep.join(str(f) for f in [*folders, HELPERS / "where_stuck"]))
     env.update(extra)
     return env
 
@@ -112,6 +114,7 @@ class Server:
 
     def __init__(self, make_command, cwd, folders=(), env=None, dashboards=1, data=None, with_openhood=True):
         self.make_command, self.cwd = make_command, str(cwd)
+        self.stuck = ""  # what it was doing when it did not stop
         self.folders = [*([] if with_openhood else [WITHOUT_OPENHOOD]), cwd, *folders]
         self.env = env or {}
         self.dashboards = dashboards if with_openhood else 0
@@ -178,21 +181,33 @@ class Server:
         """Ask the server to stop and wait for it. False when it had to be killed."""
         if self.process.poll() is None:
             self.process.send_signal(how)
-        try:
-            self.process.wait(LIMIT)
-            stopped = True
-        except subprocess.TimeoutExpired:
-            stopped = False
-        try:
-            os.killpg(self.process.pid, signal.SIGKILL)  # what is left of our own process group
-        except (ProcessLookupError, PermissionError):
-            pass
+        stopped = self.ends_within(STUCK)
+        if not stopped:
+            before = len(self.log())
+            self.signal_all(signal.SIGUSR1)
+            time.sleep(1)  # the time to print
+            self.stuck = self.log()[before:]
+            stopped = self.ends_within(LIMIT - STUCK)
+        self.signal_all(signal.SIGKILL)  # what is left of our own process group
         self.process.wait()
         return stopped
+
+    def ends_within(self, seconds):
+        try:
+            self.process.wait(seconds)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
+    def signal_all(self, number):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(self.process.pid, number)
 
     def close(self):
         self.stop()
         self.final_log = self.log()
+        if self.stuck:  # known already; the rest is about how the server was ended
+            self.final_log = self.final_log.partition(self.stuck)[0]
         self.temporary.cleanup()
 
 
@@ -221,6 +236,8 @@ def log_differences(plain, watched):
     The other lines of a traceback are the layers that were crossed. The order is not compared: requests overlap.
     """
     without, with_it = Counter(log_lines(plain)), Counter(log_lines(watched))
+    if watched.stuck and not plain.stuck:
+        return [f"THE SERVER DOES NOT STOP with OpenHood. What it was doing:\n{watched.stuck}"]
     gone = [f"THE SERVER LOG LOST: {line}" for line in (without - with_it).elements()]
     return gone + [f"THE SERVER LOG GAINED: {line}" for line in (with_it - without).elements()]
 

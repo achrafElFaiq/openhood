@@ -26,7 +26,7 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 ## Under heavy traffic
 
 - Above several hundred requests per second, some runs are not saved. The Overview says how many.
-- When the app stops while runs are waiting to be saved, some of them are lost.
+- When the app stops, the runs that wait are saved for 8 seconds at most. The terminal says how many are missing.
 
 ## Not tested yet
 

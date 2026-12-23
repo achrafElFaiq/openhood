@@ -58,10 +58,11 @@ def damaged_logs():
 
 
 def log_problems():
-    def server(text):
-        return SimpleNamespace(final_log=text, cwd="/project")
+    def server(text, stuck=""):
+        return SimpleNamespace(final_log=text, cwd="/project", stuck=stuck)
 
-    return [
+    hangs = [] if log_differences(server(LOG), server(LOG, "in x")) else ["a server that does not stop with OpenHood was not seen"]
+    return hangs + [
         f"a damaged log was not judged right (must be seen: {seen}):\n{log}"
         for seen, log in damaged_logs()
         if bool(log_differences(server(LOG), server(log))) != seen

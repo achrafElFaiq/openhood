@@ -63,7 +63,7 @@ Called once the app has started, inside its lifespan for example, `openhood(app)
 
 - The last 10,000 requests are kept, sometimes up to 100 more.
 - When requests arrive faster than they can be saved, some are not listed. `lost` counts them exactly: listed + `lost` = received. Each worker counts its own.
-- With a normal stop of the server, the requests already answered are listed after a restart. Normal means that the server lets the app finish its lifespan: hypercorn with several workers does not.
+- With a normal stop of the server, the requests already answered are listed after a restart. OpenHood takes 8 seconds at most to save them, and says how many are missing. Normal means that the server lets the app finish its lifespan: hypercorn with several workers does not.
 - A request is listed when it is over. hypercorn and granian never tell a WebSocket route that only sends that its visitor left: the request goes on.
 
 ## How to read the list
