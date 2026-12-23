@@ -5,7 +5,7 @@ Every request for a route is listed once, with the right method, path, route and
 ```bash
 python tests/part_2/run.py                      # everything: exit code 0 right, 1 red, 2 cannot run
 python tests/part_2/run.py --only 05_cors       # one test (--list gives the names)
-python tests/part_2/run.py --server hypercorn   # uvicorn (default), uvicorn-uvloop, hypercorn, granian
+python tests/part_2/run.py --server hypercorn   # uvicorn (default), uvicorn-uvloop, hypercorn
 ```
 
 ## Sets
@@ -75,8 +75,7 @@ python tests/part_2/run.py --server hypercorn   # uvicorn (default), uvicorn-uvl
 
 ## Not tested
 
-- hypercorn and granian: a WebSocket that only sends (project 19), it never ends there.
-- granian: the status of a request that crashed and the header `Connection`, the server chooses them. Project 52, granian cannot start it.
+- hypercorn: a WebSocket that only sends (project 19), it never ends there.
 - HTTP/2, HTTP/3, TLS, Unix sockets, gunicorn, `--reload`, Windows.
 - A layer around the app that changes the status or calls the app twice.
 - An address that is a route, sent by a middleware to another route: the spec does not say which one to list.

@@ -11,8 +11,6 @@ from server import LIMIT, OneMessage, ShortConnection, close_at_once
 HOST = "127.0.0.1"
 GOODBYE = 5  # seconds given to a server to close a WebSocket; it does it at once, or never
 CHANGES_BY_ITSELF = {"date"}
-# granian says "Connection: close" or not when a body was not read: any work after the answer, even a background task, changes it
-CHANGES_ON_GRANIAN = CHANGES_BY_ITSELF | {"connection"}
 
 
 @dataclass
@@ -27,9 +25,7 @@ class Answer:
 
     def visible(self):
         """What must be the same with and without OpenHood."""
-        headers = sorted((k.lower(), v) for k, v in self.headers)
-        ignored = CHANGES_ON_GRANIAN if ("server", "granian") in headers else CHANGES_BY_ITSELF
-        headers = [(name, value) for name, value in headers if name not in ignored]
+        headers = sorted((k.lower(), v) for k, v in self.headers if k.lower() not in CHANGES_BY_ITSELF)
         return self.status, headers, self.body, self.end
 
 

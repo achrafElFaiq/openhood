@@ -32,7 +32,6 @@ jobs:
           - {name: "Newest FastAPI", python: "3.12", versions: "--upgrade"}
           - {name: "Server: uvicorn with uvloop", python: "3.12", server: uvicorn-uvloop}
           - {name: "Server: hypercorn", python: "3.12", server: hypercorn}
-          - {name: "Server: granian", python: "3.12", server: granian}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

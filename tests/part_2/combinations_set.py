@@ -71,8 +71,7 @@ def host(kind):
 class Visitor:
     """Sends every combination to one server."""
 
-    def __init__(self, server, kind, prefix=""):
-        self.kind = kind
+    def __init__(self, server, prefix=""):
         self.prefix = prefix  # what a middleware removes from the address
         self.server, self.port, self.answers, self.expected = server, server.port, [], []
         self.markers, self.late = 0, False
@@ -86,7 +85,7 @@ class Visitor:
             answer = client.send(self.port, method, target, headers, body)
         seen = client.Answer(None, end="depends on the moment") if "/stream-crash/" in target and body == BIG else answer
         self.answers.append((f"{method} {target}", seen))
-        self.expected.append(Entry(method, target.partition("?")[0], route, servers.status_to_list(self.kind, method, answer.status)))
+        self.expected.append(Entry(method, target.partition("?")[0], route, answer.status))
 
     def call_everything(self):
         self.call("POST", "/add-late", {}, None, "/add-late")
@@ -144,7 +143,7 @@ def summary(problems):
 def visit(kind, middlewares, place, with_openhood=True):
     make = lambda port: servers.server_command(kind, "app:app", port)  # noqa: E731
     with servers.Server(make, FOLDER, env={"MIDDLEWARES": middlewares, "PLACE": place}, with_openhood=with_openhood) as server:
-        visitor = Visitor(server, kind, "/fr" if middlewares == "rewrite" else "")
+        visitor = Visitor(server, "/fr" if middlewares == "rewrite" else "")
         visitor.call_everything()
         if with_openhood:
             return visitor, check_list(server, visitor.expected, visitor.send_marker), server

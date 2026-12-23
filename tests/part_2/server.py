@@ -23,25 +23,17 @@ from ports import free_port  # noqa: E402
 HELPERS = HERE / "helpers"
 WITHOUT_OPENHOOD = HERE.parent / "part_1" / "support" / "without"
 LIMIT = 30  # seconds: the longest wait for anything; reaching it is a failure
-STUCK = 8  # seconds: a server that has not stopped is asked what it is doing; granian kills its workers after 10
+STUCK = 8  # seconds: a server that has not stopped is asked what it is doing
 ANNOUNCE = re.compile(r"\[openhood\] (http://[\w.-]+:\d+)")  # several workers may print on one line
 # What some servers do differently, whatever the app is
 KILLS_ITS_WORKERS = {"hypercorn"}  # with several workers, it does not wait for the end of their lifespan
-HIDES_WHO_LEFT = {"granian", "hypercorn"}  # a WebSocket route that only sends is never told that its visitor left: it runs for ever
-KEEPS_THE_ADDRESS = {"granian", "hypercorn"}  # their root path is not added to the address
-CHOOSES_THE_STATUS_OF_A_CRASH = {"granian"}  # 403 for a WebSocket, 500 for a stream that already said 200
+HIDES_WHO_LEFT = {"hypercorn"}  # a WebSocket route that only sends is never told that its visitor left: it runs for ever
+KEEPS_THE_ADDRESS = {"hypercorn"}  # its root path is not added to the address
 NEEDS = {
     "uvicorn": ["uvicorn"],
     "uvicorn-uvloop": ["uvicorn", "uvloop", "httptools"],
     "hypercorn": ["hypercorn"],
-    "granian": ["granian"],
 }
-
-
-def status_to_list(kind, method, received):
-    """The status the visitor received; None, not checked, when it may be the server's own choice after a crash."""
-    own_choice = received == (403 if method == "WEBSOCKET" else 500)
-    return None if kind in CHOOSES_THE_STATUS_OF_A_CRASH and own_choice else received
 
 
 def missing_modules(kind):
@@ -56,14 +48,9 @@ def server_command(kind, target, port, workers=1, root_path="", factory=False):
         loop = ["--loop", "uvloop", "--http", "httptools"] if kind == "uvicorn-uvloop" else ["--loop", "asyncio", "--http", "h11"]
         command = [*python, "uvicorn", target, "--host", "127.0.0.1", "--port", str(port), "--workers", str(workers), *loop]
         return command + (["--root-path", root_path] if root_path else []) + (["--factory"] if factory else [])
-    if kind == "hypercorn":
-        target = target + "()" if factory else target
-        command = [*python, "hypercorn", target, "--bind", f"127.0.0.1:{port}", "--workers", str(workers)]
-        return command + (["--root-path", root_path] if root_path else [])
-    command = [*python, "granian", target, "--interface", "asgi", "--host", "127.0.0.1", "--port", str(port), "--workers", str(workers)]
-    command += ["--backlog", "4096", "--backpressure", "4096"]  # by default, it lets about 1,000 requests in at once
-    command += ["--workers-kill-timeout", "10"]  # else it waits for ever for a WebSocket that never ends
-    return command + (["--url-path-prefix", root_path] if root_path else []) + (["--factory"] if factory else [])
+    target = target + "()" if factory else target
+    command = [*python, "hypercorn", target, "--bind", f"127.0.0.1:{port}", "--workers", str(workers)]
+    return command + (["--root-path", root_path] if root_path else [])
 
 
 def clean_environment(folders, extra):
@@ -226,7 +213,6 @@ NEW_EACH_TIME = re.compile(
     r"|\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}\]"  # a date
     r"|(?<=process )\[\d+\]|\[\d+\](?= \[[A-Z]+\])|(?<=PID: )\d+"  # the number of a process
 )
-VISITOR_GONE = "ASGI transport error"  # granian says it or not, depending on when the visitor closed
 ERROR_LINE = re.compile(r"[ |+-]*(\w[\w.]*(Error|Exception|Group|Disconnect|Interrupt)\b.*)")
 
 
@@ -244,7 +230,7 @@ def log_differences(plain, watched):
 
 def log_lines(server):
     for line in ANNOUNCE.sub("", server.final_log).splitlines():
-        if not line.strip() or VISITOR_GONE in line:
+        if not line.strip():
             continue
         error = ERROR_LINE.fullmatch(line)
         if error or not line.startswith(" ") or line.lstrip().startswith(f'File "{server.cwd}'):

@@ -30,7 +30,6 @@ tests = [                                                        # the oldest ve
     "websockets>=17.4",
 ]
 servers = [                                                      # the other servers the watcher is tested on
-    "granian>=2.8.10",
     "httptools>=0.9.0",
     "hypercorn>=0.18.0",
     "uvloop>=0.24.0",
