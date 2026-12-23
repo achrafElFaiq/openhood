@@ -33,6 +33,8 @@ See `AGENTS.md`: how OpenHood works, and which file to open for each kind of cha
 
 The CI (`.github/workflows/tests.yml`) runs the tests of part 1, setup and reading the app, on each pull request. A pull request is merged when they pass. The other tests are not in the CI yet: `tests/README.md` says how to run them.
 
+OpenHood supports FastAPI from the version in `pyproject.toml`. The CI tests that version on each pull request, and the newest one every night. To move to a newer version, change it in `pyproject.toml`, `tests/part_1/requirements.txt`, `README.md` and `documentation/index.md`.
+
 What each set covers: `tests/README.md`.
 
 ## Release

@@ -71,23 +71,6 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/browser/node_modules
           PYTHON: python
 
-  part-1-older-fastapi:
-    name: "Part 1: projects (FastAPI ${{ matrix.fastapi }})"
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        fastapi: ["0.115.14", "0.128.8", "0.136.3", "0.156.8"]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install . fastapi==${{ matrix.fastapi }} uvicorn httpx python-multipart websockets
-      - run: python tests/part_1/run_projects.py
-
   part-1-newest-fastapi:
     name: "Part 1: projects (newest FastAPI)"
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
