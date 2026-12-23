@@ -54,14 +54,30 @@ Two more run when what they test changes: `Read 88 projects on every FastAPI ver
 
 The other tests are not in the CI yet: `tests/README.md` says how to run them.
 
-OpenHood supports FastAPI from the version in `pyproject.toml`. When it changes, change it in `projects.yml`, `setup.yml`, `README.md` and `documentation/index.md` too: `.github/workflows/fastapi-versions.yml` then tests every version since. A project that uses something newer says so with `needs_fastapi` in its `expected.json`, and is skipped before that version.
+### A test stays right when Python or a library changes
+
+- An expected answer holds only what the project of the test decides: its routes, its names, its files.
+- A text that belongs to Python or a library is read during the test. In `expected.json`, `{"from": "documentation"}` means "what the app itself documents".
+- OpenHood saves runs in the background. A test waits for the run it needs with the functions of `tests/conftest.py`, never with the first answer.
 
 What each set covers: `tests/README.md`.
+
+## Versions
+
+| | Rule | Where |
+|---|---|---|
+| What users need | a minimum, no maximum | `pyproject.toml` |
+| What the tests use | the exact version of every package | `uv.lock` |
+| The minimum works | `Oldest FastAPI` installs the lowest versions `pyproject.toml` allows | `projects.yml`, `setup.yml` |
+| A new release breaks nothing | `Newest FastAPI`, on each pull request and every night | `projects.yml`, `setup.yml` |
+| The exact versions move forward | Dependabot opens a pull request, merged when the tests pass | `.github/dependabot.yml` |
+
+- The minimum goes up only when OpenHood needs it. Change it in `pyproject.toml`, run `uv lock`, and update the text of `README.md` and `documentation/index.md`: `fastapi-versions.yml` then tests every version since.
+- A project that uses something newer than the minimum says so with `needs_fastapi` in its `expected.json`, and is skipped before that version.
+- OpenHood's own version: fixes only, 0.3.0 → 0.3.1. Something new, changed or removed, or a higher minimum, 0.3 → 0.4, with a line in the release notes.
 
 ## Release
 
 1. Every issue of the milestone is closed, and the tests pass.
-2. The version changes in `pyproject.toml`, and `documentation/about/changelog.md` lists what changed.
+2. The version changes in `pyproject.toml` (then `uv lock`), and `documentation/about/changelog.md` lists what changed.
 3. The maintainer merges the branch of the version into `master`, which also publishes the documentation, then tags the commit (`v0.3.0`) and publishes it on PyPI.
-
-Removing or changing something users rely on needs a new minor version (0.2 → 0.3) and a line in the release notes.

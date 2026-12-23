@@ -21,6 +21,15 @@ classifiers = [
     "Topic :: System :: Monitoring",
 ]
 
+[dependency-groups]
+tests = [                                                        # the oldest versions the tests work with; uv.lock has the exact ones
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
+    "websockets>=17.4",
+]
+
 [project.urls]
 Repository = "https://github.com/achrafElFaiq/openhood"
 Issues = "https://github.com/achrafElFaiq/openhood/issues"
