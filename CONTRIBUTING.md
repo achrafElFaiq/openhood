@@ -40,19 +40,21 @@ See `AGENTS.md`: how OpenHood works, and which file to open for each kind of cha
 
 ## Tests
 
-The CI (`.github/workflows/tests.yml`) runs on each pull request and every night:
+GitHub runs these on each pull request and every night:
 
-| Check | What it runs |
-|---|---|
-| Python 3.12 to 3.15, Mac | setup and reading the app: 88 projects with known answers, and the setup tests |
-| Minimum Versions | the same, on the oldest supported FastAPI |
-| Newest Versions | the same, on the newest FastAPI |
-| Pages in a browser | what the dashboard shows for 14 projects |
-| `check` | green when all of them are: a merge requires it |
+| Workflow | What it tests | File |
+|---|---|---|
+| Read 88 FastAPI projects | OpenHood reads each app as its `expected.json` says, and changes nothing in it | `projects.yml` |
+| Setup of openhood(app) | the call, start and stop, difficult apps, the dashboard's answers | `setup.yml` |
+| Dashboard pages in a browser | what the pages show for 14 projects | `pages.yml` |
+
+The first two run on Linux with Python 3.12 to 3.15, on Mac, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green` and `Pages: 14 projects in a browser`.
+
+Two more run when what they test changes: `Read 88 projects on every FastAPI version` with `pyproject.toml`, and `Security of the workflows` with `.github/`.
 
 The other tests are not in the CI yet: `tests/README.md` says how to run them.
 
-OpenHood supports FastAPI from the version in `pyproject.toml`. When it changes, change it in `tests.yml`, `README.md` and `documentation/index.md` too: `.github/workflows/fastapi-versions.yml` then tests every version since. A project that uses something newer says so with `needs_fastapi` in its `expected.json`, and is skipped before that version.
+OpenHood supports FastAPI from the version in `pyproject.toml`. When it changes, change it in `projects.yml`, `setup.yml`, `README.md` and `documentation/index.md` too: `.github/workflows/fastapi-versions.yml` then tests every version since. A project that uses something newer says so with `needs_fastapi` in its `expected.json`, and is skipped before that version.
 
 What each set covers: `tests/README.md`.
 

@@ -1,4 +1,5 @@
-name: workflow security
+name: Security of the workflows
+run-name: "Security of the workflows · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
 
 on:
   pull_request:

@@ -1,4 +1,5 @@
-name: docs
+name: Publish the documentation
+run-name: Publish the documentation
 
 on:
   push:
