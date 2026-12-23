@@ -387,7 +387,7 @@ openhood(app, port=PORT)
     ("return {'x': object()}", ""),
     ("return None", ""),
     pytest.param(None, "JsonSchema", marks=pytest.mark.skipif(
-        fastapi.__version__.startswith("0.136."), reason="this FastAPI makes the document all the same")),
+        int(fastapi.__version__.split(".")[1]) < 155, reason="FastAPI makes the document all the same before 0.155")),
 ], ids=["html", "lines", "long", "no message", "message raises", "not json", "nothing", "real"])
 def test_reason_when_openapi_fails(start, failure, reason):
     """Lose the reason, the routes or the runs when the OpenAPI document cannot be made."""

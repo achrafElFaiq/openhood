@@ -1,6 +1,5 @@
 {
   "title": "City with every kind of mounted app",
-  "needs_fastapi": "0.138.0",
   "category": "routes",
   "covers": [
     "FastAPI in FastAPI in FastAPI",

@@ -27,7 +27,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         fastapi: ["0.168.4"]
         include:
-          - {os: ubuntu-latest, fastapi: "0.136.3"}      # the oldest supported
+          - {os: ubuntu-latest, fastapi: "0.143.5"}      # the oldest supported
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,7 +48,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         fastapi: ["0.168.4"]
         include:
-          - {os: ubuntu-latest, fastapi: "0.136.3"}      # the oldest supported
+          - {os: ubuntu-latest, fastapi: "0.143.5"}      # the oldest supported
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

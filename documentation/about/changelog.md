@@ -6,7 +6,7 @@ The changes in each version of OpenHood.
 
 Not released yet.
 
-- Requires FastAPI 0.136.3 or later. `pip` updates an older one when it installs OpenHood.
+- Requires FastAPI 0.143.5 or later. `pip` updates an older one when it installs OpenHood.
 - Removed: `OPENHOOD=0` and `OPENHOOD=1` in the environment. **If you use `OPENHOOD=0` on a server, OpenHood starts there after the upgrade**: call it from your own settings, `if settings.debug: openhood(app)`.
 - Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`.
 - Removed: `openhood(app, save=False)`. To keep no run after a restart, set `OPENHOOD_DATA` to a temporary folder.
