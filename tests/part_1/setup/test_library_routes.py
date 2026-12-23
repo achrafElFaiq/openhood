@@ -10,6 +10,7 @@ import os
 import urllib.parse
 
 import httpx
+import fastapi
 import pytest
 from websockets.sync.client import connect
 
@@ -385,7 +386,8 @@ openhood(app, port=PORT)
     ("raise Mute()", "Mute"),
     ("return {'x': object()}", ""),
     ("return None", ""),
-    (None, "JsonSchema"),
+    pytest.param(None, "JsonSchema", marks=pytest.mark.skipif(
+        fastapi.__version__.startswith("0.136."), reason="this FastAPI makes the document all the same")),
 ], ids=["html", "lines", "long", "no message", "message raises", "not json", "nothing", "real"])
 def test_reason_when_openapi_fails(start, failure, reason):
     """Lose the reason, the routes or the runs when the OpenAPI document cannot be made."""

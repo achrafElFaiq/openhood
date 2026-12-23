@@ -57,6 +57,7 @@ A function is written `path/from/project/root.py:qualified.name`: `Class.method`
 |---|---|
 | `outcome` | `ok`; `no_app` (no FastAPI app in the project's own code; an app that exists only in test files does not count); `no_routes` (an app without any route) |
 | `apps` | `module:variable`, or `module:factory()` when nothing holds the app at module level. A sub-application mounted in another app is not listed |
+| `needs_fastapi` | the first version of FastAPI the project works on as described; skipped before it |
 | `env` | environment variables needed to import the project |
 | `not_installed` | top-level packages the checker must replace by a stand-in because they are not installed |
 | `routes` | every route served by the apps, with its full path, one entry per method. When several apps serve the same method and path, each of these entries also has `"app"`, one of `apps`. FastAPI's own `/docs`, `/redoc`, `/openapi.json` and static files are left out. `WEBSOCKET` is the method of a websocket. `handler` is `null` when it is not a project function |

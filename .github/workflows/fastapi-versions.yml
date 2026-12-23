@@ -1,0 +1,31 @@
+name: fastapi versions
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [pyproject.toml, .github/workflows/fastapi-versions.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  part-1-projects:
+    name: "FastAPI ${{ matrix.fastapi }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        fastapi: [
+          "0.136.3", "0.137.0", "0.137.1", "0.137.2", "0.138.2", "0.139.2", "0.140.9",
+          "0.141.1", "0.142.4", "0.143.5", "0.144.0", "0.145.0", "0.146.0", "0.147.0",
+          "0.148.0", "0.149.0", "0.150.0", "0.151.0", "0.152.0", "0.153.0", "0.154.0",
+          "0.155.0", "0.156.8", "0.157.0", "0.158.2", "0.159.1", "0.160.0", "0.161.1",
+          "0.162.7", "0.163.2", "0.164.0", "0.165.2", "0.166.0", "0.167.0", "0.168.4"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install . fastapi==${{ matrix.fastapi }} uvicorn httpx python-multipart websockets
+      - run: python tests/part_1/run_projects.py

@@ -23,6 +23,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import fastapi
 import httpx
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +52,16 @@ def free_port():
             if port not in _ports:
                 _ports.add(port)
                 return port
+
+
+def numbers(version):
+    return [int(n) for n in re.findall(r"\d+", version)[:3]]
+
+
+def too_old_for(source):
+    """The version of FastAPI a project needs, when the installed one is older."""
+    needed = json.loads((source / "expected.json").read_text("utf-8")).get("needs_fastapi")
+    return needed if needed and numbers(fastapi.__version__) < numbers(needed) else None
 
 
 # ---------------------------------------------------------------- one server
@@ -477,6 +488,12 @@ def main():
     if options.names:
         sources = [s for s in sources if s.name in options.names]
 
+    print(f"FastAPI {fastapi.__version__}")
+    skipped = [s for s in sources if too_old_for(s)]
+    for source in skipped:
+        print(f"skip  {source.name}: needs FastAPI {too_old_for(source)}")
+    sources = [s for s in sources if s not in skipped]
+
     wrong, total, started = 0, 0, time.monotonic()
     with tempfile.TemporaryDirectory(prefix="read-", ignore_cleanup_errors=True) as temp, ThreadPoolExecutor(options.jobs) as pool:
         for source, (found, routes) in zip(sources, pool.map(lambda source: Project(source, temp).run(), sources)):
@@ -486,7 +503,7 @@ def main():
             wrong += bool(found)
             total += routes
             sys.stdout.flush()
-    print(f"{len(sources) - wrong} of {len(sources)} projects read correctly, {total} routes, {time.monotonic() - started:.0f} s")
+    print(f"{len(sources) - wrong} of {len(sources)} projects read correctly, {len(skipped)} skipped, {total} routes, {time.monotonic() - started:.0f} s")
     sys.exit(1 if wrong else 0)
 
 

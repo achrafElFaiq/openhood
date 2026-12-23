@@ -1,5 +1,6 @@
 {
   "title": "Photo albums with forms and files",
+  "needs_fastapi": "0.158.1",
   "category": "parameters",
   "covers": [
     "file next to form fields",

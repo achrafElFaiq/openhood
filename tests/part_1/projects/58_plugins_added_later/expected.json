@@ -1,5 +1,6 @@
 {
   "title": "Notebook whose plugins add and remove routes while it runs",
+  "needs_fastapi": "0.137.0",
   "category": "setup",
   "covers": [
     "startup event adding a route",

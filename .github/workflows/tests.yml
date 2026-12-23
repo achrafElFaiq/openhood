@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   part-1-projects:
-    name: "Part 1: projects (${{ matrix.os }})"
+    name: "Part 1: projects (${{ matrix.os }}, FastAPI ${{ matrix.fastapi }})"
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -25,16 +25,20 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        fastapi: ["0.168.4"]
+        include:
+          - {os: ubuntu-latest, fastapi: "0.136.3"}      # the oldest supported
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install . -r tests/part_1/requirements.txt
+      - run: pip install fastapi==${{ matrix.fastapi }}
       - run: python tests/part_1/run_projects.py
 
   part-1-setup:
-    name: "Part 1: setup (${{ matrix.os }})"
+    name: "Part 1: setup (${{ matrix.os }}, FastAPI ${{ matrix.fastapi }})"
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -42,12 +46,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        fastapi: ["0.168.4"]
+        include:
+          - {os: ubuntu-latest, fastapi: "0.136.3"}      # the oldest supported
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install . -r tests/part_1/requirements.txt
+      - run: pip install fastapi==${{ matrix.fastapi }}
       - run: pytest tests/part_1/setup
 
   part-1-pages:

@@ -399,10 +399,10 @@ def test_no_other_process_is_started(spied, tmp_path):
 
 # --- 3. what is installed --------------------------------------------------------------------------------------------
 
-def test_openhood_asks_for_no_package_and_has_no_command(python, tmp_path):
+def test_openhood_asks_for_fastapi_only_and_has_no_command(python, tmp_path):
     """Tries to find a dependency, a command or a runnable package left behind."""
     needs = [r for r in importlib.metadata.requires("openhood") or [] if "extra ==" not in r]
-    assert needs == []
+    assert len(needs) == 1 and re.match(r"fastapi[^a-z-]", needs[0]), needs
     assert [e for e in importlib.metadata.distribution("openhood").entry_points if e.group == "console_scripts"] == []
     assert not list((tmp_path / sys.executable).parent.glob("openhood*"))
     ended = python(tmp_path, "-m", "openhood", ".")
