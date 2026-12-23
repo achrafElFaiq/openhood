@@ -343,7 +343,7 @@ const API = {
     return { id: `route:${i}`, method: r.method, full_path: r.path, file: r.file, line: r.line, fn: r.function,
       docs: { summary: r.summary || "", description: r.description || "", tags: r.tags, deprecated: r.deprecated, in_schema: r.in_schema, extra: r.openapi_extra,
         parameters: r.parameters.filter((p) => p.in !== "body"), any_body: !r.parameters_known,
-        body: body.length ? { media_type: (body.find((p) => /multipart/.test(p.media_type)) || body[0]).media_type } : null } };
+        body: body.length ? { required: body.some((p) => p.required), media_type: (body.find((p) => /multipart/.test(p.media_type)) || body[0]).media_type } : null } };
   }),
 };
 for (const r of API.routes) N[r.id] = { id: r.id, kind: "run", entry: true, name: `${r.method} ${r.full_path}`, file: r.file, line: r.line };
@@ -559,7 +559,7 @@ function requestOf(r) {
   if (!op) {
     for (const [, name] of r.full_path.matchAll(/{(\w+)(?::\w+)?}/g)) fields.push({ in: "path", name, required: true, schema: {} });
     for (const f of r.docs.parameters) if (f.in !== "path") fields.push({ in: f.in, name: f.name, required: f.required, schema: {} });
-    if (r.docs.body) fields.push({ in: "body", name: "body", media: r.docs.body.media_type, schema: {}, value: "" });
+    if (r.docs.body) fields.push({ in: "body", name: "body", required: r.docs.body.required, media: r.docs.body.media_type, schema: {}, value: "" });
     else if (r.docs.any_body && /POST|PUT|PATCH/.test(r.method)) fields.push({ in: "body", name: "body", media: "text/plain", any: true, schema: {}, value: "" });
     return fields;
   }

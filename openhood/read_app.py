@@ -4,10 +4,11 @@ import functools
 import inspect
 import json
 import types
+import typing
 
 import fastapi.routing
 from fastapi.encoders import jsonable_encoder
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel
 from starlette.routing import WebSocketRoute
 
 
@@ -28,7 +29,8 @@ def read_app(app, project_files):
 
 def read_openapi(app):
     """The OpenAPI document of the app, or why it cannot be made."""
-    kept = app.openapi_schema
+    # the app keeps the first document it makes, and which routes it was made for: ours must leave no trace
+    kept = {name: value for name, value in vars(app).items() if "openapi" in name}
     try:
         openapi = app.openapi()
         if not isinstance(openapi, dict):
@@ -37,7 +39,7 @@ def read_openapi(app):
     except (Exception, SystemExit) as error:
         return {}, reason_of(error)
     finally:
-        app.openapi_schema = kept  # the app keeps the first document it makes: ours must not be that one
+        vars(app).update(kept)
 
 
 # ------------------------------------------------------------------ routes
@@ -53,7 +55,7 @@ def read_routes(app, project_files):
                 "file": project_files[file] or library_of(route.endpoint, file),
                 "line": line,
                 "summary": getattr(route, "summary", None),
-                "description": getattr(route, "description", None),
+                "description": getattr(route, "description", None) or docstring_of(route.endpoint),
                 "tags": [to_json(tag) for tag in getattr(route, "tags", None) or []],
                 "deprecated": getattr(route, "deprecated", None),
                 "in_schema": getattr(route, "include_in_schema", True),
@@ -134,6 +136,14 @@ def function_of(endpoint):
     return inspect.unwrap(endpoint)
 
 
+def docstring_of(endpoint):
+    """For the routes whose docstring FastAPI does not read: WebSockets, and those made with Starlette."""
+    try:
+        return inspect.cleandoc(function_of(endpoint).__doc__ or "")
+    except Exception:  # an object that raises when it is looked at, or a mock
+        return ""
+
+
 def place_of(endpoint):
     """(file, line, name) of a route's function, also behind a decorator, a partial or an object that can be called."""
     try:
@@ -185,15 +195,31 @@ def read_parameters(dependant):
 def names_in(field, place):
     """[(name in the request, information)]: one, or one per field when a model holds all the parameters."""
     info = field.field_info
-    is_model = inspect.isclass(info.annotation) and issubclass(info.annotation, BaseModel)
-    if not is_model or (place == "body" and "form" not in info.media_type):
-        return [(field.alias, info)]
+    model = model_in(info.annotation)
+    if not model or (place == "body" and "form" not in info.media_type):
+        return [(alias_of(info) or field.alias, info)]
     names = []
-    for name, inner in info.annotation.model_fields.items():
-        if place == "header" and not inner.alias:
+    for name, inner in model.model_fields.items():
+        if place == "header":
             name = name.replace("_", "-")
-        names.append((inner.alias or name, inner))
+        names.append((alias_of(inner) or name, inner))
     return names
+
+
+def model_in(annotation):
+    """The Pydantic model of `Page` or `Page | None`."""
+    kinds = [kind for kind in typing.get_args(annotation) if kind is not types.NoneType] or [annotation]
+    if typing.get_origin(annotation) not in (None, typing.Union, types.UnionType) or len(kinds) > 1:
+        return None
+    return kinds[0] if inspect.isclass(kinds[0]) and issubclass(kinds[0], BaseModel) else None
+
+
+def alias_of(info):
+    """The name a request uses, when it is not the name of the argument."""
+    alias = info.validation_alias
+    if isinstance(alias, AliasChoices):
+        alias = alias.choices[0]
+    return alias if isinstance(alias, str) else info.alias
 
 
 def default_of(info):
@@ -204,8 +230,19 @@ def default_of(info):
 
 
 def type_name(annotation):
-    """int -> "int", list[int] | None -> "list[int] | None"."""
-    return annotation.__name__ if inspect.isclass(annotation) else to_text(annotation).replace("typing.", "")
+    """int -> "int", list[shop.models.Line] | None -> "list[Line] | None"."""
+    origin, inside = typing.get_origin(annotation), typing.get_args(annotation)
+    if annotation is types.NoneType:
+        return "None"
+    if origin in (typing.Union, types.UnionType):
+        return " | ".join(type_name(kind) for kind in inside)
+    if origin is typing.Annotated:
+        return type_name(inside[0])
+    if inspect.isclass(origin) and inside:
+        return f"{origin.__name__}[{', '.join(type_name(kind) for kind in inside)}]"
+    if inspect.isclass(annotation) or isinstance(annotation, (typing.NewType, typing.TypeAliasType)):
+        return annotation.__name__
+    return "..." if annotation is ... else to_text(annotation).replace("typing.", "")
 
 
 # ------------------------------------------------------------------ values an author can put anywhere
