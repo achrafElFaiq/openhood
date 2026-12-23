@@ -125,10 +125,10 @@ class Server:
         address = address or self.dashboards()[0]
         return wait_for(lambda: self._ask(address, "/api/runs"), "GET /api/runs to answer 200", limit=6).json()
 
-    def paths(self, count):
+    def paths(self, count, address=None):
         """The paths of the saved runs, once there are at least `count`."""
         def enough():
-            runs = self.saved()["runs"]
+            runs = self.saved(address)["runs"]
             return [run["path"] for run in runs] if len(runs) >= count else None
         return wait_for(enough, f"{count} saved run(s)", limit=6)
 
@@ -136,10 +136,17 @@ class Server:
         """The functions recorded for one request to `path`, made now."""
         self.ready()
         assert self.get(path).status_code == 200
-        run = wait_for(lambda: next((r for r in self.saved()["runs"] if r["path"] == path), None),
-                       f"the run of {path}", limit=6)
-        answer = self._ask(self.dashboards()[0], f"/api/saved?id={run['id']}")
-        return {call["qualname"] for call in answer.json()["calls"]}
+        return self.functions_of(path)
+
+    def functions_of(self, path):
+        """The functions recorded for the last request to `path`, once a dashboard shows it."""
+        def shown():
+            for address in self.dashboards():
+                for run in self.saved(address)["runs"]:
+                    if run["path"] == path:
+                        return address, run["id"]
+        address, run = wait_for(shown, f"the run of {path}", limit=6)
+        return {call["qualname"] for call in self._ask(address, f"/api/saved?id={run}").json()["calls"]}
 
     def saved_or_explained(self, path):
         """True when the run of `path` is saved, or when the dashboard says why it is not."""

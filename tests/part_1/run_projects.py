@@ -214,12 +214,24 @@ def differences_of_app(expected, got):
     return found
 
 
+def operation_of(route, document):
+    """What a FastAPI document says of a route; None when it is not in it."""
+    path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route["path"])
+    return document.get("paths", {}).get(path, {}).get(route["method"].lower())
+
+
+def fill_from_documentation(app, document):
+    """A text that belongs to Python or a library, not to the project: the right one is what the app itself documents."""
+    for route in app["routes"]:
+        if route.get("description") == {"from": "documentation"}:
+            route["description"] = operation_of(route, document)["description"]
+
+
 def differences_with_fastapi(app, document):
     """The labels themselves, checked with the document FastAPI makes without openhood."""
     found, seen = [], Counter((r["method"], r["path"]) for r in app["routes"])
     for route in app["routes"]:
-        path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route["path"])
-        operation = document.get("paths", {}).get(path, {}).get(route["method"].lower())
+        operation = operation_of(route, document)
         if operation is None or seen[route["method"], route["path"]] > 1:
             continue
         where = f"LABEL {route['method']} {route['path']}"
@@ -235,7 +247,7 @@ def differences_with_fastapi(app, document):
                  ("body required", any(p["required"] for p in body), content.get("required", False))]
         if route["summary"]:
             pairs.append(("summary", route["summary"], operation["summary"]))
-        if isinstance(route["description"], str) and "partial(" not in operation.get("description", ""):
+        if isinstance(route["description"], str):
             pairs.append(("description", route["description"], operation.get("description", "")))
         found += [f"{where} {name}: label {a}, FastAPI {b}" for name, a, b in pairs if a != b]
     return found
@@ -411,6 +423,7 @@ class Project:
                 self.placed |= {(r["method"], r["path"]) for r in app["routes"]}
             routes += len(app["routes"])
             if not self.outside and one["documents"][0] and one["documents"][0][0] == 200 and not any("legacy/{anything}" in p for p in one["documents"][0][1]["paths"]):
+                fill_from_documentation(app, one["documents"][0][1])
                 found += differences_with_fastapi(app, one["documents"][0][1])
             for moment, (a, b) in enumerate(zip(one["documents"], two["documents"])):
                 if a != b:

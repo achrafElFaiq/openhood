@@ -198,14 +198,8 @@ def where():
     assert server.get("/double/4").json() == {"value": 8}
     assert httpx.get(f"http://127.0.0.1:{second}/double/5", trust_env=False).json() == {"value": 10}
 
-    seen = {}
-    for address in server.dashboards(2):
-        for path in ("/double/4", "/double/5"):
-            for run in server.saved(address)["runs"]:
-                if run["path"] == path:
-                    calls = httpx.get(f"{address}/api/saved?id={run['id']}", trust_env=False).json()["calls"]
-                    seen[path] = {call["qualname"] for call in calls}
-    assert seen == {"/double/4": {"double", "help_one"}, "/double/5": {"double", "help_two"}}
+    assert server.functions_of("/double/4") == {"double", "help_one"}
+    assert server.functions_of("/double/5") == {"double", "help_two"}
 
 
 # ---------------------------------------------------------------- the same answers

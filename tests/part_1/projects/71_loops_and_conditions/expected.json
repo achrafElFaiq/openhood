@@ -66,7 +66,7 @@
           "file": "sensors/kinds.py",
           "line": 10,
           "summary": null,
-          "description": "partial(func, *args, **keywords) - new function with partial application\nof the given arguments and keywords.",
+          "description": {"from": "documentation"},
           "tags": [
             "wind"
           ],
@@ -126,7 +126,7 @@
           "file": "sensors/kinds.py",
           "line": 10,
           "summary": null,
-          "description": "partial(func, *args, **keywords) - new function with partial application\nof the given arguments and keywords.",
+          "description": {"from": "documentation"},
           "tags": [
             "rain"
           ],
