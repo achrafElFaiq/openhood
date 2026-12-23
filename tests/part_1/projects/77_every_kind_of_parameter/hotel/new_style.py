@@ -1,10 +1,9 @@
-import random
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, Header, Path, Query
 from pydantic import AfterValidator
 
-from hotel.kinds import Board, Decimal, GuestId, RoomNumber, datetime, time, timedelta
+from hotel.kinds import Decimal, GuestId, RoomNumber, datetime, time, timedelta
 
 router = APIRouter(prefix="/new", tags=["new"])
 Limit = Annotated[int, Query(le=100, description="How many")]
@@ -37,8 +36,3 @@ def room(
     visit: Annotated[int, Cookie()] = 0,
 ):
     return room
-
-
-@router.get("/random")
-def lucky(seed: int = Query(default_factory=lambda: random.randint(0, 9)), boards: list[Board] = Query(default=[Board.none])):
-    return seed

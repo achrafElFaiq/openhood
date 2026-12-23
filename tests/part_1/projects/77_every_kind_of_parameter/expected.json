@@ -211,7 +211,7 @@
           "path": "/new/rooms/{room}/{floor}",
           "function": "room",
           "file": "hotel/new_style.py",
-          "line": 17,
+          "line": 16,
           "summary": null,
           "description": "",
           "tags": [
@@ -381,40 +381,6 @@
               "type": "int",
               "required": false,
               "default": "0",
-              "media_type": null
-            }
-          ],
-          "parameters_known": true
-        },
-        {
-          "method": "GET",
-          "path": "/new/random",
-          "function": "lucky",
-          "file": "hotel/new_style.py",
-          "line": 42,
-          "summary": null,
-          "description": "",
-          "tags": [
-            "new"
-          ],
-          "deprecated": false,
-          "in_schema": true,
-          "openapi_extra": null,
-          "parameters": [
-            {
-              "in": "query",
-              "name": "seed",
-              "type": "int",
-              "required": false,
-              "default": null,
-              "media_type": null
-            },
-            {
-              "in": "query",
-              "name": "boards",
-              "type": "list[Board]",
-              "required": false,
-              "default": "[<Board.none: 'none'>]",
               "media_type": null
             }
           ],

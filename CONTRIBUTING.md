@@ -58,6 +58,7 @@ The other tests are not in the CI yet: `tests/README.md` says how to run them.
 
 - An expected answer holds only what the project of the test decides: its routes, its names, its files.
 - A text that belongs to Python or a library is read during the test. In `expected.json`, `{"from": "documentation"}` means "what the app itself documents".
+- Nothing in a test depends on luck: no random value, no current time.
 - OpenHood saves runs in the background. A test waits for the run it needs with the functions of `tests/conftest.py`, never with the first answer.
 
 What each set covers: `tests/README.md`.

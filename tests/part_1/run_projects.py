@@ -338,14 +338,13 @@ class Project:
         return response.status_code, response.json() if response.status_code == 200 else response.text
 
     def simple_answers(self, server, app):
-        """The answers of the GET routes that need nothing, twice: those that change by themselves are left out."""
+        """The answers of the GET routes that need nothing. A project never answers with a random value or the time."""
         if self.outside:
             return {}
         answers = {}
         for path in [r["path"] for r in app["routes"] if r["method"] == "GET" and "{" not in r["path"]
                      and not any(p["required"] for p in r["parameters"])] + ["/no/such/address"]:
-            one, two = (answer_of(self.url(server, app) + path) for _ in range(2))
-            answers[path] = one if one == two else "changes"
+            answers[path] = answer_of(self.url(server, app) + path)
         return answers
 
     def observe(self, group, server, pages):
@@ -431,7 +430,7 @@ class Project:
                         f"after {' '.join(app['then'][moment - 2]['request'])}, page opened"
                     found.append(f"the app's own documentation, without openhood / with it, {when}: status {a[0]} / {b[0]}" + "; ".join(inside(a[1], b[1])[:5]))
             for path, answer in one["answers"].items():
-                if "changes" not in (answer, two["answers"][path]) and answer != two["answers"][path]:
+                if answer != two["answers"][path]:
                     found.append(f"GET {path} answers differently: without {str(answer)[:200]}, with {str(two['answers'][path])[:200]}")
             for step, read in enumerate(two["read"]):
                 where = f"after {' '.join(app['then'][step - 1]['request'])}: " if step else ""
