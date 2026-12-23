@@ -9,6 +9,7 @@ import time
 
 import httpx
 import pytest
+from ports import free_port
 
 collect_ignore_glob = ["part_1/projects/*"]  # the projects have tests of their own
 PRINTED = re.compile(r"^\[openhood\] (http://\S+)", re.M)
@@ -28,12 +29,6 @@ def double(n: int):
 
 openhood(app, port=PORT)
 """
-
-
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def is_open(port):

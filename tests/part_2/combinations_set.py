@@ -32,13 +32,16 @@ KINDS = {
 }
 ENDINGS = ["ok", "error", "own-error", "crash", "redirect", "empty", "stream", "stream-crash", "background", "refused", "stopped", "changed", "invalid"]
 SOCKET_ENDINGS = ["echo", "close", "refuse", "crash-before", "crash-after", "stopped"]
+# When the server closes with a part of this body unread, TCP throws away what the visitor has not read yet, or not:
+# after a crash in the middle of an answer, the request must be listed but what the visitor saw is not compared.
+BIG = b"0123456789" * 20_000
 BODIES = {
     "none": ({}, None),
     "json": ({"Content-Type": "application/json"}, b'{"a": 1}'),
     "form": ({"Content-Type": "application/x-www-form-urlencoded"}, b"a=1&b=2"),
     "files": ({"Content-Type": "multipart/form-data; boundary=b"}, b'--b\r\nContent-Disposition: form-data; name="f"; filename="f"\r\n\r\nx\r\n--b--\r\n'),
     "pieces": ({}, [b"one", b"two"]),
-    "big": ({}, b"0123456789" * 20_000),
+    "big": ({}, BIG),
 }
 SENDS = [("POST", body) for body in BODIES] + [
     ("GET", "none"), ("HEAD", "none"), ("OPTIONS", "none"), ("DELETE", "none"), ("DELETE", "json"), ("PUT", "json"), ("PUT", "pieces"), ("PATCH", "form"),
@@ -81,7 +84,8 @@ class Visitor:
             answer = client.websocket(self.port, target, messages, "wait", headers)
         else:
             answer = client.send(self.port, method, target, headers, body)
-        self.answers.append((f"{method} {target}", answer))
+        seen = client.Answer(None, end="depends on the moment") if "/stream-crash/" in target and body == BIG else answer
+        self.answers.append((f"{method} {target}", seen))
         self.expected.append(Entry(method, target.partition("?")[0], route, servers.status_to_list(self.kind, method, answer.status)))
 
     def call_everything(self):

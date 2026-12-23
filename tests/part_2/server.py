@@ -16,6 +16,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parent))
+from ports import free_port  # noqa: E402
+
 HELPERS = HERE / "helpers"
 WITHOUT_OPENHOOD = HERE.parent / "part_1" / "support" / "without"
 LIMIT = 30  # seconds: the longest wait for anything; reaching it is a failure
@@ -42,12 +45,6 @@ def status_to_list(kind, method, received):
 def missing_modules(kind):
     """The modules this kind of server needs and that are not installed."""
     return [name for name in NEEDS[kind] if importlib.util.find_spec(name) is None]
-
-
-def free_port():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
 
 
 def server_command(kind, target, port, workers=1, root_path="", factory=False):
