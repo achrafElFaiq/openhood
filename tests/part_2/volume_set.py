@@ -164,8 +164,11 @@ def restart(kind, workers, how, count):
     """Stop right after the last answer, start again twice: everything is there once, and the list goes on."""
     at_the_end = count + 1
     env = {"CALL_AT_THE_END": str(at_the_end)} if workers == 1 else {}
+    killed_workers = workers > 1 and kind in servers.KILLS_ITS_WORKERS
     with start(kind, workers, **env) as server:
         problems = wrong_answers(send_all(server.port, count, 10), count)
+        if killed_workers:
+            servers.wait_until(lambda: len(server.read_list()) >= count, WAIT_FOR_LIST)
         if not server.stop(how):
             problems.append("the server did not stop by itself")
         lines = [expected_line(n) for n in range(1, count + 1 + len(env))]
@@ -173,6 +176,8 @@ def restart(kind, workers, how, count):
         server.start()
         problems += [f"[after a restart] {p}" for p in differences(lines, entries(server.read_list()))]
         send_all(server.port, 50, 5, first=1001)
+        if killed_workers:
+            servers.wait_until(lambda: len(server.read_list()) >= count + 50, WAIT_FOR_LIST)
         server.stop(how)
         server.start()
         lines += [expected_line(n) for n in range(1001, 1051)]

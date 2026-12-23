@@ -23,7 +23,7 @@
     {"send": "GET /seen/9", "route": "/seen/{n}"},
     {"send": "WS /live-crash/10", "route": "/live-crash/{n}", "leave": "wait"},
     {"send": "GET /seen/10", "route": "/seen/{n}"},
-    {"send": "WS /live-crash-before/11", "route": "/live-crash-before/{n}"},
+    {"send": "WS /live-crash-before/11", "route": "/live-crash-before/{n}", "status": 500},
     {"send": "GET /seen/11", "route": "/seen/{n}"},
     {"send": "WS /live-never/12", "route": "/live-never/{n}", "headers": {"x-stop": "cancel task"}},
     {"send": "GET /seen/12", "route": "/seen/{n}"},

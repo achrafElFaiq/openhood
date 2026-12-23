@@ -18,6 +18,7 @@ from requests_for_routes import Document, decoded, fill_path, requests_of, route
 ROOT = Path(__file__).resolve().parent.parent / "part_1"
 PROJECTS = ROOT / "projects"
 SUPPORT = ROOT / "support"
+ONLY_SENDS = {"19_routes_without_decorators": "/api/live/{sensor}"}  # a WebSocket route that sends for ever and never listens
 HOSTS = {"74_hosts": {"/feeds/{feed}": "partners.press.example"}}  # routes of one host, which expected.json does not say
 NOT_LISTED = {  # static files and plain ASGI functions, which expected.json does not say
     "15_mounted_apps": ["/static/none.txt"],
@@ -50,24 +51,25 @@ def run(name, kind="uvicorn"):
         return 0, check_refusal(name, kind), None
     if not skipped and name.startswith("55_") and not kind.startswith("uvicorn"):
         skipped = "the project starts uvicorn itself"
+    if not skipped and name.startswith("52_") and kind == "granian":
+        skipped = "granian gives another name to a module whose folder is in a package: the app cannot start"
     if skipped:
         return 0, [], skipped
     with tempfile.TemporaryDirectory(prefix="part2_project_") as folder:
         copy = Path(folder, name)  # projects write files next to their code
         shutil.copytree(PROJECTS / name, copy)
-        if "start" in str(expected["apps"][0]):
-            return run_new_project(name, expected, copy, kind)
-        return run_old_project(name, expected, copy, kind)
+        check = run_new_project if "start" in str(expected["apps"][0]) else run_old_project
+        sent, problems, skipped = check(name, expected, copy, kind)
+    if kind in servers.HIDES_WHO_LEFT and name in ONLY_SENDS:  # these requests never end: they cannot be listed
+        problems = [p for p in problems if not (p.startswith("MISSING") and f"route={ONLY_SENDS[name]} " in p)]
+    return sent, problems, skipped
 
 
 def check_refusal(name, kind):
     """The project is wrong on purpose: openhood(app) must refuse it aloud, there is nothing to list."""
     make = lambda port: servers.server_command(kind, "main:app", port)  # noqa: E731
-    try:
-        with servers.Server(make, PROJECTS / name):
-            return ["the app started, although its call of openhood is wrong"]
-    except RuntimeError as refused:
-        return [] if "openhood(app" in str(refused) else [str(refused)]
+    error = servers.error_at_the_start(servers.Server(make, PROJECTS / name))
+    return [] if "openhood(app" in error else [f"openhood(app) did not refuse this call | the server says: {error}"]
 
 
 def run_old_project(name, expected, folder, kind):
@@ -81,7 +83,7 @@ def run_old_project(name, expected, folder, kind):
         paths = [folder / p for p in env.pop("PYTHONPATH", "").split(os.pathsep) if p]
         make = lambda port: servers.server_command(kind, "watched:app", port)  # noqa: E731
         with servers.Server(make, folder, [*paths, servers.HELPERS], env) as server:
-            count, found = check_app(server, name, routes)
+            count, found = check_app(server, name, routes, kind)
         sent, problems = sent + count, problems + found
     return sent, problems, None
 
@@ -111,7 +113,7 @@ def run_new_project(name, expected, folder, kind):
     if isinstance(apps[0]["start"], dict):
         make = lambda port: [sys.executable, apps[0]["start"]["python"]]  # noqa: E731
         with servers.Server(make, folder, libraries, base, dashboards=len(apps)) as server:
-            return check_apps_of_one_process(server, name, apps)
+            return check_apps_of_one_process(server, name, apps, kind)
     sent, problems = 0, []
     for app in apps:
         options = list(app["start"])
@@ -123,16 +125,16 @@ def run_new_project(name, expected, folder, kind):
         root_path = options[options.index("--root-path") + 1] if "--root-path" in options else ""
         make = lambda port: servers.server_command(kind, target, port, root_path=root_path, factory="--factory" in options)  # noqa: E731
         with servers.Server(make, cwd, paths, base) as server:
-            count, found = check_app(server, name, app["routes"], app)
+            count, found = check_app(server, name, app["routes"], kind, app)
         sent, problems = sent + count, problems + found
     return sent, problems, None
 
 
-def check_apps_of_one_process(server, name, apps):
+def check_apps_of_one_process(server, name, apps, kind):
     """Two apps, two dashboards: SPEC.md does not say which address is whose, so each app takes the list that fits it best."""
     ports = [server.port, server.second_port]
     wait_until(lambda: servers.accepts_connections(server.second_port))
-    calls = [Calls(port, name, app["routes"], app) for port, app in zip(ports, apps)]
+    calls = [Calls(port, name, app["routes"], app, kind) for port, app in zip(ports, apps)]
     for c in calls:
         c.call_everything()
     problems = [p for c in calls for p in check_list(server, c.expected, c.send_marker, page_of(server, c.expected))]
@@ -150,8 +152,8 @@ def page_of(server, expected):
     return min(pages, key=missing)
 
 
-def check_app(server, name, routes, app=None):
-    calls = Calls(server.port, name, routes, app or {})
+def check_app(server, name, routes, kind, app=None):
+    calls = Calls(server.port, name, routes, app or {}, kind)
     calls.call_everything()
     if not calls.expected:
         return calls.sent, check_empty_list(server)
@@ -169,7 +171,8 @@ def check_empty_list(server):
 class Calls:
     """Sends the requests of one app and keeps what must be listed."""
 
-    def __init__(self, port, name, routes, app):
+    def __init__(self, port, name, routes, app, kind):
+        self.kind = kind
         self.port, self.routes, self.app = port, routes, app
         self.hosts, self.not_listed = HOSTS.get(name, {}), NOT_LISTED.get(name, [])
         self.numbers = itertools.count(1)
@@ -205,7 +208,7 @@ class Calls:
         else:
             answer = self.ask(method, target, headers, body)
         if route_path is not None:
-            self.expected.append(Entry(method, decoded(target), route_path, answer.status))
+            self.expected.append(Entry(method, decoded(target), route_path, servers.status_to_list(self.kind, method, answer.status)))
         return answer
 
     def owner(self, method, path):

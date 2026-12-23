@@ -25,11 +25,7 @@ def run(name, kind="uvicorn"):
 
 
 def in_the_lifespan(server):
-    try:
-        with server:
-            return ["expected an error at the start | the app started without a word"]
-    except RuntimeError as refused:
-        return says_what_to_do(str(refused))
+    return says_what_to_do(servers.error_at_the_start(server))
 
 
 def says_what_to_do(message):

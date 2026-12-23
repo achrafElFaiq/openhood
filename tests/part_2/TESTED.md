@@ -75,8 +75,8 @@ python tests/part_2/run.py --server hypercorn   # uvicorn (default), uvicorn-uvl
 
 ## Not tested
 
-- hypercorn, granian and uvloop: the code is written, never run.
-- Linux, Python other than 3.12, FastAPI other than 0.168.4: never run.
+- hypercorn and granian: a WebSocket that only sends (project 19), it never ends there.
+- granian: the status of a request that crashed and the header `Connection`, the server chooses them. Project 52, granian cannot start it.
 - HTTP/2, HTTP/3, TLS, Unix sockets, gunicorn, `--reload`, Windows.
 - A layer around the app that changes the status or calls the app twice.
 - An address that is a route, sent by a middleware to another route: the spec does not say which one to list.

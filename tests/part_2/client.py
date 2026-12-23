@@ -3,12 +3,16 @@ import http.client
 import re
 import socket
 import struct
+import time
 from dataclasses import dataclass, field
 
-from server import LIMIT, ShortConnection, close_at_once
+from server import LIMIT, OneMessage, ShortConnection, close_at_once
 
 HOST = "127.0.0.1"
+GOODBYE = 5  # seconds given to a server to close a WebSocket; it does it at once, or never
 CHANGES_BY_ITSELF = {"date"}
+# granian says "Connection: close" or not when a body was not read: any work after the answer, even a background task, changes it
+CHANGES_ON_GRANIAN = CHANGES_BY_ITSELF | {"connection"}
 
 
 @dataclass
@@ -23,13 +27,15 @@ class Answer:
 
     def visible(self):
         """What must be the same with and without OpenHood."""
-        headers = sorted((k.lower(), v) for k, v in self.headers if k.lower() not in CHANGES_BY_ITSELF)
+        headers = sorted((k.lower(), v) for k, v in self.headers)
+        ignored = CHANGES_ON_GRANIAN if ("server", "granian") in headers else CHANGES_BY_ITSELF
+        headers = [(name, value) for name, value in headers if name not in ignored]
         return self.status, headers, self.body, self.end
 
 
 def send(port, method, target, headers=None, body=None, connection=None, leave=False):
     """One HTTP request. `body` is bytes, or a list of bytes sent in chunks. `leave`: go away at the first bytes."""
-    kind = http.client.HTTPConnection if leave else ShortConnection
+    kind = OneMessage if leave else ShortConnection
     own = connection or kind(HOST, port, timeout=LIMIT)
     headers = {"Host": HOST, **(headers or {})}
     try:
@@ -137,7 +143,8 @@ def finish_websocket(sock, stream, received, leave):
     """Close politely, or keep what the server sends until it closes. Returns the server's close code."""
     if leave == "close":
         sock.sendall(frame(CLOSE, struct.pack(">H", 1000)))
-    while True:
+    end = time.monotonic() + GOODBYE
+    while time.monotonic() < end:
         kind, content = read_frame(stream)
         if kind == CLOSE:
             if leave == "wait":
@@ -145,6 +152,7 @@ def finish_websocket(sock, stream, received, leave):
             return f"close code {struct.unpack('>H', content[:2])[0] if content else None}"
         if kind == TEXT:
             received.append(content)
+    return "the server goes on"
 
 
 def frame(kind, content):

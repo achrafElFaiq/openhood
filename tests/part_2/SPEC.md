@@ -33,7 +33,7 @@ openhood(app)          # anywhere before the app starts: before or after the rou
 | `method` | the one that was sent; `WEBSOCKET` for a WebSocket |
 | `path` | the address that was sent, decoded, without the query. What the server adds in front of it (`uvicorn --root-path /api`) is not in it |
 | `route` | the route it was for, as declared: `/books/{id}` |
-| `status` | the one the visitor received; 101 for an accepted WebSocket. Not defined for a visitor who leaves before any answer |
+| `status` | the one the visitor received; 101 for an accepted WebSocket. Not defined for a visitor who leaves before any answer. When the app crashes before it answers, it is 500: for a WebSocket, some servers send another one |
 
 ## What is not listed, on purpose
 
@@ -63,7 +63,8 @@ Called once the app has started, inside its lifespan for example, `openhood(app)
 
 - The last 10,000 requests are kept, sometimes up to 100 more.
 - When requests arrive faster than they can be saved, some are not listed. `lost` counts them exactly: listed + `lost` = received. Each worker counts its own.
-- With a normal stop of the server, the requests already answered are listed after a restart.
+- With a normal stop of the server, the requests already answered are listed after a restart. Normal means that the server lets the app finish its lifespan: hypercorn with several workers does not.
+- A request is listed when it is over. hypercorn and granian never tell a WebSocket route that only sends that its visitor left: the request goes on.
 
 ## How to read the list
 

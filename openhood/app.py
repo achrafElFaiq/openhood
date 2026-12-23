@@ -150,6 +150,7 @@ class Live:
         self.files = ProjectFiles(root)
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
+        self.reading = threading.Lock()                          # the page asks several things at once
 
     # -------------------------------------------------------------- start and stop
     def start(self, state: dict | None) -> None:
@@ -190,10 +191,12 @@ class Live:
         await watch(run, app, scope, receive, send, self.recorder, self.hand_over)
 
     def about(self) -> dict:
-        return {"project": self.root.name, **read_app(self.app, self.files)}
+        with self.reading:
+            return {"project": self.root.name, **read_app(self.app, self.files)}
 
     def openapi(self) -> dict:
-        openapi, problem = read_openapi(self.app)
+        with self.reading:
+            openapi, problem = read_openapi(self.app)
         return {"error": problem} if problem else openapi
 
     # -------------------------------------------------------------- runs

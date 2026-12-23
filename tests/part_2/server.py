@@ -20,12 +20,23 @@ HELPERS = HERE / "helpers"
 WITHOUT_OPENHOOD = HERE.parent / "part_1" / "support" / "without"
 LIMIT = 30  # seconds: the longest wait for anything; reaching it is a failure
 ANNOUNCE = re.compile(r"\[openhood\] (http://[\w.-]+:\d+)")  # several workers may print on one line
+# What some servers do differently, whatever the app is
+KILLS_ITS_WORKERS = {"hypercorn"}  # with several workers, it does not wait for the end of their lifespan
+HIDES_WHO_LEFT = {"granian", "hypercorn"}  # a WebSocket route that only sends is never told that its visitor left: it runs for ever
+KEEPS_THE_ADDRESS = {"granian", "hypercorn"}  # their root path is not added to the address
+CHOOSES_THE_STATUS_OF_A_CRASH = {"granian"}  # 403 for a WebSocket, 500 for a stream that already said 200
 NEEDS = {
     "uvicorn": ["uvicorn"],
     "uvicorn-uvloop": ["uvicorn", "uvloop", "httptools"],
     "hypercorn": ["hypercorn"],
     "granian": ["granian"],
 }
+
+
+def status_to_list(kind, method, received):
+    """The status the visitor received; None, not checked, when it may be the server's own choice after a crash."""
+    own_choice = received == (403 if method == "WEBSOCKET" else 500)
+    return None if kind in CHOOSES_THE_STATUS_OF_A_CRASH and own_choice else received
 
 
 def missing_modules(kind):
@@ -51,6 +62,8 @@ def server_command(kind, target, port, workers=1, root_path="", factory=False):
         command = [*python, "hypercorn", target, "--bind", f"127.0.0.1:{port}", "--workers", str(workers)]
         return command + (["--root-path", root_path] if root_path else [])
     command = [*python, "granian", target, "--interface", "asgi", "--host", "127.0.0.1", "--port", str(port), "--workers", str(workers)]
+    command += ["--backlog", "4096", "--backpressure", "4096"]  # by default, it lets about 1,000 requests in at once
+    command += ["--workers-kill-timeout", "10"]  # else it waits for ever for a WebSocket that never ends
     return command + (["--url-path-prefix", root_path] if root_path else []) + (["--factory"] if factory else [])
 
 
@@ -62,7 +75,29 @@ def clean_environment(folders, extra):
     return env
 
 
-class ShortConnection(http.client.HTTPConnection):
+class OneMessage(http.client.HTTPConnection):
+    """Sends the headers and the body together. Sent apart, the body can arrive when the server has already answered
+    and closed: the system then throws the answer away, or not, depending on the moment."""
+
+    pieces = None
+
+    def endheaders(self, message_body=None, *, encode_chunked=False):
+        self.pieces = []
+        try:
+            super().endheaders(message_body, encode_chunked=encode_chunked)
+            message = b"".join(self.pieces)
+        finally:
+            self.pieces = None
+        self.send(message)
+
+    def send(self, data):
+        if self.pieces is None:
+            super().send(data)
+        else:
+            self.pieces.append(data)
+
+
+class ShortConnection(OneMessage):
     """A connection that leaves nothing behind when it is closed: with tens of thousands of them, the system
     would have no free port left, because it keeps the port of a closed connection for a while."""
 
@@ -164,7 +199,22 @@ class Server:
         self.temporary.cleanup()
 
 
-NEW_EACH_TIME = re.compile(r"(?<=127\.0\.0\.1:)\d+|(?<=process )\[\d+\]")
+def error_at_the_start(server):
+    """What an app that must not start prints. Some servers stop at once, others open their port first."""
+    try:
+        server.start()
+        wait_until(lambda: ERROR_LINE.search(server.log()))
+        return "\n".join(line for line in server.log().splitlines() if ERROR_LINE.fullmatch(line))
+    finally:
+        server.close()
+
+
+NEW_EACH_TIME = re.compile(
+    r"(?<=127\.0\.0\.1:)\d+"  # a port
+    r"|\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}\]"  # a date
+    r"|(?<=process )\[\d+\]|\[\d+\](?= \[[A-Z]+\])|(?<=PID: )\d+"  # the number of a process
+)
+VISITOR_GONE = "ASGI transport error"  # granian says it or not, depending on when the visitor closed
 ERROR_LINE = re.compile(r"[ |+-]*(\w[\w.]*(Error|Exception|Group|Disconnect|Interrupt)\b.*)")
 
 
@@ -180,7 +230,7 @@ def log_differences(plain, watched):
 
 def log_lines(server):
     for line in ANNOUNCE.sub("", server.final_log).splitlines():
-        if not line.strip():
+        if not line.strip() or VISITOR_GONE in line:
             continue
         error = ERROR_LINE.fullmatch(line)
         if error or not line.startswith(" ") or line.lstrip().startswith(f'File "{server.cwd}'):

@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from ..say import say
+
 STATIC = Path(__file__).parent / "static"
 PAGE = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
         "/page.js": ("page.js", "text/javascript")}
@@ -51,6 +53,23 @@ def _handler(live, host: str):
             return (name in LOCAL or name in (host, f"[{host}]")) and (not origin or origin.split("://")[-1] == self.headers.get("Host"))
 
         def do_GET(self):
+            self._answer(self._get)
+
+        def do_POST(self):
+            self._answer(self._post)
+
+        def _answer(self, reply) -> None:
+            """A question that fails gets the reason, not a closed connection."""
+            try:
+                reply()
+            except ConnectionError:                      # the page was closed
+                pass
+            except Exception as e:
+                reason = f"{type(e).__name__}: {e}"
+                say(f"the dashboard could not answer {self.path.split('?')[0]}: {reason}")
+                self._json({"error": reason}, 500)
+
+        def _get(self):
             if not self._allowed():
                 return self._send(b"forbidden", "text/plain", 403)
             u = urlparse(self.path)
@@ -85,7 +104,7 @@ def _handler(live, host: str):
                 return self._json(found)
             self._send(b"not found", "text/plain", 404)
 
-        def do_POST(self):
+        def _post(self):
             if not self._allowed() or self.headers.get("Content-Type") != "application/json":
                 return self._send(b"forbidden", "text/plain", 403)
             try:

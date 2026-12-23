@@ -20,9 +20,9 @@ Options of a step:
     start: "a"  /  finish: "a"              send and read the first byte  /  read the rest
     same_connection: [steps]                these requests on one connection
     raw: [texts], listed: [steps]           bytes sent as they are; one "listed" for each answer
+    root_path_in_address: true              only for servers that add their root path to the address
     WS as method                            a WebSocket: messages, leave ("close", "cut", "wait"), subprotocols
 """
-import http.client
 import json
 from pathlib import Path
 
@@ -42,6 +42,8 @@ def names():
 def run(name, kind="uvicorn"):
     settings = json.loads((FOLDER / name / "expected.json").read_text())
     steps, marker = settings["steps"], settings.get("marker", MARKER)
+    if kind in servers.KEEPS_THE_ADDRESS:
+        steps = [step for step in steps if not step.get("root_path_in_address")]
     with start(name, kind, with_openhood=False) as plain_server:
         plain = Visitor(plain_server.port, marker)
         plain.do(steps)
@@ -132,7 +134,7 @@ class Visitor:
 
     def start_reading(self, step):
         """Send a request and read the first byte of its answer; the rest is read by the step "finish"."""
-        connection = http.client.HTTPConnection(client.HOST, self.port, timeout=servers.LIMIT)
+        connection = servers.OneMessage(client.HOST, self.port, timeout=servers.LIMIT)
         connection.request(*step["send"].split(" ", 1), headers={"Host": client.HOST})
         response = connection.getresponse()
         self.opened[step["start"]] = step, connection, response, response.read(1)
@@ -152,7 +154,7 @@ class Visitor:
         return answer
 
     def keep_connection(self, steps):
-        connection = http.client.HTTPConnection(client.HOST, self.port, timeout=servers.LIMIT)
+        connection = servers.OneMessage(client.HOST, self.port, timeout=servers.LIMIT)
         connection.connect()
         first = connection.sock
         for step in steps:

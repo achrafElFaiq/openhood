@@ -4,7 +4,7 @@
     {"send": "WS /live/1", "route": "/live/{n}", "messages": ["a", "b"]},
     {"send": "WS /live/2", "route": "/live/{n}", "headers": {"x-do": "close"}},
     {"send": "WS /live/3", "route": "/live/{n}", "headers": {"x-do": "deny"}},
-    {"send": "WS /live/4", "route": "/live/{n}", "headers": {"x-do": "crash"}},
+    {"send": "WS /live/4", "route": "/live/{n}", "headers": {"x-do": "crash"}, "status": 500},
     {"send": "WS /live/5", "route": "/live/{n}", "headers": {"x-do": "answer"}, "leave": "wait"},
     {"send": "WS /unknown/6", "headers": {"x-do": "answer"}, "leave": "wait"},
     {"send": "WS /unknown/7", "headers": {"x-do": "deny"}},

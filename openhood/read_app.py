@@ -30,7 +30,7 @@ def read_app(app, project_files):
 def read_openapi(app):
     """The OpenAPI document of the app, or why it cannot be made."""
     # the app keeps the first document it makes, and which routes it was made for: ours must leave no trace
-    kept = {name: value for name, value in vars(app).items() if "openapi" in name}
+    kept = {name: value for name, value in dict(vars(app)).items() if "openapi" in name}
     try:
         openapi = app.openapi()
         if not isinstance(openapi, dict):
