@@ -524,7 +524,7 @@ def test_a_killed_server_keeps_what_was_saved(tmp_path, serve):
 
     again = serve(tmp_path).up()
     again.get("/double/99")
-    assert {"/double/1", "/double/99"} <= set(again.paths(2))
+    wait_for(lambda: {"/double/1", "/double/99"} <= set(again.paths(2)), "the first run and the new one")
     assert again.saved()["failed"] is None
 
 
