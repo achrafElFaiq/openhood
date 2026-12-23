@@ -48,7 +48,7 @@ GitHub runs these on each pull request and every night:
 | Setup of openhood(app) | the call, start and stop, difficult apps, the dashboard's answers | `setup.yml` |
 | Dashboard pages in a browser | what the pages show for 14 projects | `pages.yml` |
 
-The first two run on Linux with Python 3.12 to 3.15, on Mac, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green` and `Pages: 14 projects in a browser`.
+The first two run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green` and `Pages: 14 projects in a browser`.
 
 Two more run when what they test changes: `Read 88 projects on every FastAPI version` with `pyproject.toml`, and `Security of the workflows` with `.github/`.
 

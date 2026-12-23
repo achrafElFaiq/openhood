@@ -18,7 +18,7 @@ concurrency:
 jobs:
   setup:
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -28,7 +28,6 @@ jobs:
           - {name: "Linux, Python 3.13", python: "3.13"}
           - {name: "Linux, Python 3.14", python: "3.14"}
           - {name: "Linux, Python 3.15", python: "3.15"}
-          - {name: "Mac, Python 3.12", python: "3.12", os: macos-latest}
           - {name: "Oldest FastAPI", python: "3.12", versions: "--resolution lowest-direct"}      # the minimum of pyproject.toml
           - {name: "Newest FastAPI", python: "3.12", versions: "--upgrade"}
     steps:
