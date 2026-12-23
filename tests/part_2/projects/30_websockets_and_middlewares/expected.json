@@ -1,0 +1,25 @@
+{
+  "title": "WebSockets answered, refused or crashed by a middleware added after openhood(app); long talks; left before the answer",
+  "steps": [
+    {"send": "WS /live/1", "route": "/live/{n}", "messages": ["a", "b"]},
+    {"send": "WS /live/2", "route": "/live/{n}", "headers": {"x-do": "close"}},
+    {"send": "WS /live/3", "route": "/live/{n}", "headers": {"x-do": "deny"}},
+    {"send": "WS /live/4", "route": "/live/{n}", "headers": {"x-do": "crash"}, "status": 500},
+    {"send": "WS /live/5", "route": "/live/{n}", "headers": {"x-do": "answer"}, "leave": "wait"},
+    {"send": "WS /unknown/6", "headers": {"x-do": "answer"}, "leave": "wait"},
+    {"send": "WS /unknown/7", "headers": {"x-do": "deny"}},
+    {"send": "WS /page/8", "headers": {"x-do": "close"}},
+    {"send": "WS /live/9", "route": "/live/{n}", "headers": {"x-do": "copy"}, "messages": ["a"]},
+    {"send": "WS /live/10", "route": "/live/{n}", "messages": ["x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x", "x"]},
+    {"send": "WS /live/11", "route": "/live/{n}"},
+    {"send": "WS /live/12", "route": "/live/{n}", "messages": ["a"], "leave": "cut"},
+    {"send": "WS /talks-first/13", "route": "/talks-first/{n}", "leave": "wait"},
+    {"send": "WS /part/live/14", "route": "/part/live/{n}", "messages": ["a"], "headers": {"x-do": "copy"}},
+    {"send": "WS /part/live/15", "route": "/part/live/{n}", "headers": {"x-do": "close"}},
+    {"send": "WS /live/16", "route": "/live/{n}", "headers": {"Host": "tenant.test"}, "messages": ["a"]},
+    {"send": "GET /slow/17", "route": "/slow/{n}", "open": "slow", "method": "WEBSOCKET", "headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "MDEyMzQ1Njc4OWFiY2RlZg=="}, "status": "any"},
+    {"send": "GET /wait/17", "route": "/wait/{n}"},
+    {"close": "slow"},
+    {"send": "GET /release/17", "route": "/release/{n}"}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "title": "WebSockets: accepted, refused in every way, cut, crashed, in routers and mounted apps",
+  "steps": [
+    {"send": "WS /echo/1", "messages": ["a", "b"], "route": "/echo/{n}"},
+    {"send": "WS /echo/2", "messages": ["a"], "leave": "cut", "route": "/echo/{n}"},
+    {"send": "WS /goodbye/3", "leave": "wait", "route": "/goodbye/{n}"},
+    {"send": "WS /refused/4", "route": "/refused/{n}"},
+    {"send": "WS /denied/5", "route": "/denied/{n}"},
+    {"send": "WS /crash-before/6", "route": "/crash-before/{n}", "status": 500},
+    {"send": "WS /crash-after/7", "leave": "wait", "route": "/crash-after/{n}"},
+    {"send": "WS /echo/x8", "route": "/echo/{n}"},
+    {"send": "WS /guarded/9", "route": "/guarded/{n}"},
+    {"send": "WS /guarded/10?key=yes", "leave": "wait", "route": "/guarded/{n}"},
+    {"send": "WS /unknown/11"},
+    {"send": "WS /page/12"},
+    {"send": "GET /echo/13"},
+    {"send": "GET /page/14", "route": "/page/{n}"},
+    {"send": "WS /chosen/15", "subprotocols": ["old", "new"], "leave": "wait", "route": "/chosen/{n}"},
+    {"send": "WS /included/echo/16", "messages": ["a"], "route": "/included/echo/{n}"},
+    {"send": "WS /mounted/echo/17", "messages": ["a"], "route": "/mounted/echo/{n}"},
+    {"send": "WS /plain/18", "leave": "wait", "route": "/plain/{n}"},
+    {"send": "WS /class/19", "messages": ["a"], "route": "/class/{n}"},
+    {"send": "WS /echo/20", "headers": {"x-refuse": "1"}, "route": "/echo/{n}"},
+    {"send": "WS /unknown/21", "headers": {"x-refuse": "1"}},
+    {"send": "WS /mounted/refused/22", "route": "/mounted/refused/{n}"},
+    {"send": "WS /caf%C3%A9/23?q=1", "leave": "wait", "path": "/café/23", "route": "/café/{n}"},
+    {"send": "WS /both/24", "leave": "wait", "route": "/both/{n}"},
+    {"send": "GET /both/25", "route": "/both/{n}"}
+  ]
+}

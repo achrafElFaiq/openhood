@@ -1,0 +1,11 @@
+{
+  "title": "The server is started with a root path",
+  "root_path": "/outside",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /part/items/2", "route": "/part/items/{n}", "root_path_in_address": true},
+    {"send": "GET /unknown/3"},
+    {"send": "WS /live/4", "route": "/live/{n}", "leave": "wait"},
+    {"send": "GET /books/5", "route": "/books/{n}", "headers": {"x-refuse": "1"}}
+  ]
+}

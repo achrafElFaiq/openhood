@@ -46,6 +46,8 @@ Not released yet.
 - Fixed: with a relative `OPENHOOD_DATA`, the dashboard could not read the runs.
 - Fixed: nothing was recorded when the project was loaded through a symbolic link.
 - Fixed: when runs could no longer be saved, because the disk was full or the file deleted, the dashboard did not give the reason.
+- Fixed: on a slow disk, runs were lost when the app stopped. The runs that wait are now written together.
+- Fixed: when the dashboard could not answer, it closed the connection. It now gives the reason.
 
 ## 0.2.0
 

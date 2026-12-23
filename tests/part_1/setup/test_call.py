@@ -506,6 +506,30 @@ def test_stopping_saves_the_waiting_runs(tmp_path, serve, sign):
     assert serve(tmp_path).up().saved()["total"] == 100
 
 
+SLOW_DISK = """
+import sqlite3, time
+
+class Slow(sqlite3.Connection):
+    def execute(self, sql, *values):
+        if sql == "COMMIT":
+            time.sleep(0.05)
+        return super().execute(sql, *values)
+
+connect = sqlite3.connect
+sqlite3.connect = lambda *a, **k: connect(*a, **{**k, "factory": Slow})
+"""
+
+
+def test_stopping_saves_the_waiting_runs_on_a_slow_disk(tmp_path, serve):
+    """Each write waits 50 ms for the disk, as on a small server: 400 runs must not need 400 writes."""
+    write(tmp_path, {"main.py": SLOW_DISK + APP})
+    server = serve(tmp_path).up().ready()
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(lambda n: server.get(f"/double/{n}"), range(400)))
+    server.stop(signal.SIGTERM)
+    assert serve(tmp_path).up().saved()["total"] == 400
+
+
 def test_a_killed_server_keeps_what_was_saved(tmp_path, serve):
     """The system kills the process in the middle of the writes. The next start must find a sound file."""
     write(tmp_path, MARKED)

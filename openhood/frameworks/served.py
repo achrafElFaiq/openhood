@@ -4,17 +4,81 @@ from __future__ import annotations
 
 import functools
 import inspect
+import re
 
-from ..read_app import methods_of, user_routes
+from fastapi.routing import iter_route_contexts
+from starlette.routing import Match, compile_path, get_route_path
+
+from ..read_app import is_fastapi_page, methods_of, user_routes
 from ..recording.label import of_type
+
+
+class Route:
+    """One route a user can call: its full path, the methods it accepts, and what the code says about it."""
+
+    def __init__(self, path: str, route):
+        self.path, self.endpoint, self.about = path, route.endpoint, _about(route, path)
+        self.shown = methods_of(route)
+        self.methods = {*self.shown, *(getattr(route, "methods", None) or [])}
+        if "GET" in self.methods and not getattr(route, "methods", None):      # a class that answers HEAD with its get()
+            self.methods.add("HEAD")
+        self.pattern = _pattern(path)
+
+    def accepts(self, method: str) -> bool:
+        return method in self.methods or "ANY" in self.methods
+
+
+class Routes:
+    """The routes of the app, to find the one a request was for."""
+
+    def __init__(self, app):
+        self.app = app
+        self._read()
+
+    def _read(self) -> None:
+        self.by_function: dict[int, list[Route]] = {}
+        for path, route in user_routes(self.app):
+            self.by_function.setdefault(id(route.endpoint), []).append(Route(path, route))
+
+    def about(self) -> dict:
+        return {(method, route.path): route.about for routes in self.by_function.values() for route in routes for method in route.shown}
+
+    def of(self, watched) -> Route | None:
+        """The route a request was for, None when it is not a route of the user. Notes the address on the run."""
+        run, request = watched.run, watched.sent_to_routes or watched.arrived
+        run.request["path"] = self._address(watched.arrived)
+        if route := self._find((watched.at_routes or {}).get("endpoint"), request):
+            return route
+        function, values = routed(self.app, request)               # a middleware answered, or the route is new
+        if function is None or is_fastapi_page(function):
+            return None
+        run.request["params"] = run.request.get("params") or values
+        if not self._find(function, request):                      # added while the app runs
+            self._read()
+        return self._find(function, request)
+
+    def _find(self, function, request: dict) -> Route | None:
+        """One function can be behind several routes: the address tells which one."""
+        method, path = request.get("method", "WEBSOCKET"), get_route_path(request)
+        return next((route for route in self.by_function.get(id(function), [])
+                     if route.accepts(method) and route.pattern.match(path)), None)
+
+    def _address(self, arrived: dict) -> str:
+        """The address the visitor sent. `uvicorn --root-path /api` adds /api in front of it; the place of a mounted app is part of it."""
+        if self.app.root_path:
+            return arrived["path"]
+        return get_route_path({"path": arrived["path"], "root_path": arrived.get("app_root_path", arrived.get("root_path", ""))})
+
+
+def _pattern(path: str):
+    try:
+        return compile_path(path)[0]
+    except (ValueError, AssertionError):                           # the same name twice: in a mount and in its route
+        return re.compile("^" + re.sub(r"\\{[^{}]*\\}", lambda m: ".*" if ":path" in m[0] else "[^/]+", re.escape(path)) + "$")
 
 
 def routed(app, scope: dict):
     """(function, values in the path) of the route a request is for, found as the app's router finds it; (None, {}) when it has none."""
-    import fastapi.routing
-    from starlette.routing import Match, compile_path, get_route_path
-    expand = getattr(fastapi.routing, "iter_route_contexts", None)
-
     def find(routes, scope):
         for r in routes:
             match, child = r.matches(dict(scope))
@@ -22,16 +86,16 @@ def routed(app, scope: dict):
                 continue
             if inner := getattr(r, "routes", None):                # an app mounted in this one
                 return find(inner, {**scope, **child})
-            if child.get("endpoint") or not expand:
-                return child.get("endpoint"), {k: str(v) for k, v in child.get("path_params", {}).items()}
-            for c in expand([r]):                                  # an included router says only that one of its routes matches
+            if child.get("endpoint"):
+                return child["endpoint"], {k: str(v) for k, v in child.get("path_params", {}).items()}
+            for c in iter_route_contexts([r]):                     # an included router says only that one of its routes matches
                 methods = getattr(c, "methods", None)
                 if ((scope["type"] == "websocket") == (not methods) and (not methods or scope["method"] in methods)
                     and (m := compile_path(c.path)[0].match(get_route_path(scope)))):
                     return getattr(c, "endpoint", None), m.groupdict()
             return None, {}
         return None, {}
-    return find(app.routes, {**scope, "root_path": getattr(app, "root_path", "") or scope.get("root_path", "")})
+    return find(app.routes, scope)
 
 
 def _where(fn):
@@ -82,12 +146,3 @@ def _about(r, path: str) -> dict:
     return {"socket": methods_of(r) == ["WEBSOCKET"], "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
             "input": of_type(getattr(info, "annotation", None)),
             "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
-
-
-def own(app) -> dict[int, list[tuple[str, str, dict]]]:
-    """The function object behind a route -> [(method, full path, what the code says about it)], for the routes the page lists."""
-    out: dict = {}
-    for path, route in user_routes(app):
-        for method in methods_of(route):
-            out.setdefault(id(route.endpoint), []).append((method, path, _about(route, path)))
-    return out

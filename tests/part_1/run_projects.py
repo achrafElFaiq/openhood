@@ -17,7 +17,6 @@ import socket
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +24,9 @@ from pathlib import Path
 
 import fastapi
 import httpx
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+from ports import free_port  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SUPPORT = HERE / "support"
@@ -36,22 +38,9 @@ PARAMETER_FIELDS = ("type", "required", "default", "media_type")
 APP_FIELDS = ("name", "version", "summary", "description", "tags")
 NOTHING = (None, "", {}, [])
 
-_ports, _lock = set(), threading.Lock()
-
 
 class Broken(Exception):
     """A server that did not do what was waited for."""
-
-
-def free_port():
-    with _lock:
-        while True:
-            with socket.socket() as s:
-                s.bind(("127.0.0.1", 0))
-                port = s.getsockname()[1]
-            if port not in _ports:
-                _ports.add(port)
-                return port
 
 
 def numbers(version):

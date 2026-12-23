@@ -1,0 +1,10 @@
+{
+  "title": "app = MyLayer(app): what the layer answers alone is not listed, what it passes on is",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /books/2", "headers": {"x-layer": "refuse"}},
+    {"send": "GET /unknown/3"},
+    {"send": "GET /books/4", "route": "/books/{n}", "headers": {"x-layer": "copy"}},
+    {"send": "WS /live/5", "route": "/live/{n}", "leave": "wait"}
+  ]
+}

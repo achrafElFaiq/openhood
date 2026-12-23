@@ -11,30 +11,29 @@ import base64
 import inspect
 import json
 import os
-import re
 import sys
 import threading
-import traceback
 import uuid
 from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
+from weakref import WeakSet
 
-from .recording import network
 from .project import ProjectFiles
-from .read_app import is_fastapi_page, read_app, read_openapi
-from .recording.recorder import Recorder, error_text
+from .read_app import read_app, read_openapi
+from .frameworks.served import Routes
+from .recording.recorder import Recorder
 from .recording.run import Run
-from .recording.values import hide
 from .say import say
 from .storage.source import code_of
 from .storage.store import Store
+from .watcher import put_around, readable, watch
 
 KEPT = 20                                                        # runs kept in memory
 OPEN_AFTER = 0.3                                                 # seconds between the start of the app and the dashboard
-BODY = 200_000                                                   # bytes of a body kept
 
 
+_apps_watched = WeakSet()                                        # the apps given to openhood()
 _apps: Counter = Counter()                                       # (file, module) -> how many apps it gave
 
 
@@ -43,7 +42,7 @@ def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path
     Does nothing under pytest."""
     if _testing():
         return
-    if any(m.cls is _Start for m in app.user_middleware):
+    if app in _apps_watched:
         return say("openhood(app) was already called on this app: this call is ignored")
     if root is not None and not _is_folder(root):
         raise ValueError(f"openhood(app, root=...): not a folder: {root!r}")
@@ -51,7 +50,9 @@ def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path
     file = Path(caller.filename).resolve()
     folder = _root(file) if root is None else Path(root).resolve()
     name = _name_of_runs(file, caller.frame.f_globals.get("__name__"))
-    app.add_middleware(_Start, live=Live(app, folder, Store(folder, name), host, port))
+    live = Live(app, folder, Store(folder, name), host, port)
+    put_around(app, lambda inside: _Start(inside, live))
+    _apps_watched.add(app)
 
 
 def _is_folder(root) -> bool:
@@ -145,10 +146,11 @@ class Live:
         self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
         self.httpd = self.loop = self.recorder = None
         self.stopped = False
-        self.served: dict | None = None                          # endpoint -> its routes
+        self.routes: Routes | None = None
         self.files = ProjectFiles(root)
         self.state: dict = {}
         self.runs: dict[str, tuple[Run, object]] = {}
+        self.reading = threading.Lock()                          # the page asks several things at once
 
     # -------------------------------------------------------------- start and stop
     def start(self, state: dict | None) -> None:
@@ -181,19 +183,20 @@ class Live:
 
     def _follow(self) -> None:
         self.recorder = Recorder(self.files)
-        self._routes()
+        self.routes = Routes(self.app)
+        self.store.about = self.routes.about()
         self.store.start(self.files)
 
-    def _routes(self) -> None:
-        from .frameworks.served import own
-        self.served = own(self.app)
-        self.store.about = {(m, p): about for routes in self.served.values() for m, p, about in routes}
+    async def watch(self, run: Run, app, scope, receive, send) -> None:
+        await watch(run, app, scope, receive, send, self.recorder, self.hand_over)
 
     def about(self) -> dict:
-        return {"project": self.root.name, **read_app(self.app, self.files)}
+        with self.reading:
+            return {"project": self.root.name, **read_app(self.app, self.files)}
 
     def openapi(self) -> dict:
-        openapi, problem = read_openapi(self.app)
+        with self.reading:
+            openapi, problem = read_openapi(self.app)
         return {"error": problem} if problem else openapi
 
     # -------------------------------------------------------------- runs
@@ -245,7 +248,7 @@ class Live:
             body = base64.b64decode(req.get("body") or "")
             scope = self._scope(req, body)
         except Exception as e:                                      # nothing was sent: the page is told why
-            run.add("response", ms=run.ms(), status=None, headers=[], size=0, error={"text": str(e), "trace": ""}, **_text(run.answer))
+            run.add("response", ms=run.ms(), status=None, headers=[], size=0, error={"text": str(e), "trace": ""}, **readable(run.answer))
             run.done = True
             return
         over, given = asyncio.Event(), False
@@ -269,122 +272,13 @@ class Live:
         except BaseException:                                       # told in the run; the server would log it and answer 500
             pass
 
-    async def watch(self, run: Run, app, scope, receive, send) -> None:
-        """Pass one call to the app unchanged, and keep what goes in, what comes out and what runs between."""
-        if (server := scope.get("server")) and server[1] and run.source == "http":
-            network.SERVING.add(server[1])
-        ask, answer, error = run.request, run.answer, None
-        # as it came: the app changes its own
-        asked = {k: scope[k] for k in ("type", "method", "path", "root_path", "headers") if k in scope}
-        ask.update(path=scope.get("path", ""), query=scope.get("query_string", b"").decode("latin-1"),
-                   type=next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"content-type"), ""),
-                   names={k.decode("latin-1").lower()
-                          for k, _ in scope.get("headers", [])} | {c.split("=")[0].strip().lower().replace("_", "-")
-                                                                   for k, v in scope.get("headers", []) if k == b"cookie"
-                                                                   for c in v.decode("latin-1").split(";")})
-
-        ask["headers"] = [(k.decode("latin-1").lower(), v.decode("latin-1")) for k, v in scope.get("headers", [])]
-        if run.source == "dashboard":                               # shown while it runs; the others are hidden when they are saved
-            run.hide_sent()
-
-        visitor = {"left": False, "ended": scope["type"] != "http"}
-
-        def keep(side, chunk) -> None:
-            side["size"] += len(chunk)
-            if len(side["body"]) < BODY:
-                side["body"] += bytes(chunk[:BODY - len(side["body"])])
-
-        async def reading():
-            m = await receive()
-            if m["type"] == "http.disconnect":
-                visitor["left"] = not visitor["ended"]
-            if m["type"] == "http.request":
-                keep(ask, m.get("body", b""))
-                if run.source == "dashboard":
-                    run.hide_sent()
-            return m
-
-        async def sending(m):
-            if m["type"] == "http.response.start":
-                headers = [(bytes(k).decode("latin-1"), bytes(v).decode("latin-1")) for k, v in m.get("headers", [])]
-                answer.update(status=m["status"], headers=headers,
-                              type=next((v for k, v in headers if k.lower() == "content-type"), ""))
-            elif m["type"] == "http.response.body":
-                keep(answer, m.get("body", b""))
-                visitor["ended"] = visitor["ended"] or not m.get("more_body")
-            elif m["type"] == "websocket.accept":
-                answer["status"] = 101
-            elif m["type"] == "websocket.close" and answer["status"] is None:      # refused: what the server answers
-                answer["status"] = 403
-            elif m["type"] == "websocket.http.response.start":
-                answer["status"] = m["status"]
-            try:
-                await send(m)
-            except OSError:                                        # the server says that nobody reads the answer
-                visitor["left"] = True
-                raise
-
-        follow = self.recorder
-        if follow:
-            try:
-                follow.begin(run)
-            except Exception as e:                                  # no free slot: the call itself is still kept
-                follow = None
-                run.add("status", status=None)
-                say(f"functions not followed: {e}")
-        try:
-            await app(scope, reading, sending)
-        except asyncio.CancelledError:
-            run.stopped, error = True, {"text": "Stopped", "trace": ""}
-            raise
-        except Exception as e:
-            error = {"text": hide(error_text(e)), "trace": hide("".join(traceback.format_exception(e))[-20000:])
-                     if run.source == "dashboard" else ""}
-            if answer["status"] is None:                            # what the server answers
-                answer["status"] = 500
-            if follow:
-                follow.escaped(run, e)
-            raise
-        finally:
-            run.took = run.ms()
-            run.stopped = run.stopped or visitor["left"] and not visitor["ended"]
-            ask["params"] = {str(k): str(v) for k, v in (scope.get("path_params") or {}).items()}
-            if run.source == "dashboard":
-                run.hide_sent()                                     # the values in the path are known now
-                run.add("response", ms=run.took, status=answer["status"], headers=answer["headers"], size=answer["size"],
-                        error=error, **_text(answer))
-            if follow:
-                follow.end(run)
-            run.done = True
-            try:
-                self._save(run, {**asked, "endpoint": scope.get("endpoint")})
-            except Exception as e:
-                say(f"a call was not saved: {type(e).__name__}: {e}")
-
-    def _save(self, run: Run, scope) -> None:
-        """Only the calls of the routes a user can call: not /docs."""
-        if self.served is None:
+    def hand_over(self, watched) -> None:
+        """Give the run to be saved, when the request was for a route a user can call: not /docs."""
+        if self.routes is None:
             return
-        method, path, end = scope.get("method", "WEBSOCKET"), scope.get("path", ""), scope["endpoint"]
-        # answered before it reached its route, or by a middleware that gave the app a copy of the request
-        if id(end) not in self.served:
-            from .frameworks.served import routed
-            end, params = routed(self.app, scope)
-            run.request["params"] = run.request["params"] or params
-            if end is not None and id(end) not in self.served and not is_fastapi_page(end):
-                self._routes()                                      # a route added while the app runs
-                self.served.setdefault(id(end), [])                 # looked for once
-        found = [(p, about, m) for m, p, about in self.served.get(id(end), []) if m in (method, "ANY")]
-        if len(found) > 1:                                          # one function behind several routes
-            found = [x for x in found if re.search(re.sub(r"\\{[^{}]*\\}", lambda m: ".+" if ":path" in m[0] else "[^/]+", re.escape(x[0])) + "/?$", path)] or found
-        if found:
-            path, run.about, method = found[0]
-            run.served = method, path
-            self.store.put(run)
-
-
-def _text(sent: dict) -> dict:
-    kind = next((v for k, v in sent["headers"] if k.lower() == "content-type"), "")
-    if sent["body"] and not any(x in kind for x in ("json", "text", "xml", "javascript", "form", "yaml")):
-        return {"body": f"<{sent['size']:,} bytes, {kind or 'no content type'}>"}
-    return {"body": sent["body"].decode("utf-8", "replace")}
+        run, route = watched.run, self.routes.of(watched)
+        if route is None:
+            return
+        run.served = watched.arrived.get("method", "WEBSOCKET"), route.path
+        run.about = self.store.about[run.served] = route.about
+        self.store.put(run)

@@ -740,7 +740,8 @@ def test_stops_cleanly_during_its_first_second(serve, tmp_path, after, sign):
             first_answer(server.url + "/double/2")
         if after == "dashboard asked" and on == "1":
             with ThreadPoolExecutor(6) as pool:
-                list(pool.map(lambda a: ask(dashboard(folder), a), JSON_ADDRESSES))
+                answers = list(pool.map(lambda a: ask(dashboard(folder), a), JSON_ADDRESSES))
+            assert [a.text for a in answers if a.status_code != 200] == []
         elif isinstance(after, float):
             time.sleep(after)
         endings[on] = (server.stop(sign, limit=5), errors_printed(server))
@@ -852,3 +853,18 @@ def test_uvicorn_run_in_a_script(tmp_path, data):
     finally:
         process.kill()
         process.wait()
+
+
+def test_a_question_that_fails_gets_the_reason(serve, tmp_path, data):
+    """Tries to get a closed connection, or a traceback in the app's terminal, from a file of runs that was damaged while the app runs."""
+    server = serve(write(tmp_path, {"main.py": APP})).up()
+    assert server.get("/double/2").status_code == 200
+    assert server.paths(1)
+    [file] = data.rglob("runs.db")
+    for part in [file, *file.parent.glob("runs.db-*")]:
+        part.write_bytes(b"not a database" * 1000)
+    answer = httpx.get(server.dashboards()[0] + "/api/runs", trust_env=False, timeout=8)
+    assert answer.status_code == 500
+    assert "database" in answer.json()["error"].lower()
+    assert "Traceback" not in server.out + server.err
+    assert server.get("/double/3").json() == {"value": 6}

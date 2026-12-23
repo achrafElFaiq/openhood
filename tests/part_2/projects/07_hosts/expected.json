@@ -1,0 +1,13 @@
+{
+  "title": "Apps that answer for one host, or for any host of a domain",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /books/2", "headers": {"Host": "api.example.org"}, "route": "/books/{n}"},
+    {"send": "GET /books/3", "headers": {"Host": "api.example.org:8443"}, "route": "/books/{n}"},
+    {"send": "GET /unknown/4", "headers": {"Host": "api.example.org"}},
+    {"send": "GET /pages/5", "headers": {"Host": "green.example.net"}, "route": "/pages/{n}"},
+    {"send": "GET /pages/6"},
+    {"send": "GET /pages/7", "headers": {"Host": "api.example.org"}},
+    {"send": "POST /pages/8", "headers": {"Host": "green.example.net"}}
+  ]
+}

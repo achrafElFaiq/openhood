@@ -40,6 +40,8 @@ CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFA
                     version_id INTEGER NOT NULL REFERENCES function_version(id) ON DELETE CASCADE, PRIMARY KEY (fact_id, version_id)) STRICT, WITHOUT ROWID""",
                "INSERT INTO call_version SELECT id, version_id FROM fact WHERE kind = 'call' AND version_id IS NOT NULL"]}      # what brings a file to each version
 KEEP, WAITING = 10_000, 1000                                     # runs kept, runs waiting to be written
+GROUP = 100                                                      # runs written together, at most
+STOP = 8                                                         # seconds to write what is waiting when the app stops: Docker gives 10
 
 
 def folder(root: Path, name: str) -> Path:
@@ -68,6 +70,8 @@ class Store(Reading):
         self.judged: set[tuple] = set()                          # routes whose facts were compared with the code
         self.lines: dict[tuple[str, int], tuple[int, int]] = {}  # (file, first line) -> (function, version)
         self.thread = None
+        self.ended = False                                       # the last run was taken
+        self.told: str | None = None                             # the last problem said in the terminal
         # what the source says; (method, path) -> what it says about a route
         self.code, self.about = Declared(self._files_of), {}
 
@@ -80,19 +84,22 @@ class Store(Reading):
             self.lost += 1
 
     def start(self, files) -> None:
-        self.files, self.started = files, time.time()
+        self.files, self.started, self.ended = files, time.time(), False
         self.thread = threading.Thread(target=self._work, daemon=True, name="openhood-runs")
         self.thread.start()
         atexit.register(self.stop)
 
     def stop(self) -> None:
-        """Write what is waiting, for three seconds at most."""
-        if self.thread and self.thread.is_alive():
-            try:
-                self.queue.put(None, timeout=1)
-            except queue.Full:
-                return
-            self.thread.join(3)
+        """Write what is waiting before the app ends."""
+        thread, self.thread = self.thread, None
+        if not thread or not thread.is_alive():
+            return
+        end = time.monotonic() + STOP
+        with contextlib.suppress(queue.Full):
+            self.queue.put(None, timeout=STOP)                   # after the runs that wait
+        thread.join(max(0, end - time.monotonic()))
+        if thread.is_alive():
+            say(f"the app stopped before every run was saved: about {self.queue.qsize()} are missing")
 
     # -------------------------------------------------------------- the writing thread
     def _work(self) -> None:
@@ -103,26 +110,57 @@ class Store(Reading):
             return say(f"runs are not saved: {self.failed}")
         finally:
             self.opened.set()
-        count, problem = 0, None
-        while (run := self.queue.get()) is not None:
-            try:
-                if not self.file.exists():
-                    raise FileNotFoundError(f"{self.file} was deleted while the app was running: restart the app")
+        room = 1                                                 # the first run makes room for the next ones
+        while runs := self._waiting(room):
+            self._save(db, runs)
+            room -= len(runs)
+            if not room:
+                self._make_room(db)
+                room = GROUP
+        db.close()
+
+    def _waiting(self, most: int) -> list:
+        """Wait for a run, then take those that wait behind it. Nothing: the app stops."""
+        runs = [] if self.ended else [self.queue.get()]
+        while runs and runs[-1] is not None and len(runs) < most and not self.queue.empty():
+            runs.append(self.queue.get())
+        if runs and runs[-1] is None:
+            self.ended = True
+            runs.pop()
+        return runs
+
+    def _save(self, db, runs: list) -> None:
+        """Write these runs together: the disk, which is slow, is waited for once."""
+        try:
+            if not self.file.exists():
+                raise FileNotFoundError(f"{self.file} was deleted while the app was running: restart the app")
+            for run in runs:
                 self._note(db, run)
-                with _writing(db):
+            with _writing(db):
+                for run in runs:
                     Save(self, db, run)
-                count, self.problem = count + 1, None
-                if count % 100 == 1:
-                    self._prune(db)
-            except Exception as e:
-                self.lost += 1
-                self.problem = f"{type(e).__name__}: {e}"
-                if problem != (problem := type(e).__name__):       # once, not at every run
-                    say(f"a run was not saved: {problem}: {e}")
+            self.problem = None
+        except Exception as e:
+            if len(runs) > 1:                                      # one by one: a run that fails must not lose the others
+                for run in runs:
+                    self._save(db, [run])
+                return
+            self.lost += 1
+            self.problem = f"{type(e).__name__}: {e}"
+            if self.told != (told := type(e).__name__):            # once, not at every run
+                self.told = told
+                say(f"a run was not saved: {self.problem}")
+        for run in runs:
             if run.source != "dashboard":                          # the page still reads those
                 run.events.clear()
             run.shapes.clear()
-        db.close()
+
+    def _make_room(self, db) -> None:
+        try:
+            self._prune(db)
+        except Exception as e:
+            self.problem = f"{type(e).__name__}: {e}"
+            say(f"old runs were not deleted: {self.problem}")
 
     def _open(self):
         if sqlite3.sqlite_version_info < (3, 37):

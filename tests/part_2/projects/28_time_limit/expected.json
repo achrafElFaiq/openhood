@@ -1,0 +1,9 @@
+{
+  "title": "A middleware or a route gives up waiting: the work is cancelled, the visitor receives another answer",
+  "steps": [
+    {"send": "GET /stuck/1", "route": "/stuck/{n}"},
+    {"send": "GET /stuck/2", "route": "/stuck/{n}"},
+    {"send": "GET /patient/3", "route": "/patient/{n}"},
+    {"send": "GET /unknown/4"}
+  ]
+}

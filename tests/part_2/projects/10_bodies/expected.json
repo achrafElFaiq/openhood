@@ -1,0 +1,26 @@
+{
+  "title": "Bodies: none, empty, big, in pieces, broken, of the wrong type, or that the route never reads",
+  "steps": [
+    {"send": "POST /raw/1", "route": "/raw/{n}"},
+    {"send": "POST /raw/2", "body": "", "route": "/raw/{n}"},
+    {"send": "POST /raw/3", "body": "hello", "route": "/raw/{n}"},
+    {"send": "POST /raw/4", "chunks": ["hel", "lo"], "route": "/raw/{n}"},
+    {"send": "POST /raw/5", "repeat_body": ["0123456789", 500000], "route": "/raw/{n}"},
+    {"send": "POST /raw/6", "body": "café 🎉", "headers": {"X-Accent": "yes", "X-Many": "a, b"}, "route": "/raw/{n}"},
+    {"send": "POST /pieces/7", "chunks": ["a", "bb", "ccc"], "route": "/pieces/{n}"},
+    {"send": "POST /ignored/8", "body": "nobody reads this", "route": "/ignored/{n}"},
+    {"send": "POST /ignored/9", "repeat_body": ["x", 1000], "route": "/ignored/{n}"},
+    {"send": "POST /book/10", "headers": {"Content-Type": "application/json"}, "body": "{\"title\": \"Emma\"}", "route": "/book/{n}"},
+    {"send": "POST /book/11", "headers": {"Content-Type": "application/json"}, "body": "{broken", "route": "/book/{n}"},
+    {"send": "POST /book/12", "headers": {"Content-Type": "application/json"}, "body": "{\"pages\": 3}", "route": "/book/{n}"},
+    {"send": "POST /book/13", "route": "/book/{n}"},
+    {"send": "POST /book/14", "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": "title=Emma", "route": "/book/{n}"},
+    {"send": "POST /book/15", "headers": {"Content-Type": "application/json"}, "body": "null", "route": "/book/{n}"},
+    {"send": "POST /form/16", "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": "title=Emma", "route": "/form/{n}"},
+    {"send": "POST /form/17", "headers": {"Content-Type": "application/json"}, "body": "{}", "route": "/form/{n}"},
+    {"send": "POST /upload/18", "headers": {"Content-Type": "multipart/form-data; boundary=b"}, "body": "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n\r\nhello\r\n--b--\r\n", "route": "/upload/{n}"},
+    {"send": "POST /upload/19", "headers": {"Content-Type": "multipart/form-data; boundary=b"}, "body": "broken", "route": "/upload/{n}"},
+    {"raw": ["POST /raw/20 HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"], "listed": [{"send": "POST /raw/20", "route": "/raw/{n}"}]},
+    {"send": "GET /raw/21", "body": "a body with GET"}
+  ]
+}
