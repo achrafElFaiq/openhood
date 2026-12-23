@@ -11,12 +11,14 @@ Results and every bug found: `docs/testing.md`.
 
 ## Part 1
 
-In an environment with `part_1/requirements.txt`, pytest, websockets and the OpenHood of this repository:
+GitHub runs it on each pull request: `projects.yml`, `setup.yml` and `pages.yml` in `.github/workflows/`. To run it here, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
+uv sync --no-editable --group tests                    # the exact versions of uv.lock; again after each change in openhood/
+source .venv/bin/activate
 python tests/part_1/run_projects.py          # the 88 projects; add names to run some of them
 pytest tests/part_1/setup                    # not `python -m pytest`: it would import from the repository's folder
-node tests/part_1/page_check.cjs             # 14 projects in a browser; needs playwright
+node tests/part_1/page_check.cjs             # 14 projects in a browser; first, in tests/part_1: npm ci && npx playwright install chromium
 python tests/part_1/check_runner.py          # proves that run_projects.py can fail
 python tests/part_1/check_labels.py          # compares the answers of 01 to 50 with FastAPI; needs the libraries of the projects
 ```

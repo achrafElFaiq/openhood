@@ -1,5 +1,6 @@
 {
   "title": "Alarms with a body that cannot be described",
+  "needs_fastapi": "0.155.0",
   "category": "problems",
   "covers": [
     "a Callable field in a model: no OpenAPI document",

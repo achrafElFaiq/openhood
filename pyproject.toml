@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "Swagger for FastAPI that shows your code run: every route, what it calls, and each step of a request"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["fastapi>=0.143.5"]                             # the oldest version the CI tests
 license = "MIT AND OFL-1.1"                                      # the code, and the IBM Plex fonts of the dashboard
 license-files = ["LICENSE", "openhood/dashboard/static/fonts/OFL.txt"]
 authors = [{ name = "Achraf EL FAIQ" }]
@@ -19,6 +19,15 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Debuggers",
     "Topic :: System :: Monitoring",
+]
+
+[dependency-groups]
+tests = [                                                        # the oldest versions the tests work with; uv.lock has the exact ones
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
+    "websockets>=17.4",
 ]
 
 [project.urls]

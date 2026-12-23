@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/achrafElFaiq/openhood/security/advisories/new
+    about: Do not report it in a public issue. This opens a private report.

@@ -1,5 +1,6 @@
 {
   "title": "Job board whose parameters are Pydantic models",
+  "needs_fastapi": "0.159.0",
   "category": "parameters",
   "covers": [
     "model for the query, the headers, the cookies and a form",

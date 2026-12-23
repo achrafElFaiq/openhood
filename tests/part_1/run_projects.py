@@ -23,6 +23,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import fastapi
 import httpx
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +52,16 @@ def free_port():
             if port not in _ports:
                 _ports.add(port)
                 return port
+
+
+def numbers(version):
+    return [int(n) for n in re.findall(r"\d+", version)[:3]]
+
+
+def too_old_for(source):
+    """The version of FastAPI a project needs, when the installed one is older."""
+    needed = json.loads((source / "expected.json").read_text("utf-8")).get("needs_fastapi")
+    return needed if needed and numbers(fastapi.__version__) < numbers(needed) else None
 
 
 # ---------------------------------------------------------------- one server
@@ -203,12 +214,24 @@ def differences_of_app(expected, got):
     return found
 
 
+def operation_of(route, document):
+    """What a FastAPI document says of a route; None when it is not in it."""
+    path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route["path"])
+    return document.get("paths", {}).get(path, {}).get(route["method"].lower())
+
+
+def fill_from_documentation(app, document):
+    """A text that belongs to Python or a library, not to the project: the right one is what the app itself documents."""
+    for route in app["routes"]:
+        if route.get("description") == {"from": "documentation"}:
+            route["description"] = operation_of(route, document)["description"]
+
+
 def differences_with_fastapi(app, document):
     """The labels themselves, checked with the document FastAPI makes without openhood."""
     found, seen = [], Counter((r["method"], r["path"]) for r in app["routes"])
     for route in app["routes"]:
-        path = re.sub(r"\{(\w+):\w+\}", r"{\1}", route["path"])
-        operation = document.get("paths", {}).get(path, {}).get(route["method"].lower())
+        operation = operation_of(route, document)
         if operation is None or seen[route["method"], route["path"]] > 1:
             continue
         where = f"LABEL {route['method']} {route['path']}"
@@ -224,7 +247,7 @@ def differences_with_fastapi(app, document):
                  ("body required", any(p["required"] for p in body), content.get("required", False))]
         if route["summary"]:
             pairs.append(("summary", route["summary"], operation["summary"]))
-        if isinstance(route["description"], str) and "partial(" not in operation.get("description", ""):
+        if isinstance(route["description"], str):
             pairs.append(("description", route["description"], operation.get("description", "")))
         found += [f"{where} {name}: label {a}, FastAPI {b}" for name, a, b in pairs if a != b]
     return found
@@ -315,14 +338,13 @@ class Project:
         return response.status_code, response.json() if response.status_code == 200 else response.text
 
     def simple_answers(self, server, app):
-        """The answers of the GET routes that need nothing, twice: those that change by themselves are left out."""
+        """The answers of the GET routes that need nothing. A project never answers with a random value or the time."""
         if self.outside:
             return {}
         answers = {}
         for path in [r["path"] for r in app["routes"] if r["method"] == "GET" and "{" not in r["path"]
                      and not any(p["required"] for p in r["parameters"])] + ["/no/such/address"]:
-            one, two = (answer_of(self.url(server, app) + path) for _ in range(2))
-            answers[path] = one if one == two else "changes"
+            answers[path] = answer_of(self.url(server, app) + path)
         return answers
 
     def observe(self, group, server, pages):
@@ -400,6 +422,7 @@ class Project:
                 self.placed |= {(r["method"], r["path"]) for r in app["routes"]}
             routes += len(app["routes"])
             if not self.outside and one["documents"][0] and one["documents"][0][0] == 200 and not any("legacy/{anything}" in p for p in one["documents"][0][1]["paths"]):
+                fill_from_documentation(app, one["documents"][0][1])
                 found += differences_with_fastapi(app, one["documents"][0][1])
             for moment, (a, b) in enumerate(zip(one["documents"], two["documents"])):
                 if a != b:
@@ -407,7 +430,7 @@ class Project:
                         f"after {' '.join(app['then'][moment - 2]['request'])}, page opened"
                     found.append(f"the app's own documentation, without openhood / with it, {when}: status {a[0]} / {b[0]}" + "; ".join(inside(a[1], b[1])[:5]))
             for path, answer in one["answers"].items():
-                if "changes" not in (answer, two["answers"][path]) and answer != two["answers"][path]:
+                if answer != two["answers"][path]:
                     found.append(f"GET {path} answers differently: without {str(answer)[:200]}, with {str(two['answers'][path])[:200]}")
             for step, read in enumerate(two["read"]):
                 where = f"after {' '.join(app['then'][step - 1]['request'])}: " if step else ""
@@ -477,6 +500,12 @@ def main():
     if options.names:
         sources = [s for s in sources if s.name in options.names]
 
+    print(f"FastAPI {fastapi.__version__}")
+    skipped = [s for s in sources if too_old_for(s)]
+    for source in skipped:
+        print(f"skip  {source.name}: needs FastAPI {too_old_for(source)}")
+    sources = [s for s in sources if s not in skipped]
+
     wrong, total, started = 0, 0, time.monotonic()
     with tempfile.TemporaryDirectory(prefix="read-", ignore_cleanup_errors=True) as temp, ThreadPoolExecutor(options.jobs) as pool:
         for source, (found, routes) in zip(sources, pool.map(lambda source: Project(source, temp).run(), sources)):
@@ -486,7 +515,7 @@ def main():
             wrong += bool(found)
             total += routes
             sys.stdout.flush()
-    print(f"{len(sources) - wrong} of {len(sources)} projects read correctly, {total} routes, {time.monotonic() - started:.0f} s")
+    print(f"{len(sources) - wrong} of {len(sources)} projects read correctly, {len(skipped)} skipped, {total} routes, {time.monotonic() - started:.0f} s")
     sys.exit(1 if wrong else 0)
 
 

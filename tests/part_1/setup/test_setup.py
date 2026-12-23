@@ -147,7 +147,7 @@ def test_two_apps_keep_their_own(tmp_path, serve, case):
     server = serve(project(tmp_path, code, admin=source, shared=SHARED)).up()
     assert server.get("/double/1").status_code == server.get("/admin/users").status_code == 200
     main, admin = server.dashboards(2)
-    server.paths(2)
+    server.paths(2, main), server.paths(1, admin)
     time.sleep(0.5)  # the time for a second copy to arrive
     assert [run["path"] for run in server.saved(admin)["runs"]] == ["/admin/users"]
     # a request to the mounted app also goes through the main app: once there is right, twice is not

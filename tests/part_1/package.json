@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "What page_check.cjs needs",
+  "dependencies": {
+    "playwright": "1.62.1"
+  }
+}

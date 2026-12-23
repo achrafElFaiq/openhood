@@ -7,7 +7,7 @@ OpenHood is a development tool for FastAPI applications. It shows every request 
 ## Getting started
 
 ```bash
-pip install openhood  # requires Python 3.12 or later
+pip install openhood  # requires Python 3.12 and FastAPI 0.143.5, or later
 ```
 
 ```python

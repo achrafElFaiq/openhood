@@ -49,7 +49,7 @@ In `expected.json`, `{"any": true}` accepts any value and `{"any_of": [...]}` ac
 
 ## Parameters (6)
 
-- **A hotel app with 3 routes that ask for path, query, header and cookie values in old and new style: checks names with aliases, types, defaults and which ones are required.** → [77_every_kind_of_parameter](projects/77_every_kind_of_parameter)
+- **A hotel app with 2 routes that ask for path, query, header and cookie values in old and new style: checks names with aliases, types, defaults and which ones are required.** → [77_every_kind_of_parameter](projects/77_every_kind_of_parameter)
 - **A job board with 5 routes whose query, headers, cookies or form are Pydantic models: checks that each field is one parameter, also for an optional model or one asked by a dependency.** → [78_models_of_parameters](projects/78_models_of_parameters)
 - **A photo app with 6 routes that receive forms and files: checks the form's media type, and optional, repeated and renamed fields.** → [79_forms_and_files](projects/79_forms_and_files) [page]
 - **A recipes app with 16 routes, one for each kind of JSON body: single and several models, lists, unions, generics, dataclasses, plain values. Checks each body's type, default and required mark.** → [80_json_bodies](projects/80_json_bodies) [page]
