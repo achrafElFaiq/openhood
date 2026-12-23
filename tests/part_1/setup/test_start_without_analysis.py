@@ -21,7 +21,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 import pytest
 
-from conftest import APP, Server, clean_env, free_port, wait_for, write
+from conftest import APP, NO_OPENHOOD, Server, clean_env, free_port, is_open, wait_for, write
 
 KITCHEN = '''
 import asyncio, sys
@@ -155,8 +155,10 @@ ALL_ADDRESSES = ["/", "/style.css", *JSON_ADDRESSES]
 # --- helpers ---------------------------------------------------------------------------------------------------------
 
 def dashboard(folder, file="main.py"):
-    """The address written in the project's source: known before the server prints anything."""
-    return "http://127.0.0.1:" + re.search(r"port=(\d+)", (folder / file).read_text()).group(1)
+    """The address written in the project's source, once it answers: the dashboard opens just after the app."""
+    port = int(re.search(r"port=(\d+)", (folder / file).read_text()).group(1))
+    wait_for(lambda: is_open(port), "the dashboard")
+    return f"http://127.0.0.1:{port}"
 
 
 def ask(address, path="", **options):
@@ -413,7 +415,7 @@ def test_openhood_loads_no_other_library(serve, tmp_path):
     loaded = {}
     for on in ("1", "0"):
         folder = write(tmp_path / f"p{on}", {"main.py": KITCHEN})
-        server = serve(folder, OPENHOOD=on, PYTHONPATH=tmp_path / "lib").up()
+        server = serve(folder, **({} if on == "1" else NO_OPENHOOD), PYTHONPATH=tmp_path / "lib").up()
         if on == "1":
             for address in ALL_ADDRESSES:
                 ask(dashboard(folder), address)
@@ -716,7 +718,7 @@ def test_same_answers_with_and_without_openhood(serve, tmp_path):
               ("HEAD", "/r/one"), ("HEAD", "/page"), ("OPTIONS", "/multi")]
     answers = {}
     for on in ("1", "0"):
-        server = serve(write(tmp_path / f"p{on}", {"main.py": KITCHEN}), OPENHOOD=on, PYTHONPATH=tmp_path / "lib", PYTHONHASHSEED=0).up()
+        server = serve(write(tmp_path / f"p{on}", {"main.py": KITCHEN}), **({} if on == "1" else NO_OPENHOOD), PYTHONPATH=tmp_path / "lib", PYTHONHASHSEED=0).up()
         for method, path in asked:
             content = b'{"name": "pen"}' if method in ("POST", "PUT") else None
             r = httpx.request(method, server.url + path, content=content, trust_env=False, headers={"Content-Type": "application/json"} if content else None)
@@ -733,7 +735,7 @@ def test_stops_cleanly_during_its_first_second(serve, tmp_path, after, sign):
     endings = {}
     for on in ("1", "0"):
         folder = write(tmp_path / f"p{on}", {"main.py": APP})
-        server = serve(folder, OPENHOOD=on).up()
+        server = serve(folder, **({} if on == "1" else NO_OPENHOOD)).up()
         if after != "port open":
             first_answer(server.url + "/double/2")
         if after == "dashboard asked" and on == "1":

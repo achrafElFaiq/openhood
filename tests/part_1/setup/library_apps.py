@@ -1,12 +1,8 @@
-"""The apps of test_library_routes.py and page_check.cjs, and the "libraries" they use.
+"""The apps of test_library_routes.py, and the "libraries" they use.
 
 The libraries are in a folder outside the project, except venv_library, in a virtual environment inside it.
-`python library_apps.py folder` writes the apps of page_check.cjs and prints where they are, as JSON.
 """
-import json
 import os
-import pathlib
-import sys
 
 from conftest import write
 
@@ -229,10 +225,3 @@ def project(folder, main, **files):
     write(folder, {"project/requirements.txt": "", "project/main.py": main, "project/.venv/pyvenv.cfg": "",
                    site + "venv_library.py": VENV_LIBRARY, "libs/kit/__init__.py": "", "libs/kit/routes.py": KIT, **files})
     return folder / "project", os.pathsep.join([str(folder / "libs"), str(folder / site)])
-
-if __name__ == "__main__":
-    MAINS = {"kinds": MAIN,
-             "html": broken_main("raise RuntimeError('<img src=x onerror=alert(1)><b>bold</b>')"),
-             "lines": broken_main("raise ValueError('first line\\nsecond line\\n\\nlast line')"),
-             "long": broken_main("raise ValueError('long ' * 4_000 + 'w' * 4_000)")}
-    print(json.dumps({name: [str(p) for p in project(pathlib.Path(sys.argv[1]) / name, main)] for name, main in MAINS.items()}))

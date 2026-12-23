@@ -6,9 +6,7 @@ Filled while reading the code, part by part. A line is ticked when a test for it
 
 ### In place or not
 - [ ] Normal call: in place, no file read, no port opened
-- [ ] `OPENHOOD=0`: not in place
-- [ ] Under pytest: not in place; with `OPENHOOD=1`: in place
-- [ ] `OPENHOOD=flase` (typo): in place, with a warning
+- [ ] Under pytest: not in place
 - [ ] Called twice on the same app: one dashboard
 - [ ] `root` does not exist, or is a file: clear error
 - [ ] `enabled` and `save` are refused (#8)

@@ -1,6 +1,6 @@
 """openhood(app): the dashboard of a running FastAPI app, on its own port, in the same process.
 
-The dashboard starts with the app (ASGI lifespan). The code is analysed in a separate process, so the app is not slowed down.
+The dashboard opens just after the app has started (ASGI lifespan).
 A run goes through the app itself, middleware included, on the app's own event loop.
 """
 
@@ -16,6 +16,7 @@ import sys
 import threading
 import traceback
 import uuid
+from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
 
@@ -25,22 +26,46 @@ from .read_app import is_fastapi_page, read_app, read_openapi
 from .recording.recorder import Recorder, error_text
 from .recording.run import Run
 from .recording.values import hide
+from .say import say
 from .storage.source import code_of
 from .storage.store import Store
 
 KEPT = 20                                                        # runs kept in memory
+OPEN_AFTER = 0.3                                                 # seconds between the start of the app and the dashboard
 BODY = 200_000                                                   # bytes of a body kept
+
+
+_apps: Counter = Counter()                                       # (file, module) -> how many apps it gave
 
 
 def openhood(app, *, port: int = 8770, host: str = "127.0.0.1", root: str | Path | None = None) -> None:
     """Serve the dashboard of `app` while it runs, and save each call of its routes on this machine.
-    `OPENHOOD=0` in the environment turns everything off; so does pytest, unless `OPENHOOD=1`."""
-    flag = os.environ.get("OPENHOOD", "").lower()
-    if flag in ("0", "false", "off", "no") or (_testing() and flag not in ("1", "true", "on", "yes")):
+    Does nothing under pytest."""
+    if _testing():
         return
-    file = Path(inspect.stack()[1].filename).resolve()
+    if any(m.cls is _Start for m in app.user_middleware):
+        return say("openhood(app) was already called on this app: this call is ignored")
+    if root is not None and not _is_folder(root):
+        raise ValueError(f"openhood(app, root=...): not a folder: {root!r}")
+    caller = inspect.stack()[1]
+    file = Path(caller.filename).resolve()
     folder = _root(file) if root is None else Path(root).resolve()
-    app.add_middleware(_Start, live=Live(app, folder, Store(folder, str(file)), host, port))
+    name = _name_of_runs(file, caller.frame.f_globals.get("__name__"))
+    app.add_middleware(_Start, live=Live(app, folder, Store(folder, name), host, port))
+
+
+def _is_folder(root) -> bool:
+    try:
+        return root != "" and isinstance(root, (str, os.PathLike)) and Path(root).is_dir()
+    except (OSError, ValueError):                                  # a name too long, or with a null character
+        return False
+
+
+def _name_of_runs(file: Path, module: str | None) -> str:
+    """One file of runs per app: the first app of a file has its name, the next ones a number after it.
+    `python main.py` can load main.py twice, as `__main__` and as `main`: it is the same app."""
+    _apps[file, module] += 1
+    return str(file) if _apps[file, module] == 1 else f"{file}#{_apps[file, module]}"
 
 
 def _testing() -> bool:
@@ -98,6 +123,7 @@ class _Start:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "lifespan":
             self.live.start(scope.get("state"))                    # servers run without lifespan events
+            self.live.open()
             # a run of the dashboard is already followed
             if scope["type"] not in ("http", "websocket") or "openhood.run" in scope:
                 return await self.app(scope, receive, send)
@@ -109,6 +135,8 @@ class _Start:
             elif message["type"].startswith("lifespan.shutdown"):
                 await asyncio.to_thread(self.live.stop)
             await send(message)
+            if message["type"] == "lifespan.startup.complete":
+                asyncio.get_running_loop().call_later(OPEN_AFTER, self.live.open)
         await self.app(scope, receive, watched)
 
 
@@ -116,6 +144,7 @@ class Live:
     def __init__(self, app, root: Path, store: Store, host: str, port: int):
         self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
         self.httpd = self.loop = self.recorder = None
+        self.stopped = False
         self.served: dict | None = None                          # endpoint -> its routes
         self.files = ProjectFiles(root)
         self.state: dict = {}
@@ -123,22 +152,29 @@ class Live:
 
     # -------------------------------------------------------------- start and stop
     def start(self, state: dict | None) -> None:
-        if self.httpd:
+        if self.loop:
             return
-        from .dashboard.server import listen
         self.loop, self.state = asyncio.get_running_loop(), state or {}
         try:
             self._follow()
         except Exception as e:
-            print(f"[openhood] runs are not followed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            say(f"runs are not followed: {type(e).__name__}: {e}")
+
+    def open(self) -> None:
+        """Open the dashboard. The app takes its own port first: it could be the same."""
+        if self.httpd or self.stopped:
+            return
+        from .dashboard.server import listen
         try:
             self.httpd = listen(self, self.host, self.port)
         except Exception as e:                                      # port taken by the system, not a number, too high...
             self.httpd = True
-            return print(f"[openhood] dashboard not started: {e}", file=sys.stderr, flush=True)
-        print(f"[openhood] http://{self.host}:{self.httpd.server_address[1]}", flush=True)
+            return say(f"dashboard not started: {e}")
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        say(f"http://{host}:{self.httpd.server_address[1]}", "stdout")
 
     def stop(self) -> None:
+        self.stopped = True
         if self.httpd not in (None, True):
             threading.Thread(target=lambda h=self.httpd: (h.shutdown(), h.server_close()), daemon=True).start()
         self.store.stop()
@@ -295,7 +331,7 @@ class Live:
             except Exception as e:                                  # no free slot: the call itself is still kept
                 follow = None
                 run.add("status", status=None)
-                print(f"[openhood] functions not followed: {e}", file=sys.stderr, flush=True)
+                say(f"functions not followed: {e}")
         try:
             await app(scope, reading, sending)
         except asyncio.CancelledError:
@@ -323,7 +359,7 @@ class Live:
             try:
                 self._save(run, {**asked, "endpoint": scope.get("endpoint")})
             except Exception as e:
-                print(f"[openhood] a call was not saved: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                say(f"a call was not saved: {type(e).__name__}: {e}")
 
     def _save(self, run: Run, scope) -> None:
         """Only the calls of the routes a user can call: not /docs."""

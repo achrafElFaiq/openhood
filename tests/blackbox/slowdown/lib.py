@@ -11,8 +11,7 @@ class Server:
         if fresh: shutil.rmtree(s.data, ignore_errors=True)
         s.data.mkdir(parents=True, exist_ok=True)
         e = {**os.environ, "PERF_MODE": mode, "PERF_DASH": str(s.dash), "OPENHOOD_DATA": str(s.data), "PYTHONDONTWRITEBYTECODE": "1", **(env or {})}
-        e.pop("OPENHOOD", None)
-        if mode == "off": e["OPENHOOD"] = "0"
+        if mode == "off": e["PYTEST_VERSION"] = "0"
         s.logpath = OUT / f"{name}.log"; s.log = open(s.logpath, "w")
         s.t0 = time.perf_counter()
         s.p = subprocess.Popen([PY, "-m", "uvicorn", target, "--host", "127.0.0.1", "--port", str(port), "--no-access-log"],

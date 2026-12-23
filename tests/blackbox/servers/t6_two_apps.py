@@ -56,9 +56,9 @@ def taken():
     s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 20489)); s.listen()
     p = S.start(uvi(20488), "taken", dash=20489); up(20488); A = addr(p); until(lambda: http(A + "/api/live")[0] == 200, 10)      # it answers 503 while it reads the code
     S.check("dashboard port held by another program: free port, printed, live", True, (A, http(A + "/api/live")[0]), ok=not A.endswith(":20489") and http(A + "/api/live")[0] == 200); s.close(); S.stop(p)
-    for k, v in (("OPENHOOD", "0"),):
+    for k, v in (("PYTEST_VERSION", "0"),):
         p = S.start(uvi(20488), "off", dash=20489, **{k: v}); up(20488); time.sleep(3); http(u(20488, "/item/1")); time.sleep(.5)
-        S.check("OPENHOOD=0: nothing printed, no dashboard, nothing written", ([], "lost", []), (dashboards(S.log(p)), http("http://127.0.0.1:20489/")[0], dbs(p.data))); S.stop(p)
+        S.check("under pytest: nothing printed, no dashboard, nothing written", ([], "lost", []), (dashboards(S.log(p)), http("http://127.0.0.1:20489/")[0], dbs(p.data))); S.stop(p)
     ro = S.path("ro"); os.makedirs(ro); os.chmod(ro, 0o500)
     p = S.start(uvi(20488), "readonly", dash=20489, data=ro + "/d"); up(20488); time.sleep(3)
     r = http(u(20488, "/item/1")); x = http("http://127.0.0.1:20489/api/runs?only=all&route=0")

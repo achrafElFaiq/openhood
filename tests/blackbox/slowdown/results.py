@@ -10,7 +10,7 @@ for r in lat:
     if r["mode"] == "on":
         put(f"time added, {r['case']}", none, f"median {r['base']:.2f} -> {r['p50']:.2f} ms; added {r['added_ms']} ms; p95 {r['p95_ms']} ms; {r['rps50']:.0f} requests/s", "unspecified")
 off = [r for r in lat if r["mode"] == "off"]
-put("OPENHOOD=0 turns it off: no time added", "same time as without openhood", "; ".join(f"{r['case']} {r['added']:+.2f} ms" for r in off), "pass" if all(r["added"] < max(.5, .15 * r["base"]) for r in off) else "unspecified")
+put("under pytest it is off: no time added", "same time as without openhood", "; ".join(f"{r['case']} {r['added']:+.2f} ms" for r in off), "pass" if all(r["added"] < max(.5, .15 * r["base"]) for r in off) else "unspecified")
 for r in R("t4_startup"): put(f"startup, {r['project']}, {r['mode']}", none, ", ".join(f"{k} {r[k]}" for k in ("first_answer_s", "cpu_after_s", "rss_mb", "stop_s")), "unspecified")
 g = R("t5_growth"); on = [r for r in g if r["mode"] == "on"]
 put("wrong answers over 24,000 requests", "0", str(sum(r["wrong"] for r in g)), "pass" if not sum(r["wrong"] for r in g) else "fail")

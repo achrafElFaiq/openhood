@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
-from conftest import APP, PRINTED, free_port, is_open, wait_for, write
+from conftest import APP, NO_OPENHOOD, PRINTED, free_port, is_open, wait_for, write
 from fastapi import FastAPI
 
 from openhood import openhood
@@ -41,15 +41,13 @@ with socket.socket() as s:
     assert (done.returncode, done.stdout) == (0, "closed\n"), done.stderr
 
 
-@pytest.mark.parametrize("switch", ["1", "0"])
 @pytest.mark.parametrize("wrong", [
     lambda app: openhood(app, 8771),
     lambda app: openhood(app, enabled=False),
     lambda app: openhood(app, save=False),
 ], ids=["positional port", "enabled", "save"])
-def test_removed_and_positional_options_are_refused(monkeypatch, data, switch, wrong):
-    """Also when it is off: otherwise the mistake is only found on the machine where it is on."""
-    monkeypatch.setenv("OPENHOOD", switch)
+def test_removed_and_positional_options_are_refused(monkeypatch, data, wrong):
+    """Also under pytest, where it does nothing: otherwise the mistake is only found once the app is started."""
     monkeypatch.setenv("OPENHOOD_DATA", str(data))
     app = FastAPI()
     with pytest.raises(TypeError):
@@ -57,10 +55,9 @@ def test_removed_and_positional_options_are_refused(monkeypatch, data, switch, w
     assert app.user_middleware == []
 
 
-# ---------------------------------------------------------------- on and off
+# ---------------------------------------------------------------- under pytest
 
-@pytest.mark.parametrize("value", ["0", "False", "OFF", "no"])
-def test_off_leaves_no_trace(tmp_path, data, serve, value):
+def test_off_leaves_no_trace(tmp_path, data, serve):
     """Off means nothing at all: no middleware, no monitoring of Python, no port, no line, no file."""
     port = free_port()
     write(tmp_path, {"main.py": APP.replace("PORT", str(port)) + """
@@ -69,7 +66,7 @@ def trace():
     import sys
     return [len(app.user_middleware), [n for n in range(6) if sys.monitoring.get_tool(n)]]
 """})
-    server = serve(tmp_path, OPENHOOD=value).up()
+    server = serve(tmp_path, **NO_OPENHOOD).up()
     assert server.get("/trace").json() == [0, []]
     assert server.get("/double/4").json() == {"value": 8}
     assert not is_open(port)
@@ -78,27 +75,26 @@ def trace():
     assert not data.exists()
 
 
-@pytest.mark.parametrize("variables, middlewares", [({}, 0), ({"OPENHOOD": "Yes"}, 1)], ids=["default", "OPENHOOD=Yes"])
 @pytest.mark.parametrize("how", [
     ["-m", "pytest"],
     ["-c", "import sys, pytest; sys.exit(pytest.main(sys.argv[1:]))"],
 ], ids=["command", "from an editor"])
-def test_under_pytest_it_is_off_unless_asked(tmp_path, data, python, how, variables, middlewares):
+def test_under_pytest_it_is_off(tmp_path, data, python, how):
     """Test files import the app before the first test runs, when pytest has not named a current test yet."""
     write(tmp_path, {"main.py": APP, "test_app.py": f"""
 from fastapi.testclient import TestClient
 from main import app
 
 def test_app():
-    assert len(app.user_middleware) == {middlewares}
+    assert len(app.user_middleware) == 0
     for _ in range(2):  # each test of a suite starts and stops the app again
         with TestClient(app) as client:
             assert client.get("/double/4").json() == {{"value": 8}}
 """})
-    done = python(tmp_path, *how, "-q", "-s", "-p", "no:cacheprovider", "test_app.py", **variables)
+    done = python(tmp_path, *how, "-q", "-s", "-p", "no:cacheprovider", "test_app.py")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert bool(PRINTED.search(done.stdout)) == bool(middlewares)
-    assert bool(runs_files(data)) == bool(middlewares)
+    assert not PRINTED.search(done.stdout)
+    assert not runs_files(data)
 
 
 def test_an_app_that_imports_pytest_is_still_on(tmp_path, serve):
@@ -107,22 +103,19 @@ def test_an_app_that_imports_pytest_is_still_on(tmp_path, serve):
     assert serve(tmp_path).up().functions("/double/4") == {"double", "helper"}
 
 
-@pytest.mark.parametrize("switch", ["0", "1"])
-def test_variables_set_by_the_code_before_the_call_count(tmp_path, data, serve, switch):
-    """load_dotenv() usually runs after the imports. Read at import, the variables would be missed."""
+def test_the_data_folder_set_by_the_code_before_the_call_counts(tmp_path, data, serve):
+    """load_dotenv() usually runs after the imports. Read at import, the variable would be missed."""
     chosen = tmp_path / "chosen"
     write(tmp_path, {"main.py": APP.replace("app = FastAPI()", f"""
 import os
-os.environ.update(OPENHOOD="{switch}", OPENHOOD_DATA={str(chosen)!r})
+os.environ.update(OPENHOOD_DATA={str(chosen)!r})
 app = FastAPI()
 """)})
-    server = serve(tmp_path, OPENHOOD="1" if switch == "0" else "0").up()
+    server = serve(tmp_path).up()
     server.get("/double/4")
-    if switch == "1":
-        server.paths(1)
+    server.paths(1)
     server.stop()
-    assert bool(PRINTED.search(server.out)) == (switch == "1")
-    assert len(runs_files(chosen)) == int(switch)
+    assert len(runs_files(chosen)) == 1
     assert not data.exists()
 
 

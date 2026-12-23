@@ -8,9 +8,9 @@ openhood(app, port=8770, host="127.0.0.1", root=None)
 
 | Option | Default | Use it to |
 |---|---|---|
-| `port` | `8770` | Serve the dashboard on another port. If the port is taken, a free one is used and printed. |
+| `port` | `8770` | Serve the dashboard on another port. If the port is taken, a free one is used and printed. With `host="0.0.0.0"`, the dashboard does not start and the reason is printed: a container would not publish another port. |
 | `host` | `"127.0.0.1"` | Reach the dashboard from another machine or a container: `"0.0.0.0"`. |
-| `root` | the project's folder | Set which folder is your project, if OpenHood guesses wrong. |
+| `root` | the project's folder | Set which folder is your project, if OpenHood guesses wrong. A folder that does not exist is an error. |
 
 ## Which folder is my project?
 
@@ -18,19 +18,19 @@ Usually the closest folder above the file that calls `openhood(app)` holding `py
 
 Only functions from files in that folder are shown. Libraries are not, even if installed inside it.
 
-## Turn it off
+## Only on your machine
 
-| How | When |
-|---|---|
-| `OPENHOOD=0` in the environment | Without touching the code, for example in one environment only. |
-| `if settings.debug: openhood(app)` | From your own settings. |
-| Under pytest | Off by default. `OPENHOOD=1` turns it on. |
+OpenHood runs wherever `openhood(app)` is called. To have it in one environment only, call it from your own settings:
 
-When off, `openhood(app)` does nothing: no dashboard, no recording, no cost.
+```python
+if settings.debug:
+    openhood(app)
+```
 
-## Environment variables
+Under pytest, `openhood(app)` does nothing: no dashboard, no recording, no cost.
+
+## Environment variable
 
 | Variable | Effect |
 |---|---|
-| `OPENHOOD` | `0`, `false`, `off`, `no`: off. `1`, `true`, `on`, `yes`: on, also under pytest. |
 | `OPENHOOD_DATA` | The folder for saved runs. See [Where runs are stored](data.md). |

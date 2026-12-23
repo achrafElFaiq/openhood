@@ -10,6 +10,7 @@ import time
 import httpx
 import pytest
 
+collect_ignore_glob = ["part_1/projects/*"]  # the projects have tests of their own
 PRINTED = re.compile(r"^\[openhood\] (http://\S+)", re.M)
 
 APP = """
@@ -59,6 +60,9 @@ def write(folder, files):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source.replace("PORT", str(free_port())), encoding="utf-8")
     return folder
+
+
+NO_OPENHOOD = {"PYTEST_VERSION": "0"}  # an app started with it runs without OpenHood, which does nothing under pytest
 
 
 def clean_env(data, **more):

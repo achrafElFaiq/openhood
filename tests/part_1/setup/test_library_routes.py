@@ -13,7 +13,7 @@ import httpx
 import pytest
 from websockets.sync.client import connect
 
-from conftest import Server, clean_env, wait_for
+from conftest import NO_OPENHOOD, Server, clean_env, wait_for
 from library_apps import BUSY, BUSY_MAIN, MAIN, TWIN, TWIN_MAIN, broken_main, project
 
 # request, route, function, file, answer (... = not checked), functions of the project that must be shown
@@ -109,8 +109,8 @@ def running(folder, main, *variants, **files):
 
 @pytest.fixture(scope="module")
 def apps(tmp_path_factory):
-    """The same project twice: with openhood, and with OPENHOOD=0."""
-    with running(tmp_path_factory.mktemp("kinds"), MAIN, {}, {"OPENHOOD": "0"}) as servers:
+    """The same project twice: with openhood, and without."""
+    with running(tmp_path_factory.mktemp("kinds"), MAIN, {}, NO_OPENHOOD) as servers:
         servers[0].ready()
         yield servers
 
