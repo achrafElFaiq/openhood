@@ -15,6 +15,15 @@ One change is one issue, one branch and one pull request. Each version has its b
 
 A typo or a small correction in the documentation of the released version can go straight to `master`.
 
+## From outside the project
+
+1. Open an issue, or comment on an existing one, and wait for an answer before writing code. A typo needs no issue.
+2. Fork the repository, and create your branch from the branch of the next version.
+3. Open the pull request into that branch, and fill in its description. If it is not finished, open it as a draft.
+4. The first time, the CI starts once the maintainer has approved it.
+5. When a check is red, open it to see what was expected, and push a correction to the same branch.
+6. The maintainer reads the code, may ask for changes, and merges.
+
 ## Rules
 
 - **Replace, then remove.** Before removing something, show that its replacement gives the same result.
@@ -31,9 +40,19 @@ See `AGENTS.md`: how OpenHood works, and which file to open for each kind of cha
 
 ## Tests
 
-The CI (`.github/workflows/tests.yml`) runs the tests of part 1, setup and reading the app, on each pull request. A pull request is merged when they pass. The other tests are not in the CI yet: `tests/README.md` says how to run them.
+The CI (`.github/workflows/tests.yml`) runs on each pull request and every night:
 
-OpenHood supports FastAPI from the version in `pyproject.toml`. On each pull request the CI tests that version and the one in `tests/part_1/requirements.txt`, and every night the newest one. `.github/workflows/fastapi-versions.yml` tests every version in between: it runs when the required version changes, or by hand. A project that uses something newer says so with `needs_fastapi` in its `expected.json`, and is skipped before that version.
+| Check | What it runs |
+|---|---|
+| Python 3.12 to 3.15, Mac | setup and reading the app: 88 projects with known answers, and the setup tests |
+| Minimum Versions | the same, on the oldest supported FastAPI |
+| Newest Versions | the same, on the newest FastAPI |
+| Pages in a browser | what the dashboard shows for 14 projects |
+| `check` | green when all of them are: a merge requires it |
+
+The other tests are not in the CI yet: `tests/README.md` says how to run them.
+
+OpenHood supports FastAPI from the version in `pyproject.toml`. When it changes, change it in `tests.yml`, `README.md` and `documentation/index.md` too: `.github/workflows/fastapi-versions.yml` then tests every version since. A project that uses something newer says so with `needs_fastapi` in its `expected.json`, and is skipped before that version.
 
 What each set covers: `tests/README.md`.
 

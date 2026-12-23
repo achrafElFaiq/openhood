@@ -5,8 +5,11 @@ on:
   pull_request:
     paths: [pyproject.toml, .github/workflows/fastapi-versions.yml]
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   part-1-projects:
@@ -22,9 +25,13 @@ jobs:
           "0.157.0", "0.158.2", "0.159.1", "0.160.0", "0.161.1", "0.162.7", "0.163.2",
           "0.164.0", "0.165.2", "0.166.0", "0.167.0", "0.168.4"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      - run: pip install . fastapi==${{ matrix.fastapi }} uvicorn httpx python-multipart websockets
+      - run: pip install . "fastapi==$FASTAPI" uvicorn httpx python-multipart websockets
+        env:
+          FASTAPI: ${{ matrix.fastapi }}
       - run: python tests/part_1/run_projects.py
