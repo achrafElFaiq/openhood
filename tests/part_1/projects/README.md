@@ -1,11 +1,16 @@
 # Test projects
 
 Small FastAPI backends with known answers, one per folder. Each `expected.json` says what is true about the project.
-The analyser is compared with these answers, so the answers must never come from the analyser.
+OpenHood is compared with these answers, so the answers must never come from OpenHood.
+
+Each project is described in [`TESTED.md`](../TESTED.md). Two forms of `expected.json`:
+
+- **01 to 50**: described below. Their code does not call `openhood`: `support/launcher.py` adds it.
+- **51 to 90**: the fields of [`SPEC.md`](../SPEC.md), for every route and parameter. Their code calls `openhood` itself.
 
 ## Rules for writing a project
 
-1. **Independent.** Write the code and its answers from Python and FastAPI behaviour only. Do not read the analyser's
+1. **Independent.** Write the code and its answers from Python and FastAPI behaviour only. Do not read OpenHood's
    source, its notes or its output, do not run it, and do not guess what it supports. A case it fails is as useful as one it passes.
 2. **Realistic structure.** Write what developers really write. The structure is the test: files, imports, how the app is
    built, how functions reach each other. Function bodies stay minimal (a few lines), but every call must be real code.
@@ -80,7 +85,7 @@ A function is written `path/from/project/root.py:qualified.name`: `Class.method`
 ## Checking the answers
 
 ```bash
-python test_projects/check_labels.py 07_router_factory     # one project, or several; none = all
+python tests/part_1/check_labels.py 07_router_factory     # one project, or several; none = all
 ```
 
 It imports the project with the network blocked and compares `routes` and `handler` with FastAPI's own route table, then

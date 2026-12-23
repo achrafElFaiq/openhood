@@ -1,0 +1,110 @@
+{
+  "title": "One repository, two backends and a shared package",
+  "category": "setup",
+  "covers": [
+    "several backends in one repository",
+    "shared code next to the backend: wider folder",
+    "backend alone: its own folder"
+  ],
+  "git": true,
+  "apps": [
+    {
+      "start": [
+        "orders.main:app"
+      ],
+      "cwd": "services/orders",
+      "pythonpath": [
+        "libs"
+      ],
+      "project": "54_monorepo",
+      "name": "Orders",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/healthz",
+          "function": "healthz",
+          "file": "libs/shop_common/health.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "health"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/orders/{number}",
+          "function": "get_order",
+          "file": "services/orders/orders/main.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "number",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    },
+    {
+      "start": [
+        "billing.main:app"
+      ],
+      "cwd": "services/billing",
+      "project": "billing",
+      "name": "Billing",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/invoices",
+          "function": "list_invoices",
+          "file": "billing/invoices.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "year",
+              "type": "int",
+              "required": false,
+              "default": "2026",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

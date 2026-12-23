@@ -1,0 +1,114 @@
+{
+  "title": "Greenhouse API found by its requirements.txt",
+  "category": "setup",
+  "covers": [
+    "root found from requirements.txt, two folders above",
+    "started from another folder than the root",
+    "handler in another package than the router"
+  ],
+  "pythonpath": [
+    "."
+  ],
+  "apps": [
+    {
+      "start": [
+        "server.api.entry:application"
+      ],
+      "cwd": "server/hardware",
+      "name": "Greenhouse",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/plants/{plant_id}",
+          "function": "get_plant",
+          "file": "server/api/v1/plants.py",
+          "line": 7,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "plants"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "plant_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/watering/open",
+          "function": "open_valve",
+          "file": "server/hardware/valves.py",
+          "line": 1,
+          "summary": null,
+          "description": "Open one valve.\n\nIt closes by itself.",
+          "tags": [
+            "watering"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "zone",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "seconds",
+              "type": "int",
+              "required": false,
+              "default": "30",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/watering/next",
+          "function": "next_round",
+          "file": "server/api/v1/watering.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "watering"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "zone",
+              "type": "str",
+              "required": false,
+              "default": "'all'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

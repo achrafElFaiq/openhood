@@ -1,0 +1,119 @@
+{
+  "title": "Library reading room, the line right after the app",
+  "category": "setup",
+  "covers": [
+    "openhood(app) before any route",
+    "router included after the line",
+    "import between the app and the routes"
+  ],
+  "apps": [
+    {
+      "start": [
+        "reading_room.main:app"
+      ],
+      "name": "Reading room",
+      "version": "2.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/seats",
+          "function": "list_seats",
+          "file": "reading_room/main.py",
+          "line": 12,
+          "summary": null,
+          "description": "Every seat of the room.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "only_free",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/seats/{seat}",
+          "function": "release_seat",
+          "file": "reading_room/main.py",
+          "line": 18,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "seat",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/desks",
+          "function": "list_desks",
+          "file": "reading_room/desks.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/desks/{desk}/lamp",
+          "function": "switch_lamp",
+          "file": "reading_room/desks.py",
+          "line": 11,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "desk",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "on",
+              "type": "bool",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

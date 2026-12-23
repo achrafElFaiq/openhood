@@ -1,0 +1,215 @@
+{
+  "title": "Sensors whose routes are made in a loop",
+  "category": "routes",
+  "covers": [
+    "loop over names",
+    "function renamed by its maker",
+    "functools.partial",
+    "condition true with else",
+    "router never included",
+    "function without a real file",
+    "lambda"
+  ],
+  "env": {
+    "SENSORS_ALERTS": "yes"
+  },
+  "apps": [
+    {
+      "start": [
+        "sensors.main:app"
+      ],
+      "name": "Sensors",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/wind/{sensor}",
+          "function": "read",
+          "file": "sensors/kinds.py",
+          "line": 2,
+          "summary": null,
+          "description": "Last values of a wind sensor.",
+          "tags": [
+            "wind"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "sensor",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "last",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/wind/threshold",
+          "function": "set_threshold",
+          "file": "sensors/kinds.py",
+          "line": 10,
+          "summary": null,
+          "description": "partial(func, *args, **keywords) - new function with partial application\nof the given arguments and keywords.",
+          "tags": [
+            "wind"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "level",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/rain/{sensor}",
+          "function": "read",
+          "file": "sensors/kinds.py",
+          "line": 2,
+          "summary": null,
+          "description": "Last values of a rain sensor.",
+          "tags": [
+            "rain"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "sensor",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "last",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/rain/threshold",
+          "function": "set_threshold",
+          "file": "sensors/kinds.py",
+          "line": 10,
+          "summary": null,
+          "description": "partial(func, *args, **keywords) - new function with partial application\nof the given arguments and keywords.",
+          "tags": [
+            "rain"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "level",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/alerts",
+          "function": "alerts",
+          "file": "sensors/main.py",
+          "line": 28,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/dew-point",
+          "function": "dew_point",
+          "file": "",
+          "line": {
+            "any": true
+          },
+          "summary": null,
+          "description": "Computed from a formula file.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "temperature",
+              "type": "float",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "humidity",
+              "type": "float",
+              "required": false,
+              "default": "0.5",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/version",
+          "function": "<lambda>",
+          "file": "sensors/main.py",
+          "line": 47,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

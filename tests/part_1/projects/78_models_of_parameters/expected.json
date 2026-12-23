@@ -1,0 +1,282 @@
+{
+  "title": "Job board whose parameters are Pydantic models",
+  "category": "parameters",
+  "covers": [
+    "model for the query, the headers, the cookies and a form",
+    "inherited fields, aliases, default factory",
+    "model asked by a dependency",
+    "optional model",
+    "model next to a plain parameter"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "Job board",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/jobs",
+          "function": "search_jobs",
+          "file": "main.py",
+          "line": 41,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "number",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "type": "int",
+              "required": false,
+              "default": "20",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "text",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "sort",
+              "type": "Literal['date', 'pay']",
+              "required": false,
+              "default": "'date'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "skill",
+              "type": "list[str]",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "city",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "x-client",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "user-agent",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "x-retry",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "session_id",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "tracker",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/jobs/{job}/applications",
+          "function": "apply",
+          "file": "main.py",
+          "line": 46,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "job",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "years",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "links",
+              "type": "list[str]",
+              "required": false,
+              "default": "[]",
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/companies",
+          "function": "companies",
+          "file": "main.py",
+          "line": 55,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "number",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "type": "int",
+              "required": false,
+              "default": "20",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/companies/top",
+          "function": "top_companies",
+          "file": "main.py",
+          "line": 60,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "number",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "type": "int",
+              "required": false,
+              "default": "20",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/salaries",
+          "function": "salaries",
+          "file": "main.py",
+          "line": 65,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "number",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "type": "int",
+              "required": false,
+              "default": "20",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "country",
+              "type": "str",
+              "required": false,
+              "default": "'FR'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

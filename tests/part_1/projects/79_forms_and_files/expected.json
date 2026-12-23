@@ -1,0 +1,264 @@
+{
+  "title": "Photo albums with forms and files",
+  "category": "parameters",
+  "covers": [
+    "file next to form fields",
+    "list of files, bytes, optional file",
+    "form model holding a file",
+    "form sent as multipart without a file",
+    "form without a file"
+  ],
+  "apps": [
+    {
+      "start": [
+        "photos.main:app"
+      ],
+      "name": "Photos",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/photos",
+          "function": "add_photo",
+          "file": "photos/uploads.py",
+          "line": 15,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "uploads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "file",
+              "type": "UploadFile",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "caption",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "rating",
+              "type": {
+                "any_of": [
+                  "int | None",
+                  "Optional[int]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/photos/batch",
+          "function": "add_photos",
+          "file": "photos/uploads.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "uploads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "files",
+              "type": {
+                "any_of": [
+                  "list[UploadFile]",
+                  "List[UploadFile]"
+                ]
+              },
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "album-name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/photos/{photo_id}/raw",
+          "function": "replace",
+          "file": "photos/uploads.py",
+          "line": 25,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "uploads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "photo_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "content",
+              "type": "bytes",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "thumbnail",
+              "type": "UploadFile | None",
+              "required": false,
+              "default": null,
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/albums",
+          "function": "add_album",
+          "file": "photos/uploads.py",
+          "line": 30,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "uploads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "title",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "cover",
+              "type": "UploadFile",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "tags",
+              "type": "list[str]",
+              "required": false,
+              "default": "[]",
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/search",
+          "function": "search",
+          "file": "photos/uploads.py",
+          "line": 35,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "uploads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "words",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "exact",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "query",
+              "name": "page",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/comments",
+          "function": "comment",
+          "file": "photos/uploads.py",
+          "line": 40,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "uploads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "text",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

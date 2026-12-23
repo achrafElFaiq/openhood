@@ -1,0 +1,253 @@
+{
+  "title": "Card game with WebSockets and hidden routes",
+  "category": "routes",
+  "covers": [
+    "WebSocket parameters of every kind",
+    "dependencies of the app on a WebSocket",
+    "Starlette websocket_route",
+    "same path for HTTP and WebSocket",
+    "hidden, deprecated, both"
+  ],
+  "apps": [
+    {
+      "start": [
+        "game.main:app"
+      ],
+      "name": "Card game",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "WEBSOCKET",
+          "path": "/v1/live/tables/{table}",
+          "function": "table_events",
+          "file": "game/live.py",
+          "line": 12,
+          "summary": null,
+          "description": "Every move of a table.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "region",
+              "type": "str",
+              "required": false,
+              "default": "'eu'",
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "table",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "speed",
+              "type": "float",
+              "required": false,
+              "default": "1.0",
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "user-agent",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "session",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "token",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "WEBSOCKET",
+          "path": "/v1/live/lobby",
+          "function": "lobby",
+          "file": "game/live.py",
+          "line": 24,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "region",
+              "type": "str",
+              "required": false,
+              "default": "'eu'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "WEBSOCKET",
+          "path": "/raw/{room}",
+          "function": "raw",
+          "file": "game/main.py",
+          "line": 15,
+          "summary": null,
+          "description": "Without FastAPI.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "WEBSOCKET",
+          "path": "/echo",
+          "function": "echo",
+          "file": "game/main.py",
+          "line": 21,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "region",
+              "type": "str",
+              "required": false,
+              "default": "'eu'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/echo",
+          "function": "echo_help",
+          "file": "game/main.py",
+          "line": 26,
+          "summary": null,
+          "description": "How to use the echo.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "region",
+              "type": "str",
+              "required": false,
+              "default": "'eu'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "verbose",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/scores",
+          "function": "scores",
+          "file": "game/main.py",
+          "line": 32,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "scores"
+          ],
+          "deprecated": true,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "region",
+              "type": "str",
+              "required": false,
+              "default": "'eu'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "top",
+              "type": "int",
+              "required": false,
+              "default": "10",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/scores/{player}",
+          "function": "player_score",
+          "file": "game/main.py",
+          "line": 37,
+          "summary": "One player",
+          "description": "",
+          "tags": [
+            "scores"
+          ],
+          "deprecated": true,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "region",
+              "type": "str",
+              "required": false,
+              "default": "'eu'",
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "player",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

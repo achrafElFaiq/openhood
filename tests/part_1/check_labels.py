@@ -1,6 +1,6 @@
 """Checks each expected.json against FastAPI itself: imports the project, network blocked, and compares the route table.
 
-python check_labels.py [FOLDER ...]        default: every project next to this file. Needs fastapi in the interpreter used.
+python check_labels.py [FOLDER ...]        default: projects 01 to 50, whose labels have this form. Needs fastapi in the interpreter used.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "projects"
 FIELDS = {"title", "category", "covers", "outcome", "apps", "env", "not_installed", "routes", "external", "local_lookalikes",
           "startup", "middleware"}
 SERVICES = {"llm", "database", "cache", "http", "queue", "storage", "email", "other"}
@@ -184,7 +184,7 @@ def main() -> None:
     if sys.argv[1:2] == ["--served"]:
         print(json.dumps(served(sys.argv[2], json.loads(sys.argv[3]), json.loads(sys.argv[4]))))
         return
-    names = sys.argv[1:] or sorted(p.parent.name for p in HERE.glob("*/expected.json"))
+    names = sys.argv[1:] or sorted(p.parent.name for p in HERE.glob("*/expected.json") if "outcome" in json.loads(p.read_text(encoding="utf-8")))
     failed = 0
     for n in names:
         bad = check(HERE / n)

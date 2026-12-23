@@ -1,0 +1,50 @@
+{
+  "title": "Airport gates, root path given to the server, app wrapped",
+  "category": "setup",
+  "covers": [
+    "--root-path of the server",
+    "the served object is a middleware around the app"
+  ],
+  "apps": [
+    {
+      "start": [
+        "--root-path",
+        "/airport",
+        "gates:app"
+      ],
+      "name": "Gates",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/gates/{gate}",
+          "function": "gate_state",
+          "file": "gates.py",
+          "line": 8,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "gate",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ],
+      "root_path": "/airport"
+    }
+  ]
+}

@@ -1,0 +1,466 @@
+{
+  "title": "Recipes with every kind of JSON body",
+  "category": "parameters",
+  "covers": [
+    "one model, several bodies, embed",
+    "nested, recursive and generic models, PEP 695 generic",
+    "discriminated union, optional union",
+    "dataclass, TypedDict, RootModel",
+    "list, set, dict and scalar bodies",
+    "body default",
+    "another media type",
+    "DELETE with a body"
+  ],
+  "apps": [
+    {
+      "start": [
+        "recipes.main:app"
+      ],
+      "name": "Recipes",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/recipes",
+          "function": "create",
+          "file": "recipes/main.py",
+          "line": 13,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "recipe",
+              "type": "Recipe",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/recipes/{recipe_id}",
+          "function": "update",
+          "file": "recipes/main.py",
+          "line": 18,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "recipe_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "recipe",
+              "type": "Recipe",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "body",
+              "name": "author",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "body",
+              "name": "note",
+              "type": "Note | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/ingredients",
+          "function": "add_ingredient",
+          "file": "recipes/main.py",
+          "line": 23,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "ingredient",
+              "type": "Ingredient",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/ingredients/import",
+          "function": "import_ingredients",
+          "file": "recipes/main.py",
+          "line": 28,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "page",
+              "type": "Page[Ingredient]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "query",
+              "name": "dry_run",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PATCH",
+          "path": "/titles",
+          "function": "rename",
+          "file": "recipes/main.py",
+          "line": 33,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "edit",
+              "type": "Edit[str]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/cook",
+          "function": "cook",
+          "file": "recipes/main.py",
+          "line": 38,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "how",
+              "type": {
+                "any_of": [
+                  "Bake | Boil",
+                  "Union[Bake, Boil]"
+                ]
+              },
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/cook/any",
+          "function": "cook_any",
+          "file": "recipes/main.py",
+          "line": 43,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "how",
+              "type": "Bake | Boil | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/notes",
+          "function": "add_note",
+          "file": "recipes/main.py",
+          "line": 48,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "note",
+              "type": "Note",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/shopping",
+          "function": "shop",
+          "file": "recipes/main.py",
+          "line": 53,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "shopping",
+              "type": "Shopping",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/steps",
+          "function": "steps",
+          "file": "recipes/main.py",
+          "line": 58,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "steps",
+              "type": "Steps",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/quantities",
+          "function": "quantities",
+          "file": "recipes/main.py",
+          "line": 63,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "quantities",
+              "type": "list[Quantity]",
+              "required": false,
+              "default": "[Quantity(amount=1.0, unit='g')]",
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/raw",
+          "function": "raw",
+          "file": "recipes/main.py",
+          "line": 68,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "data",
+              "type": "dict[str, Any]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/raw/any",
+          "function": "raw_any",
+          "file": "recipes/main.py",
+          "line": 73,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "data",
+              "type": "Any",
+              "required": false,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/remind",
+          "function": "remind",
+          "file": "recipes/main.py",
+          "line": 78,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "on",
+              "type": "date",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "body",
+              "name": "message",
+              "type": "str",
+              "required": false,
+              "default": "'Cook!'",
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PATCH",
+          "path": "/recipes/{recipe_id}",
+          "function": "merge",
+          "file": "recipes/main.py",
+          "line": 83,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "recipe_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "changes",
+              "type": "dict",
+              "required": true,
+              "default": null,
+              "media_type": "application/merge-patch+json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/recipes",
+          "function": "delete_many",
+          "file": "recipes/main.py",
+          "line": 88,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "ids",
+              "type": "set[int]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Kitchen without any project file",
+  "category": "setup",
+  "covers": [
+    "no pyproject, setup.py, requirements.txt or .git: folder of the start",
+    "namespace package"
+  ],
+  "apps": [
+    {
+      "start": [
+        "serve:app"
+      ],
+      "name": "FastAPI",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/dishes",
+          "function": "dishes",
+          "file": "kitchen/menu.py",
+          "line": 4,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "day",
+              "type": "date",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

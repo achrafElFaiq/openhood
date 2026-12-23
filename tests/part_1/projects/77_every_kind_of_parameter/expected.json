@@ -1,0 +1,426 @@
+{
+  "title": "Hotel search with every way to ask for a value",
+  "category": "parameters",
+  "covers": [
+    "old style and Annotated",
+    "aliases, underscores of headers",
+    "enums, Literal, dates, Decimal, PEP 695 alias, NewType",
+    "defaults of all kinds, default factories",
+    "optional and list values",
+    "parameter hidden from the documentation",
+    "untyped and Any"
+  ],
+  "apps": [
+    {
+      "start": [
+        "hotel.main:app"
+      ],
+      "name": "Hotel",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/old/rooms/{room}",
+          "function": "room",
+          "file": "hotel/old_style.py",
+          "line": 10,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "old"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "room",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "night",
+              "type": "date",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "board",
+              "type": "Board",
+              "required": false,
+              "default": "<Board.half: 'half'>",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "stars",
+              "type": "Stars",
+              "required": false,
+              "default": "<Stars.five: 5>",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "q",
+              "type": {
+                "any_of": [
+                  "str | None",
+                  "Optional[str]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "words",
+              "type": {
+                "any_of": [
+                  "list[str]",
+                  "List[str]"
+                ]
+              },
+              "required": false,
+              "default": "[]",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "size",
+              "type": {
+                "any_of": [
+                  "list[int] | None",
+                  "Optional[List[int]]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "price",
+              "type": {
+                "any_of": [
+                  "int | float",
+                  "Union[int, float]"
+                ]
+              },
+              "required": false,
+              "default": "10.5",
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "x-request-id",
+              "type": "str",
+              "required": false,
+              "default": "'none'",
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "user-agent",
+              "type": {
+                "any_of": [
+                  "str | None",
+                  "Optional[str]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "strange_header",
+              "type": "str",
+              "required": false,
+              "default": "'a'",
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "Accept-Language",
+              "type": "str",
+              "required": false,
+              "default": "'fr'",
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "session",
+              "type": {
+                "any_of": [
+                  "str | None",
+                  "Optional[str]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "ui-theme",
+              "type": "str",
+              "required": false,
+              "default": "'dark'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "empty",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "anything",
+              "type": "Any",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "untyped",
+              "type": "Any",
+              "required": false,
+              "default": "3",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/new/rooms/{room}/{floor}",
+          "function": "room",
+          "file": "hotel/new_style.py",
+          "line": 17,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "new"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "room",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "floor",
+              "type": {
+                "any_of": [
+                  "int",
+                  "RoomNumber"
+                ]
+              },
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "since",
+              "type": "datetime",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "guest",
+              "type": "GuestId",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "sort",
+              "type": "Literal['price', 'size']",
+              "required": false,
+              "default": "'price'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "level",
+              "type": {
+                "any_of": [
+                  "Literal[1, 2] | None",
+                  "Optional[Literal[1, 2]]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "limit",
+              "type": "int",
+              "required": false,
+              "default": "20",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "pair",
+              "type": "int",
+              "required": false,
+              "default": "4",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "made",
+              "type": "list[str]",
+              "required": false,
+              "default": "['a']",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "tag",
+              "type": "set[str] | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "at",
+              "type": "time | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "stay",
+              "type": "timedelta",
+              "required": false,
+              "default": "datetime.timedelta(days=1)",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "budget",
+              "type": "Decimal",
+              "required": false,
+              "default": "Decimal('99.90')",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "secret",
+              "type": "str",
+              "required": false,
+              "default": "'no'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "old",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "search-words",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "x-trace",
+              "type": "list[str] | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "if-match",
+              "type": "str",
+              "required": false,
+              "default": "'*'",
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "visit",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/new/random",
+          "function": "lucky",
+          "file": "hotel/new_style.py",
+          "line": 42,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "new"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "seed",
+              "type": "int",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "boards",
+              "type": "list[Board]",
+              "required": false,
+              "default": "[<Board.none: 'none'>]",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}
