@@ -31,7 +31,7 @@ See `AGENTS.md`: how OpenHood works, and which file to open for each kind of cha
 
 ## Tests
 
-The tests will run in CI on each pull request, and a pull request is merged when they pass. Nobody has to run them by hand. The CI is not set up yet.
+The CI (`.github/workflows/tests.yml`) runs the tests of part 1, setup and reading the app, on each pull request. A pull request is merged when they pass. The other tests are not in the CI yet: `tests/README.md` says how to run them.
 
 What each set covers: `tests/README.md`.
 

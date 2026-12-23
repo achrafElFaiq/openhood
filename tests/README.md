@@ -11,9 +11,10 @@ Results and every bug found: `docs/testing.md`.
 
 ## Part 1
 
-In an environment with `part_1/requirements.txt`, pytest, websockets and the OpenHood of this repository:
+The CI runs it on each pull request (`.github/workflows/tests.yml`). To run it here, in a Python 3.12 environment:
 
 ```bash
+pip install . -r tests/part_1/requirements.txt
 python tests/part_1/run_projects.py          # the 88 projects; add names to run some of them
 pytest tests/part_1/setup                    # not `python -m pytest`: it would import from the repository's folder
 node tests/part_1/page_check.cjs             # 14 projects in a browser; needs playwright
