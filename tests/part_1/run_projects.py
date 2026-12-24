@@ -396,7 +396,7 @@ class Project:
             code, seconds = server.stop()
             if code != plain_code:
                 found.append(f"stop: expected exit code {plain_code} as without openhood, got {code}: {last_lines(server.err)}")
-            if seconds > 5:
+            if seconds > 10:                                       # openhood has 8 s to save the last runs: Docker waits for 10
                 found.append(f"stop: took {seconds:.0f} s")
             if server.err.count("Traceback") > plain_errors.count("Traceback"):
                 found.append(f"stderr: a Traceback that is not there without openhood: {last_lines(server.err)}")
