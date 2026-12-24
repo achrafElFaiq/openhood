@@ -1,0 +1,60 @@
+name: Test that every function is recorded
+run-name: "Test that every function is recorded · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+on:
+  pull_request:
+  push:
+    branches: [master, "0.*"]
+  schedule:
+    - cron: "0 3 * * *"        # every night: finds a new release of FastAPI that breaks OpenHood
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functions:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "Linux, Python 3.12", python: "3.12"}
+          - {name: "Linux, Python 3.13", python: "3.13"}
+          - {name: "Linux, Python 3.14", python: "3.14"}
+          - {name: "Linux, Python 3.15", python: "3.15"}
+          - {name: "Oldest FastAPI", python: "3.12", versions: "--resolution lowest-direct"}      # the minimum of pyproject.toml
+          - {name: "Newest FastAPI", python: "3.12", versions: "--upgrade"}
+          - {name: "Event loop: uvloop", python: "3.12", loop: uvloop}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - run: uv sync $VERSIONS --no-editable --group tests $SERVERS
+        env:
+          SERVERS: ${{ matrix.loop && '--group servers' || '' }}
+          UV_PYTHON: ${{ matrix.python }}
+          VERSIONS: ${{ matrix.versions || '--locked' }}      # --locked: the exact versions of uv.lock
+      - run: uv run --no-sync python tests/part_3a/run.py --loop "$LOOP"
+        env:
+          LOOP: ${{ matrix.loop || 'asyncio' }}
+
+  all-green:                   # the check a merge requires: green when all the others are
+    name: "Functions: all green"
+    if: always()
+    needs: [functions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
