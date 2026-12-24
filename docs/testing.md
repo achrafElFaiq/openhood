@@ -416,6 +416,7 @@ Files moved into `analysis/`, `recording/`, `storage/`, `dashboard/`; two functi
 | The app sees OpenHood | `__getattr__` of an object was called; an object stayed in memory after its request |
 | The start could block for seconds | the dashboard asked the network for the name of the machine |
 | `__annotate__` shown as a function | Python 3.14 |
+| A question of the dashboard fails with `KeyError` | seen once on GitHub: a run saved between two reads of the file. A question now reads everything from the same moment |
 
 Not decidable, so left out of the graph: see "What may be missing" in `SPEC.md`.
 
