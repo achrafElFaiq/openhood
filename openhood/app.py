@@ -214,8 +214,8 @@ class Live:
         run = self.runs[rid][0]
         done = run.done                                           # read first: nothing is added after it
         events = run.events[since:]
-        if run.hidden:
-            events = json.loads(run.mask(json.dumps(events, ensure_ascii=False, default=str)))
+        if run.secrets.values:
+            events = run.secrets.mask_data(json.loads(json.dumps(events, ensure_ascii=False, default=str)))
         return {"events": events, "done": done, "dropped": run.dropped}
 
     def code(self, file: str, name: str, line: int) -> dict | None:

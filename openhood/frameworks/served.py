@@ -10,7 +10,7 @@ from fastapi.routing import iter_route_contexts
 from starlette.routing import Match, compile_path, get_route_path
 
 from ..read_app import is_fastapi_page, methods_of, user_routes
-from ..recording.label import of_type
+from ..storage.kind_of_data import of_type
 
 
 class Route:

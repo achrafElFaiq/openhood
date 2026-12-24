@@ -7,9 +7,9 @@ import json
 import re
 from urllib.parse import parse_qsl
 
-from ..recording.label import received, returned
-from ..recording.shape import learn, shape
-from ..recording.values import hide, hide_data, secret
+from ..recording.details.describe_value import learn, shape
+from ..recording.details.hide_secrets import MASK, hide, hide_data, is_secret_name
+from .kind_of_data import received, returned
 
 FACTS = 300                                                      # facts of one kind about one thing
 
@@ -40,13 +40,17 @@ class Save:
     def _text(self, body: str | None) -> int | None:
         if body is None:
             return None
-        body = self.run.mask(body)
+        body = self.run.secrets.mask(body)
         if body not in self.texts:
             h = hashlib.sha256(body.encode("utf-8", "replace")).digest()
             self.db.execute("INSERT INTO payload(sha256, body) VALUES (?, ?) ON CONFLICT DO NOTHING",
                             (h, body.encode("utf-8", "replace").decode()))
             self.texts[body] = self.db.execute("SELECT id FROM payload WHERE sha256 = ?", (h,)).fetchone()[0]
         return self.texts[body]
+
+    def _json(self, data) -> int | None:
+        """Masked first: in JSON, a secret with a quote in it is not written as it is."""
+        return self._text(json.dumps(self.run.secrets.mask_data(data), ensure_ascii=False))
 
     def _known(self, kind: str, function: int | None = None, number: int = 0) -> set:
         who, i = ("function_id", function) if function else ("route_id", self.route)
@@ -63,20 +67,28 @@ class Save:
         key = kind, at and at[0], number
         have = self.known[key] if key in self.known else self.known.setdefault(key, self._known(*key))
         for s in seen:
-            for place, type in learn(have, s):
+            for place, type in learn(have, self._without_secret_names(s)):
                 if (place, type) in have or len(have) < FACTS:
                     have.add((place, type))
                     self._fact(kind, at, place, type, number)
 
+    def _without_secret_names(self, seen: tuple[set, dict]) -> tuple[set, dict]:
+        """The names of the fields come from the data: a secret can be one, in {api_key: ...}."""
+        mask = self.run.secrets.mask
+        if not self.run.secrets.values:
+            return seen
+        facts, names = seen
+        return {(mask(place), type) for place, type in facts}, {mask(place): {mask(name) for name in all_names} for place, all_names in names.items()}
+
     def _request(self) -> None:
         run, self.known = self.run, {}
-        run.hide_sent()
+        run.secrets.add_exchange(run.request, run.answer)
         given, seen, sent = {}, [], None
         if params := run.request.get("params"):                    # the values in the address
-            given["path"] = {k: "•••" if secret(k) else hide(v) for k, v in params.items()}
+            given["path"] = {k: MASK if is_secret_name(k) else hide(v) for k, v in params.items()}
         query = parse_qsl(run.request["query"], keep_blank_values=True)
         if query:
-            given["query"] = {k: "•••" if secret(k) else hide(v) for k, v in query}
+            given["query"] = {k: MASK if is_secret_name(k) else hide(v) for k, v in query}
             seen.append(shape(dict(query), "query"))
         body, kind = run.request["body"], run.request["type"]
         if body:
@@ -86,7 +98,7 @@ class Save:
                 seen.append(shape(data[0], "body"))
             elif "x-www-form-urlencoded" in kind and run.request["size"] == len(body):
                 form = dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
-                given["body"] = {k: "•••" if secret(k) else hide(v) for k, v in form.items()}
+                given["body"] = {k: MASK if is_secret_name(k) else hide(v) for k, v in form.items()}
                 seen.append(shape(form, "body"))
             else:
                 given["body"] = f"<{run.request['size']:,} bytes, {kind or 'no content type'}>"
@@ -94,7 +106,7 @@ class Save:
         kind, body, status = run.answer["type"], run.answer["body"], run.answer["status"]
         data = _json(body) if "json" in kind and run.answer["size"] == len(body) else None
         if data is not None:
-            output = json.dumps(hide_data(data[0]), ensure_ascii=False)
+            output = json.dumps(run.secrets.mask_data(hide_data(data[0])), ensure_ascii=False)
         elif body and any(x in kind for x in ("json", "text", "xml", "yaml")):
             output = hide(body.decode("utf-8", "replace"))
         else:
@@ -103,9 +115,9 @@ class Save:
         refused = status == 422 and data is not None and isinstance(data[0], dict) and isinstance(data[0].get("detail"), list)
         labels = received(run.about, run.request, sent, refused), returned(run.about, run.answer, data, refused, self._returned())
         self.id = self.db.execute("INSERT INTO run(route_id, source, path, started_at, duration_us, status, stopped, traced, input_id, output_id, output_type, output_size, dropped, input_label, output_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                  (self.route, run.source, run.mask(hide(run.request["path"])), run.started, int(run.took * 1000), status,
+                                  (self.route, run.source, run.secrets.mask(hide(run.request["path"])), run.started, int(run.took * 1000), status,
                                    run.stopped, run.traced,
-                                   self._text(json.dumps(given, ensure_ascii=False)) if given else None, self._text(output),
+                                   self._json(given) if given else None, self._text(output),
                                    kind or None, run.answer["size"], run.dropped, *labels)).lastrowid
         if refused:
             have = self._known("refused")
@@ -178,16 +190,16 @@ class Save:
             db.execute("INSERT INTO call VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (self.id, i, s["parent"], at[1], no[i], via.get("package"), via.get("name"), int(s["at"] * 1000),
                         int(s["ms"] * 1000) if "ms" in s else None, s.get("items") or None,
-                        self._text(json.dumps(s["args"], ensure_ascii=False)),
+                        self._json(s["args"]),
                         self._text(s.get("value")) if i not in ended else None, ended.get(i),
-                        self._text(json.dumps(detail, ensure_ascii=False)) if detail else None))
+                        self._json(detail) if detail else None))
             self._shapes("input", run.shapes.get((i, "input"), []), at)
             self._shapes("output", run.shapes.get((i, "output"), []), at)
             self._fact("call", who[s["parent"]] if s["parent"] is not None else None,
                        type=via.get("package") or "" if s["parent"] is not None else "", callee=at[0])
         for n, e in enumerate(run.errors, 1):
             db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?,?)",
-                       (self.id, n, e["exception"], e["code"], self.run.mask(e["message"]), e["statement"], e["raised"],
+                       (self.id, n, e["exception"], e["code"], self.run.secrets.mask(e["message"]), e["statement"], e["raised"],
                         e["caught"], int(e["escaped"] and e["caught"] is None), e.get("line") or None))
             for kind, step in (("raised", e["raised"]), ("caught", e["caught"])):
                 # an error handled where it happens is not given to the caller

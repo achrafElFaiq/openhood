@@ -1,5 +1,6 @@
 """Which files are the project's."""
 
+import inspect
 import os
 import sys
 from pathlib import Path
@@ -20,6 +21,12 @@ class ProjectFiles(dict):
             return None                                            # not kept: a program can generate code without end
         self[path] = shown = self._look(path)
         return shown
+
+    def has_function(self, code) -> bool:
+        """This code is a function written in the project: not a library's, nor a module, a class body, a lambda, or the `__annotate__`
+        that Python writes to compute the types of the arguments."""
+        is_written = code.co_name[0] != "<" and code.co_name != "__annotate__" and bool(code.co_flags & inspect.CO_OPTIMIZED)
+        return is_written and self[code.co_filename] is not None
 
     def source(self, file: str) -> tuple[float, bytes]:
         """The source of a file as it was when one of its functions first ran: it can be edited right after."""
