@@ -14,6 +14,14 @@ def latest(path):
 def saved(path):
     r = latest(path); return r, a.dash("/api/saved", id=r["id"])
 def calls(s, name): return [c for c in s["calls"] if c["qualname"] == name]
+def asked_with_python_loop(path, rid):
+    b = App(BB+"/apps/core", "core", 9106, 9107, env={"UVICORN_LOOP": "asyncio"}).start().ready()
+    try:
+        httpx.get(b.url(path), params={"rid": rid}, timeout=30); time.sleep(1.5)
+        r = next(r for r in b.dash("/api/runs")["runs"] if r["path"] == path)
+        return r, b.dash("/api/saved", id=r["id"])
+    finally:
+        b.stop()
 def ext_of(s):
     steps = {c["step"]: c for c in s["calls"]}
     return [(steps[e["step"]]["qualname"], steps[e["step"]]["detail"]["head"] + e["line_offset"], e["host"], e["port"], e["times"]) for e in s["external"]]
@@ -155,6 +163,8 @@ try:
             r, s = saved(f"/ext/{k}?rid=RID-{k}".split("?")[0])
             ex = ext_of(s)
             check(f"ext {k}: host:port+function+line", (fn, ML[k], 9150), ex, any(e[0]==fn and e[1]==ML[k] and e[3]==9150 for e in ex))
+            if k == "httpx_async":  # uvloop is written in C and does not give the content: see it with Python's own loop
+                r, s = asked_with_python_loop(f"/ext/{k}", f"RID-{k}")
             wire = [w for c in calls(s, fn) for w in (c["detail"].get("wire") or [])]
             check(f"ext {k}: sent content holds rid", f"RID-{k}", [w.get("out","")[-60:] for w in wire], any(f"RID-{k}" in (w.get("out") or "") for w in wire))
             check(f"ext {k}: received content holds echo", "echo_body", [w.get("back","")[-60:] for w in wire], any(f"RID-{k}" in (w.get("back") or "") for w in wire))
