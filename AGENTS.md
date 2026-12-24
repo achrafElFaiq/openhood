@@ -16,10 +16,14 @@ Paths are in `openhood/`.
 | To change | Go to |
 |---|---|
 | Start, stop, following a request, runs sent from the dashboard | `app.py` |
-| Which functions are recorded, who called whom | `recording/recorder.py` |
-| Outside calls | `recording/network.py` |
-| How values are shown, hidden secrets | `recording/values.py` |
-| The one-word label of an input or output | `recording/label.py` |
+| Which functions ran, who called whom | `recording/graph.py` |
+| What Python tells us, and what we do with it | `recording/recorder.py` |
+| Outside calls | `recording/details/connections.py`, then `python_sockets.py`, `c_connections.py`, `readable_exchange.py` |
+| Work given to a thread, a task or a queue | `recording/handed_work.py` |
+| How values are shown | `recording/details/show_value.py` |
+| Hidden secrets | `recording/details/hide_secrets.py`, `found_secrets.py` |
+| What a value is made of, for "New" | `recording/details/describe_value.py` |
+| The one-word label of an input or output | `storage/kind_of_data.py` |
 | Database tables | `storage/schema.sql` |
 | Which files are the project's | `project.py` |
 | Saving a run | `storage/store.py`, `storage/save.py` |

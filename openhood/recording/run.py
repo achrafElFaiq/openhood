@@ -1,86 +1,80 @@
-"""One recorded request: its events, and what is kept while it runs."""
+"""The notebook of one request (Run), and one function that runs in it (Call)."""
 
 from __future__ import annotations
 
 import itertools
-import json
-import re
 import time
-from urllib.parse import parse_qsl
 
-from .values import secret
+from .details.found_secrets import FoundSecrets
+
+MAX_CHARACTERS = 8_000_000                                       # of all the values kept in one run
+
+
+class Call:
+    """One function of the project that is running."""
+
+    def __init__(self, run: "Run", number: int, parent: int | None, frame):
+        self.run, self.number, self.parent, self.frame = run, number, parent, frame
+        self.place_before = None                                 # what ran before it: it runs again after
+        self.is_paused = False                                   # a generator that gave an item
+        self.called_by: Call | None = None                       # its caller, in the same task or thread
+        self.is_run_by_framework = False                         # nothing of the project above it: the request itself, as a route
+        self.works_for = None                                    # the other request that this worker works for now
+        self.has_new_place = False                               # that changed while it waited: its context does not know yet
+        self.started = run.ms()
+        self.line_counts: dict[int, int] = {}                    # line -> how many times it ran
+        self.items_given = 0                                     # by a generator
+        self.handled_errors: dict[int, tuple] = {}               # id of an exception -> (exception, line)
+        self.inputs: dict[str, str] = {}                         # argument -> its value at the start, as text
+        # after each statement, the values of its variables. A value is kept once, in `texts`
+        self.statement: int | None = None                        # first line of the one that runs
+        self.values_after: dict[int, list[dict[str, int]]] = {}  # statement -> for each pass, variable -> place in `texts`
+        self.texts: list[str] = []
+        self.place_of_text: dict[str, int] = {}
+        self.connections: list = []                              # those its current line uses
+        self.exchanges: dict[tuple[int, int], list[dict]] = {}   # (line, which pass) -> the bytes sent and received
+
+    @property
+    def line(self) -> int:
+        return self.frame.f_lineno
+
+    def passes(self, line: int) -> int:
+        return self.line_counts.get(line, 0)
 
 
 class Run:
-    """One recorded request. `events` only grows: the page asks for what it has not seen yet."""
+    """The notebook of one request. `events` only grows: the page asks for what it has not seen yet."""
 
     def __init__(self, route: str = "", source: str = "http"):
         self.route, self.source, self.events, self.t0, self.started = route, source, [], time.perf_counter(), time.time_ns() // 1000
-        self.at: dict[int, object] = {}                          # step -> its running frame
-        self.shapes: dict[tuple[int, str], list] = {}            # (step, "input" or "output") -> what the values are made of
-        self.names: dict[int, str] = {}                          # step -> qualified name
-        self.errors: list[dict] = []                             # each exception once, however many functions it crossed
-        self.error_of: dict[int, int] = {}                       # id of an exception -> its place in `errors`
-        self.text, self.traced, self.tokens = 0, False, None
-        self.served: tuple[str, str] | None = None               # (method, path template) of the route that answered
-        self.about: dict = {}                                    # what the code says about this route
         self.request = {"path": "", "query": "", "type": "", "body": b"", "size": 0, "names": set(), "headers": []}
         self.answer = {"status": None, "type": "", "headers": [], "body": b"", "size": 0}
-        self.took, self.stopped = 0.0, False
-        self.frames: dict = {}                                   # running frame -> its step
-        self.ids = itertools.count()
-        self.done, self.dropped = False, 0
-        self.hidden: set[str] = set()                            # values that a secret name held: hidden wherever they go next
-        self.out: set = set()                                    # (step, line, which time it ran, host, port) already told
-        # frame -> the connections its line is using: [(socket, bytes sent before, step, line, which time)]
-        self.claims: dict = {}
-        # calls a library is making on a connection: a number -> (object, connection, (socket, bytes sent before, step, line,
-        # which time))
-        self.inside: dict = {}
-        # (step, line, which time it ran) -> [{"key", "out", "in"}]: each exchange of bytes by Python code
-        self.wire: dict = {}
+        self.served: tuple[str, str] | None = None               # (method, path template) of the route that answered
+        self.about: dict = {}                                    # what the code says about this route
+        self.took, self.stopped, self.done, self.traced = 0.0, False, False, False
 
-    def keep_hidden(self, name, value) -> None:
-        """`api_key` held this value: `return api_key` gives it to a caller under another name. A short or plain word, or a number, is left out: it would hide ordinary text."""
-        if secret(name) and isinstance(value, str) and len(self.hidden) < 200:
-            v = str.__str__(value)
-            if not re.search(r"\s", v) and re.search(r"[^\d.,+-]", v) and (len(v) >= 16 or len(v) >= 8 and re.search(r"\d", v)):
-                self.hidden |= {v, json.dumps(v)[1:-1], json.dumps(v, ensure_ascii=False)[1:-1], repr(v)[1:-1]}
+        # the graph
+        self.token = None                                        # what gives back its place to a run around this one
+        self.inside: Run | None = None                           # that run
+        self.taken: dict[tuple[int, int], bool] = {}             # (queue, item) read from a queue -> this run had put it
+        self.numbers = itertools.count()                         # of the calls
+        self.names: dict[int, str] = {}                          # number of a call -> qualified name
+        self.dropped = 0                                         # calls over the limit
+        self.open_by_number: dict[int, Call] = {}
 
-    def hide_sent(self) -> None:
-        """The secrets of the request itself: the function that reads them may be a library's, whose values are not followed."""
-        sent = self.request
-        for name, value in sent["headers"]:
-            if name == "cookie":
-                for part in value.split(";"):
-                    cookie, _, held = part.strip().partition("=")
-                    self.keep_hidden(cookie, held)
-            else:                                                  # "Bearer abc": the app reads abc
-                self.keep_hidden(name, value.split(" ", 1)[-1] if name == "authorization" else value)
-        fields = [*parse_qsl(sent["query"]), *(sent.get("params") or {}).items()]
-        if "x-www-form-urlencoded" in sent["type"]:
-            fields += parse_qsl(sent["body"].decode("utf-8", "replace"))
-        for name, value in fields:
-            self.keep_hidden(name, value)
-        if "json" in sent["type"] or not sent["type"]:
-            try:
-                self._hide_in(json.loads(sent["body"]))
-            except (ValueError, RecursionError):
-                pass
+        # the details
+        self.shapes: dict[tuple[int, str], list] = {}            # (number of a call, "input" or "output") -> what the values are made of
+        self.errors: list[dict] = []                             # each exception once, however many functions it crossed
+        self.error_places: dict[int, int] = {}                   # id of an exception -> its place in `errors`
+        self.characters = 0                                      # of the values kept so far
+        self.secrets = FoundSecrets()
+        self.addresses_told: set = set()                         # (call, line, which pass, host, port)
+        # what a library is doing on a connection: a number -> (object, connection, use of the connection)
+        self.library_calls: dict = {}
 
-    def _hide_in(self, data) -> None:
-        if isinstance(data, dict):
-            for name, value in data.items():
-                self.keep_hidden(name, value)
-                self._hide_in(value)
-        elif isinstance(data, list):
-            for value in data:
-                self._hide_in(value)
-
-    def mask(self, text: str) -> str:
-        for v in sorted(self.hidden, key=len, reverse=True):
-            text = text.replace(v, "•••")
-        return text
+    @property
+    def is_full(self) -> bool:
+        return self.characters >= MAX_CHARACTERS
 
     def ms(self) -> float:
         return round((time.perf_counter() - self.t0) * 1000, 2)

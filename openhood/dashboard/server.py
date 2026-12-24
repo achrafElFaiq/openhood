@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import socket
+import socketserver
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -124,6 +125,13 @@ def _handler(live, host: str):
 
 
 class _Server(ThreadingHTTPServer):
+    request_queue_size = 128                                     # connections that can wait: 5 by default, the next ones are refused
+
+    def server_bind(self) -> None:
+        """Without Python's own version, that asks the network for the name of this machine: it can take seconds, and the app waits."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     daemon_threads = True
 
 

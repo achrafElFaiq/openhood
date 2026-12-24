@@ -1,12 +1,36 @@
-"""What the page asks: the saved runs, the overview, what is known of a function. Each question opens the file for itself, read only."""
+"""What the page asks: the saved runs, the overview, what is known of a function. Each question opens the file for itself, read only,
+and sees it as it was when the question began: runs are saved meanwhile."""
 
 from __future__ import annotations
 
+import contextlib
+import functools
 import json
 import sqlite3
+import threading
 from collections import Counter
 
 from .source import places
+
+
+def _at_one_moment(question):
+    """All that this question reads comes from the same moment of the file."""
+    @functools.wraps(question)
+    def ask(self, *args, **kwargs):
+        if not self._ready():
+            return question(self, *args, **kwargs)
+        with contextlib.closing(sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=5, isolation_level=None)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            _open.db = db
+            try:
+                return question(self, *args, **kwargs)
+            finally:
+                _open.db = None
+    return ask
+
+
+_open = threading.local()                                        # the file, for the question this thread answers
 
 
 class Reading:
@@ -18,15 +42,10 @@ class Reading:
         return not self.failed and self.file.exists()
 
     def _read(self, sql: str, args=()) -> list[dict]:
-        if not self._ready():
-            return []
-        db = sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=5)
-        try:
-            db.row_factory = sqlite3.Row
-            return [dict(r) for r in db.execute(sql, args)]
-        finally:
-            db.close()
+        db = getattr(_open, "db", None)
+        return [dict(r) for r in db.execute(sql, args)] if db else []
 
+    @_at_one_moment
     def list(self, before: int = 0, after: int = 0, only: str = "", route: int = 0) -> dict:
         if not self._ready():
             return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost}
@@ -58,6 +77,7 @@ class Reading:
                 "failed": self.problem, "lost": self.lost,
                 "routes": self._read("SELECT t.id, t.method, t.path, count(*) AS runs FROM route t JOIN run r ON r.route_id = t.id GROUP BY t.id ORDER BY t.path, t.method")}
 
+    @_at_one_moment
     def one(self, rid: int) -> dict | None:
         run = self._read("""SELECT r.*, t.method, t.path AS route, i.body AS input, o.body AS output FROM run r
                               JOIN route t ON t.id = r.route_id
@@ -83,6 +103,7 @@ class Reading:
                                      LEFT JOIN function g ON g.id = f.callee_id WHERE f.first_run_id = ? AND NOT f.declared
                                      ORDER BY f.id""", (rid,))}
 
+    @_at_one_moment
     def overview(self) -> dict:
         """The first page: is recording working, what fails, what is new, what the app reaches outside, each route in numbers."""
         base = {"file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost, "total": 0, "last": None, "routes": [],
@@ -176,6 +197,7 @@ class Reading:
             c["old"] = int(bool(marks) and mark is not None and mark not in marks and None not in marks)      # None: code never read, nothing newer is known
         return functions, now, calls
 
+    @_at_one_moment
     def known(self, route: int = 0) -> dict:
         """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
         if not self._ready():
@@ -194,6 +216,7 @@ class Reading:
         return {"routes": self._read("SELECT id, method, path FROM route ORDER BY path, method"),
                 "functions": list(out.values()), "calls": calls}
 
+    @_at_one_moment
     def function(self, id: int, route: int = 0) -> dict | None:
         found = self._read("SELECT id, file, qualname, (SELECT max(c.items) FROM call c JOIN function_version v ON v.id = c.version_id WHERE v.function_id = function.id) AS items FROM function WHERE id = ?", (id,))
         if not found:

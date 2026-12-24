@@ -11,9 +11,9 @@ from contextvars import ContextVar
 
 from starlette.middleware import Middleware
 
-from .recording import network
-from .recording.recorder import error_text
-from .recording.values import hide
+from .recording.details import addresses
+from .recording.details.errors import error_text, note_error_that_left_the_app
+from .recording.details.hide_secrets import hide
 from .say import say
 
 BODY = 200_000                                                   # bytes of a body kept
@@ -108,7 +108,7 @@ class Watched:
     def arrives(self) -> None:
         server = self.scope.get("server")
         if server and server[1] and not self.live:
-            network.SERVING.add(server[1])
+            addresses.ports_of_the_app.add(server[1])
         headers = [(name.decode("latin-1").lower(), value.decode("latin-1")) for name, value in self.scope.get("headers", [])]
         cookies = [cookie for name, value in headers if name == "cookie" for cookie in value.split(";")]
         self.run.request.update(
@@ -158,7 +158,7 @@ class Watched:
         if self.run.answer["status"] is None:                      # what the server answers
             self.run.answer["status"] = 500
         if self.recorder:
-            self.recorder.escaped(self.run, error)
+            note_error_that_left_the_app(self.run, error)
 
     def ends(self) -> None:
         run = self.run
@@ -175,7 +175,7 @@ class Watched:
 
     def hide_secrets(self) -> None:
         if self.live:
-            self.run.hide_sent()
+            self.run.secrets.add_exchange(self.run.request, self.run.answer)
 
 
 def keep(side: dict, chunk) -> None:

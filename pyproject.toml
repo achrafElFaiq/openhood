@@ -44,7 +44,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["openhood", "openhood.recording", "openhood.storage", "openhood.dashboard", "openhood.frameworks"]
+packages = ["openhood", "openhood.recording", "openhood.recording.details", "openhood.storage", "openhood.dashboard", "openhood.frameworks"]
 
 [tool.setuptools.package-data]
 "openhood.storage" = ["*.sql"]

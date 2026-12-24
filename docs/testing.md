@@ -402,3 +402,22 @@ Files moved into `analysis/`, `recording/`, `storage/`, `dashboard/`; two functi
 4 different results; `__exit__` uses `seconds` in some and not in others. It comes from Jedi, and it was there before. Open.
 
 **9.1** The cards of the Map panel touched the line under its title: 0 px, now 14 px.
+
+## 10. Block 3a: the recorder
+
+`tests/part_3a`, 1,266 tests, written from `SPEC.md` without reading the code, except project 28 and the corrections of the rules. Python 3.12 to 3.15, FastAPI 0.143.5 and 0.168.4, asyncio and uvloop: all pass on macOS.
+
+| Found and fixed | Example |
+|---|---|
+| Work for another request in the graph | a worker started by A reads a queue and does the job of B |
+| Functions missing | a pool thread that worked once for another request; a task made with an empty context |
+| A whole run missing | an input whose class raises when it is read |
+| Secrets shown | after a line end, in a cookie, as the key of a dictionary |
+| The app sees OpenHood | `__getattr__` of an object was called; an object stayed in memory after its request |
+| The start could block for seconds | the dashboard asked the network for the name of the machine |
+| `__annotate__` shown as a function | Python 3.14 |
+| A question of the dashboard fails with `KeyError` | seen once on GitHub: a run saved between two reads of the file. A question now reads everything from the same moment |
+
+Not decidable, so left out of the graph: see "What may be missing" in `SPEC.md`.
+
+**Open, for the display:** six checks fail, before and after this change. Browser: `aggregate`, `recent`. Dashboard, set t6: rows of the graph over each other at 820x1180 and 390x800, light and dark.

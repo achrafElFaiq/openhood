@@ -1,0 +1,8 @@
+"""The secrets of the test app. They are made up, and written outside the project."""
+LONG = "Zq7vX2-kP9mL4tR8wN3-bY6"
+WITH_QUOTES = "Zq7v'X2\"kP9\\mL4\ntR8wN3é6"
+BEARER = "Bearer Hq4zT8nW2xK6vB9mR3pL7"
+KEY = "sk-Jd5fG8hK2lM9nB4vC7xZ1qW3eR6tY0u"
+JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0ZXItNzcifQ.Vb3nM6kL9jH2gF5dS8aP1oI4uY7tR0e"
+ADDRESS = "postgres://shop:Wm5cR9xT2vQ7@db.example/books"
+IN_THE_ADDRESS = "Wm5cR9xT2vQ7"
