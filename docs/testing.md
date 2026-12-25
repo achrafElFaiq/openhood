@@ -455,3 +455,25 @@ One expected answer was corrected: the line of an old call is where its function
 The last line is slower: the runs are now saved during the rush, and no longer after it.
 
 **Tried and removed:** a log in the file, where runs wait before they are saved. It saved no more runs, and 1,499 still waited there after a normal stop.
+
+## Block 3c: the dashboard (2026-12-25)
+
+A subagent that had not seen the code wrote the tests from a description of each page (`tests/part_3c/spec/`): 496 tests, in a real browser. What they found, all fixed:
+
+| Page | Bug | Example |
+|---|---|---|
+| Overview | A returned key changed | `<b>bold</b>` lost its tags |
+| Overview | An age that never changes | "just now" after 5 minutes without a request |
+| Overview | The page emptied when the app stops | the numbers went to 0 |
+| API | Numbers changed in an answer | `6.0` shown as `6`, and the end of a 20-digit number lost |
+| API | A long answer cut without a word | 1 MB: it now says "The first N of M bytes" |
+| Runs | Runs missing in the list | more than 100 requests between two updates |
+| Runs | Path and messages wrong | `/files/a/b/c`: only the end of the path was shown |
+| Runs | What is read moves | a new run pushed the list down |
+| Runs | The names of errors and addresses squashed | two errors in one run |
+| Map | Another route mixed in | "Returns" and "Called by" of a function used by two routes |
+| Map | A neighbour opens the wrong function | two functions named `load()` |
+
+**Expected answers that were corrected, because the description was wrong:** the list follows the order in which requests ended, as the saving tests ask; a function that goes on after its client left is a complete run; closing Compare from another page stays on that page. In the older sets: two titles the page no longer has, and hidden columns counted as rows over each other.
+
+**The code of the pages:** `page.js` (1,373 lines) is now 21 files in `static/js/`, and `style.css` 6 files in `static/css/`, without the rules nothing used. 105 pictures of the pages, before and after, are the same to the pixel.
