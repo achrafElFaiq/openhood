@@ -6,7 +6,7 @@ from apps import running_app
 from locators import ApiPage, MapPage, Overview, TopBar
 from looks import colour, texts
 from steps_api import open_api, open_route, wait_for_graph, wait_until_in_sight
-from steps_map import open_map, open_panel, open_route_map, runs_of, wait_for_runs_of
+from steps_map import open_map, open_panel, open_route_map, runs_of
 from test_api_graph import ROUTES, overlaps
 from waiting import wait_for_runs
 

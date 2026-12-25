@@ -11,6 +11,7 @@ Each line: the project, what is checked, where it is.
 - the same app: a route never run says so and has only the button API: projects/09_failures
 - the same app, with 8 kinds of errors: the 6 most frequent are listed with their route and count, and all 8 are counted: projects/09_failures
 - an app that calls 8 outside addresses: the 6 most called are listed, and all 8 are counted: projects/10_outside
+- 5 outside addresses called once each: listed in the order of the calls: projects/17_every_kind
 - the same app, with an address called by two functions and two routes: they are named under the pointer: projects/10_outside
 - an app whose runs last 0, 1 and 2 seconds: the median is between what the route waits and what the client waited, also with an even number of runs: projects/02_pace
 - a route with 40 runs, some failed: one bar for each of the last 36, red when it failed: projects/02_pace
@@ -222,8 +223,8 @@ Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is
 
 - an app with 13 runs of every kind: newest first, with method, route, status, kind of input and of answer: projects/17_every_kind
 - the same runs: the data and the path as called are under the pointer: projects/17_every_kind
-- a run that failed, one that handled its error, one with 5 classes of errors: red, grey, two names and +3: projects/17_every_kind
-- runs that called 1 and 5 outside addresses: each with its number of calls, two at most and +3: projects/17_every_kind
+- a run that failed, one that handled its error, one with 5 classes of errors: red, grey, one name and +4: projects/17_every_kind
+- runs that called 1 and 5 outside addresses: the first called, its number of calls, and +4: projects/17_every_kind
 - a run of 1 s: its time and its duration: projects/02_pace
 - a run seen two days later, after a reload and on a page that stayed open: it shows its day: projects/02_pace
 - the filters All, Errors, External: only their runs: projects/17_every_kind
@@ -295,7 +296,7 @@ What each tab says is compared with what the test sent and with what the app doe
 Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is there, no text over another, a cut text is whole under the pointer.
 
 - the list, its buttons, the list of the routes: projects/17_every_kind
-- two names of errors or addresses and "+1": they can be read: projects/17_every_kind
+- a name of an error or an address and "+4": they can be read, `ValueError` in full: projects/17_every_kind
 - long values, an error, an outside call: projects/17_every_kind
 - the graph and the panel of a run: projects/17_every_kind
 - a comparison with both panels open, and after the window changed size: projects/17_every_kind

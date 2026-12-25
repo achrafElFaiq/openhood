@@ -458,7 +458,7 @@ The last line is slower: the runs are now saved during the rush, and no longer a
 
 ## Block 3c: the dashboard (2026-12-25)
 
-A subagent that had not seen the code wrote the tests from a description of each page (`tests/part_3c/spec/`): 496 tests, in a real browser. What they found, all fixed:
+A subagent that had not seen the code wrote the tests from a description of each page (`tests/part_3c/spec/`): 497 tests, in a real browser. What they found, all fixed:
 
 | Page | Bug | Example |
 |---|---|---|
@@ -473,7 +473,11 @@ A subagent that had not seen the code wrote the tests from a description of each
 | Runs | The names of errors and addresses squashed | two errors in one run |
 | Map | Another route mixed in | "Returns" and "Called by" of a function used by two routes |
 | Map | A neighbour opens the wrong function | two functions named `load()` |
+| Map | A tag covers the other one | an address and `AuthenticationError` on the same function |
+| All | Addresses in no defined order | called as often as each other: they followed their port, now the first called is first |
 
 **Expected answers that were corrected, because the description was wrong:** the list follows the order in which requests ended, as the saving tests ask; a function that goes on after its client left is a complete run; closing Compare from another page stays on that page. In the older sets: two titles the page no longer has, and hidden columns counted as rows over each other.
+
+**Tests that depended on the machine, found by the CI:** the name of the folder of the repository; a port another program can take; a run compared with what the client waited, while the answer can arrive just before the function is over.
 
 **The code of the pages:** `page.js` (1,373 lines) is now 21 files in `static/js/`, and `style.css` 6 files in `static/css/`, without the rules nothing used. 105 pictures of the pages, before and after, are the same to the pixel.

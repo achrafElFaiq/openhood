@@ -100,7 +100,7 @@ def test_a_line_of_new_opens_the_run_that_did_it_first(start_app, open_page):
     open_run = RunsPage(page).open_run
     expect(open_run).to_have_count(1)
     expect(open_run).to_be_in_viewport()
-    check_duration(run_time(open_run), 1, first.seconds)
+    check_duration(run_time(open_run), 1, first.age)
 
 
 def run_time(run):
@@ -131,7 +131,7 @@ def test_a_dot_opens_its_run_also_when_it_is_older_than_the_100_first_listed(sta
     open_run = RunsPage(page).open_run
     expect(open_run).to_have_count(1)
     expect(open_run).to_be_in_viewport()
-    check_duration(run_time(open_run), 1, first.seconds)
+    check_duration(run_time(open_run), 1, first.age)
 
 
 def test_double_clicks_and_fast_clicks_in_any_order(page):

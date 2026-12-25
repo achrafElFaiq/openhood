@@ -83,6 +83,6 @@ def relay():
 
 @pytest.fixture(scope="module")
 def outside():
-    """The ports of 8 servers that play the outside world."""
+    """The ports of 8 servers that play the outside world. Largest first: a list sorted by port is never in the order of the calls."""
     with outside_servers(8) as ports:
-        yield ports
+        yield sorted(ports, reverse=True)

@@ -86,7 +86,7 @@ def test_one_dot_for_each_run_with_its_time_its_duration_and_its_status(overview
         expect(overview.dot_text()).to_contain_text(str(answer.status))
         time, duration, _ = [part.strip() for part in overview.dot_text().inner_text().split("·")]
         assert time in clock_times(answer)
-        check_duration(duration, 1, answer.seconds)
+        check_duration(duration, 1, answer.age)
 
 
 def test_a_longer_run_is_higher(start_app, open_page):

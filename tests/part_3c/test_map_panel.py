@@ -49,7 +49,7 @@ def test_the_four_numbers(look):
 def test_the_median_time(app, look):
     answers = [app.get(f"/slow?seconds={seconds}") for seconds in [0.4, 0.1, 0.2]]
     panel = look([], "/slow", ["slow()", "rest()"], "rest()")
-    longest = sorted(answer.seconds for answer in answers)[1]
+    longest = sorted(answer.age for answer in answers)[1]
     check_duration(panel.number("Median time").inner_text(), 0.2, longest)
 
 
@@ -76,7 +76,8 @@ def test_the_last_call_gets_older_without_any_request(app, new_visitor):
 def test_a_bar_for_each_call_higher_when_longer_and_red_when_it_raised(app, look):
     app.get("/slow?seconds=0")  # it raises
     short = app.get("/slow?seconds=0.01")
-    app.get(f"/slow?seconds={3 * short.seconds}")  # longer than the short one on any machine
+    app.get("/never")  # answered once the short one is over
+    app.get(f"/slow?seconds={3 * short.age}")  # longer than the short one on any machine
     panel = look([], "/slow", ["slow()", "rest()"], "rest()")
     expect(panel.bars).to_have_count(3)
     heights = [bar["height"] for bar in boxes(panel.bars)]
@@ -260,7 +261,7 @@ def test_the_last_calls_newest_first(app, look):
     newest, oldest = (line.split("\n") for line in texts(panel.lines("Last calls")))
     assert newest[0] in clock_times(answers[1]) and "KeyError" in newest
     assert oldest[0] in clock_times(answers[0])
-    check_duration(oldest[-1], 0, answers[0].seconds)
+    check_duration(oldest[-1], 0, answers[0].age)
 
 
 # Opening, closing, moving

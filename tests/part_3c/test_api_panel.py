@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 from apps import running_app
 from expected import check_duration, clock_times_between
-from locators import ApiPage, Graph, Panel, ValueBox
+from locators import ApiPage, Graph, Panel
 from looks import box, colour
 from steps_api import open_api, point_at, run_route, source_of, wait_until_in_sight
 

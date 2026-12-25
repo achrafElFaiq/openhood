@@ -1,6 +1,7 @@
 """Start and stop the test projects, each in its own process, and send them requests."""
 import os
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -32,16 +33,26 @@ class Answer:
     status: int
     sent: float  # the time on the clock of the client, before and after
     received: float
-    seconds: float  # how long the client waited: the run can not be longer
+    start: float  # on a clock that only goes forward
     text: str = ""
+
+    @property
+    def age(self):
+        """How long ago it was sent. A run that is on the page has ended, so it can not be longer.
+        It can be a bit longer than what the client waited: the answer arrives before the function of the server is over."""
+        return time.monotonic() - self.start
 
 
 class App:
     """One test project, served by uvicorn on a free port chosen by the system."""
 
     def __init__(self, project, data_folder, **settings):
-        self.project = PROJECTS / project
-        self.data_folder = str(Path(data_folder).resolve())
+        data_folder = Path(data_folder).resolve()
+        self.data_folder = str(data_folder)
+        self.project = Path(project)
+        if not self.project.is_absolute():  # a copy: inside a repository, the repository would be the project
+            self.project = data_folder.with_name(f"{data_folder.name}-code") / project
+            shutil.copytree(PROJECTS / project, self.project, dirs_exist_ok=True)
         self.settings = settings
         self.process = None
         self.answers = []  # one for each request that was answered
@@ -107,7 +118,7 @@ class App:
         # A new connection each time: uvicorn closes the connection after an error nobody handled.
         sent, start = time.time(), time.monotonic()
         answer = httpx.request(method, self.url + path, timeout=LIMIT, trust_env=False, verify=NO_HTTPS, **content)
-        answer = Answer(answer.status_code, sent, time.time(), time.monotonic() - start, answer.text)
+        answer = Answer(answer.status_code, sent, time.time(), start, answer.text)
         self.answers.append(answer)
         return answer
 

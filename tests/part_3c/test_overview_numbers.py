@@ -131,6 +131,14 @@ def test_external_lists_the_six_most_called_addresses_and_counts_all(calls_page,
     assert "1 run" in lines[1][1]
 
 
+def test_addresses_called_as_often_are_in_the_order_of_the_calls(start_app, open_page, outside):
+    app = start_app("17_every_kind")
+    app.get(f"/outside?ports={','.join(map(str, outside[:5]))}")
+    overview = Overview(open_page(app.dashboard))
+    wait_for_runs(overview, 1)
+    assert [line.split("\n")[0] for line in texts(overview.external())] == [f"localhost:{port}" for port in outside[:5]]
+
+
 def test_external_line_names_functions_and_routes_under_the_pointer(calls_page):
     first, second = calls_page.external().nth(0), calls_page.external().nth(1)
     first.hover()
@@ -147,14 +155,14 @@ def test_times_of_the_runs_and_their_median(start_app, open_page):
     answers = [app.get(f"/wait?seconds={wait}") for wait in waits]
     overview = Overview(open_page(app.dashboard))
     wait_for_runs(overview, 3)
-    # Of three runs, two lasted 1 s or more, and two lasted no more than the second longest wait of the client.
-    longest = sorted(answer.seconds for answer in answers)[1]
+    # Of three runs, two lasted 1 s or more, and two lasted no more than the second longest time since they were sent.
+    longest = sorted(answer.age for answer in answers)[1]
     check_duration(overview.number("Median time").inner_text(), 1, longest)
     check_duration(overview.route("GET", "/wait").inner_text().split("\n")[4], 1, longest)
     # With a fourth run, the median is one of the two in the middle.
     answers.append(app.get("/wait?seconds=2"))
     wait_for_runs(overview, 4)
-    longest = sorted(answer.seconds for answer in answers)[2]
+    longest = sorted(answer.age for answer in answers)[2]
     check_duration(overview.number("Median time").inner_text(), 1, longest)
 
 

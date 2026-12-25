@@ -19,7 +19,7 @@ def seconds_shown(text):
 
 
 def check_duration(text, at_least, at_most):
-    """The run lasted at least what its route waits, and at most what the client waited."""
+    """The run lasted at least what its route waits, and at most the time since the request was sent."""
     shortest, longest = seconds_shown(text)
     assert longest >= at_least and shortest <= at_most, f"{text} is not between {at_least} s and {at_most} s"
 
