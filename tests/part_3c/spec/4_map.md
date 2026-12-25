@@ -42,13 +42,13 @@ For this route alone: its runs, not those of other routes.
 | Part | Shows |
 |---|---|
 | **Calls**, **Raised**, **Median time**, **Last call** | How many calls, how many raised an error, half of them took less, how long ago |
-| **Time** | One bar for each of the last calls, higher when longer, red when it raised. Click one: this run on the Runs page, on this call |
-| **Receives** | Each argument, and every kind of value it held: `text · null`. One with fields says how many; click it to read them |
-| **Returns** | The same, for what it returned. `stream` for a generator |
+| **Time** | One bar for each of the last 60 calls, higher when longer, red when it raised. Click one: this run on the Runs page, on this call |
+| **Receives** | Each argument, and every kind of value it held: `text · null`. `null` for a None. One with fields says how many, those inside others too; click it to read them |
+| **Returns** | The same, for what it returned: `nothing` for a None, and the fields of an object directly. `stream` for a generator |
 | **Calls**, **Called by** | Its neighbours. Click one that is on the map: its panel |
 | **External calls** | Each address, and how many calls |
 | **Errors** | Each error, how many times, and `handled`, `not handled` or `sent as answer`. Click one: its message, its line, where it was handled |
-| **Last calls** | The latest: when, and how long or which error. Click one: this run on the Runs page, on this call |
+| **Last calls** | The latest 20: when, and how long or which error. Click one: this run on the Runs page, on this call |
 
 A long list shows 5 lines. **All** shows the rest, **Less** hides it. A part with nothing in it is not there.
 
@@ -68,4 +68,6 @@ A new run adds its functions and its calls, and the numbers grow, by themselves.
 | Two functions with the same name in two files | Two cards |
 | A function removed from the code | It leaves the map, with those that only it led to |
 | A function renamed | The new name, once it ran |
+| Two functions with the same name, both called by a third | Each line of **Calls** opens its own |
+| A route clicked while the app is stopped | The map stays as it was, with its route |
 | 50 requests at the same moment | The numbers are right once they are all in |

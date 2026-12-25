@@ -221,7 +221,7 @@ body.cv #cmpv { display: flex; } body.cv #overview, body.cv #runs, body.cv #mapv
 .mfd.fold, .mfd.go { cursor: pointer; } .mfd.fold:hover, .mfd.go:hover, .mrun:hover { background: var(--hover); } .mfd.fold.on { background: var(--hover); } .mfd.kid { padding-left: 28px; } .mfd.kid code { font-weight: 400; color: var(--muted); }
 .mrun { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; align-items: center; height: 32px; padding: 0 14px; font: 12.5px var(--font); cursor: pointer; } .mrun > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrun small { color: var(--muted); font: 12px var(--font); } .mrun .n { text-align: right; font-variant-numeric: tabular-nums; } .mrun .ec { font: 500 12.5px var(--mono); color: #ef4444; }
-.mdet { padding: 2px 14px 10px; }
+.mdet { padding: 2px 14px 10px; } .mdet pre.val { margin: 0; max-height: 320px; overflow: auto; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .mcard .obl .lbl small { flex: none; } .mcard .obl .ec { min-width: 0; }
 .rtable { background: var(--dcard); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
 .runrow { display: grid; grid-template-columns: 92px minmax(150px, 1fr) minmax(100px, .9fr) 52px minmax(110px, 1fr) minmax(120px, .9fr) minmax(170px, 1.2fr) 72px minmax(0, .5fr) 6.5rem; gap: 20px; padding: 0 18px; height: 44px; box-sizing: border-box; border-top: 1px solid var(--line); align-items: center; cursor: pointer; }
 .runrow > div { min-width: 0; } .runrow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

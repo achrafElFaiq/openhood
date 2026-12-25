@@ -232,6 +232,7 @@ Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is
 - the list of the routes closed with Escape and with a click outside: nothing changes: projects/17_every_kind
 - two runs open at the same time, each closed by a second click: projects/17_every_kind
 - an app without any run: "No runs.", then the first one shows by itself: projects/02_pace
+- 300 requests between two updates of the page: all listed, each once: projects/17_every_kind
 - 250 runs: 100, 200, 250 with Older runs, each once, then no button: projects/17_every_kind
 - exactly 100 runs: no button Older runs: projects/17_every_kind
 - 1,050 runs, with new ones between two clicks on Older runs: each once, in order: projects/17_every_kind
@@ -247,6 +248,8 @@ What each tab says is compared with what the test sent and with what the app doe
 
 - a JSON body: Input is open first and holds it: projects/17_every_kind
 - values in the path and in the query, also a path that holds slashes: projects/17_every_kind
+- a wrong JSON body: shown as it was sent: projects/17_every_kind
+- bodies of 100,000, 200,000 and 1,000,000 bytes: whole, or the first 200,000 and how many are missing: projects/17_every_kind
 - a form, a file, nothing at all: projects/17_every_kind
 - a WebSocket: the path is not shown as a body: projects/17_every_kind
 - a request refused with 422: what was sent, what was refused, no graph: projects/17_every_kind
@@ -284,7 +287,7 @@ What each tab says is compared with what the test sent and with what the app doe
 - two pages: both follow, each with its own filter and open run: projects/14_graph
 - another page, then Runs again: the filter and the open run are still there: projects/14_graph
 - the app stops: the list and the open run stay; it comes back: the list goes on: projects/14_graph
-- a filter clicked while the app is stopped: no error in the console: projects/14_graph
+- filters and a run clicked while the app is stopped: the page stays as it was, with its filter; it comes back: they work again: projects/14_graph
 - a run whose route and functions were removed from the code: it opens, with what was returned and received: projects/18_changing_code
 
 ## They fit (test_runs_fit.py)
@@ -312,3 +315,73 @@ Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is
 - new runs while a run is picked, and while two are compared: nothing changes, and another page compares nothing: projects/14_graph
 - a refused run, without function, and a good one: projects/17_every_kind
 - a run that was open before a comparison: it is still open after it: projects/14_graph
+
+# The page Map
+
+## The routes and the map (test_map_page.py)
+
+- three tags and routes without a tag: the routes are grouped as on the API page: projects/12_documented
+- the map opens on the first route that has runs, or on the route last opened on the API page: projects/19_paths
+- a route without runs, then one with runs: `No runs.`, then its map: projects/19_paths
+- an app without any route: an empty page, no error: projects/03_no_route
+- one function, calls, a loop, recursion, two functions calling each other, a generator, an outside call, a handled error, a library, calls at the same time: the cards and the arrows, once each: projects/14_graph
+- a method called through a library: its full name and its file under the pointer: projects/14_graph
+- a background task: its function is on the map: projects/14_graph
+- the route is pink, a function is blue: projects/14_graph
+- recursion and two functions calling each other: arrows that go back, whole: projects/14_graph
+- requests that take different paths: all the paths together, and the number of runs of each function: projects/19_paths
+- a function called 100 times in one run: `1 run`, 100 calls: projects/14_graph
+- a function used by two routes: its own numbers on each map: projects/19_paths
+- two functions with the same name in two files: two cards, each with its file: projects/19_paths
+- one error class, then three: the red tag and its `+2`, all of them under the pointer: projects/19_paths
+- one outside address, then two: the yellow tag and its `+1`: projects/19_paths
+- six functions with two tags each: no tag under another card: projects/19_paths
+- 200 functions: all there, none over another: projects/14_graph
+
+## The panel of a function (test_map_panel.py)
+
+- calls that failed and calls that did not: the four numbers: projects/19_paths
+- three calls of known times: the median: projects/19_paths
+- minutes, hours and days go by without a request: `Last call` gets older: projects/19_paths
+- a short call, a long one, a failed one: the bars: projects/19_paths
+- a click on a bar, and on one of the last calls: this very call on the page Runs: projects/19_paths
+- an argument that held a text and nothing: both kinds: projects/19_paths
+- arguments with fields: how many, then a click shows them: projects/19_paths
+- a generator: `stream`: projects/19_paths
+- a function used by two routes: what it returned, and who called it, for this route alone: projects/19_paths
+- the neighbours, and a click on one: projects/19_paths
+- eight neighbours, eight calls: 5 lines, All, Less: projects/19_paths
+- a function without argument, error or outside call: these parts are not there: projects/19_paths
+- two outside addresses: how many calls to each: projects/19_paths
+- errors not handled, handled, sent as answer: how many, message, line, where handled: projects/19_paths
+- the last calls: newest first, when, how long, which error: projects/19_paths
+- the three ways to close it, another card, a click on the route: projects/19_paths
+- wheel, +, −, whole map, drag: projects/19_paths
+- double clicks everywhere, very fast: nothing breaks: projects/19_paths
+
+## While the app lives (test_map_live.py)
+
+- no run, then the first one: the map draws itself: projects/19_paths
+- a request that takes a new path, one that fails: new cards, new numbers: projects/19_paths
+- runs come in while the map was zoomed and a list unfolded: the route, the panel, the list and the place stay: projects/19_paths
+- runs come in while an error and an argument are open: they stay open: projects/19_paths
+- another page, then the Map again: the same route: projects/19_paths
+- 50 requests at the same moment on three routes: the numbers are right: projects/19_paths
+- two pages open: both follow, one does not change the other: projects/19_paths
+- the app stops: the map and the panel stay; it comes back: they go on: projects/19_paths
+- clicks while the app is stopped: the map and its route stay: projects/19_paths
+- two neighbours with the same name: each opens its own panel: projects/19_paths
+- an unfolded error stays unfolded when another becomes more frequent: projects/19_paths
+- a function removed, renamed, changed to call another one, only moved in its file, or not changed: projects/20_moving_code
+
+## It fits (test_map_fit.py)
+
+Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is there, no text over another, a cut text is whole under the pointer.
+
+- the routes, the map and its buttons: projects/19_paths
+- the panel with all its parts, unfolded: projects/19_paths
+- functions with a red and a yellow tag: projects/19_paths
+- names that are very long, in Arabic, with HTML: projects/21_strange_functions
+- a very long line of code in an error: it can be read to its end: projects/21_strange_functions
+- the window changes size: projects/19_paths
+- 300 routes: all in the list, each opens: projects/04_many_routes

@@ -82,6 +82,9 @@ VISIBLE_TEXTS = """() => {
             }
             if (style.overflowY !== "visible") {
                 top = Math.max(top, edge.top); bottom = Math.min(bottom, edge.bottom);
+                // What was scrolled goes under a header that stays at the top.
+                const header = [...e.children].find(child => getComputedStyle(child).position === "sticky");
+                if (header && !header.contains(parent)) top = Math.max(top, header.getBoundingClientRect().bottom);
             }
         }
         cut ||= right > innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth;

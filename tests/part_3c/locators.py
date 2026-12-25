@@ -213,9 +213,9 @@ READ_GRAPH = """place => {
         });
         return near ? near.name : "nothing";
     };
-    const links = [...area.querySelectorAll("path.ln")].map(line => {
+    const links = [...area.querySelectorAll("path.ln, .xw > svg > path:not(.head)")].map(line => {
         const place = line.getScreenCTM();
-        const [x, y] = line.parentElement.querySelector("path.head").getAttribute("d").match(/-?[\\d.]+/g).map(Number);
+        const [x, y] = (line.matches(".ln") ? line.parentElement.querySelector("path.head") : line.nextElementSibling).getAttribute("d").match(/-?[\\d.]+/g).map(Number);
         return [at(line.getPointAtLength(0).matrixTransform(place)), at(new DOMPoint(x, y).matrixTransform(place))];
     });
     return {cards, links};
@@ -269,8 +269,84 @@ class ValueBox:
 
 
 class MapPage:
+    """All that a route did so far. The number of runs of a card is its `line` in `graph.read()`."""
+
     def __init__(self, page):
-        self.open_route = page.locator("#mapv .rr.sel")
+        self.page = page
+        self.all = page.locator("#mapv")
+        self.routes = self.all.locator(".rr")
+        self.headings = self.all.locator(".rg")
+        self.open_route = self.all.locator(".rr.sel")
+        self.nothing = self.all.get_by_text("No runs.")
+        self.graph = Graph(page, "#mapv .xg", "#mapv .xctl")
+        self.panel = MapPanel(page)
+
+    def route(self, method, path):
+        return self.routes.filter(has=self.page.get_by_text(method, exact=True)).filter(
+            has=self.page.get_by_text(path, exact=True)
+        )
+
+    def error_tag(self, card):
+        return self.graph.card(card).locator(".erx")
+
+    def address_tag(self, card):
+        return self.graph.card(card).locator(".ext")
+
+    def titles(self):
+        """What is under the pointer on each card of a function: its full name, then its file."""
+        return self.page.evaluate("""() => [...document.querySelectorAll("#mapv .card[title]")].map(card => card.title.split("\\n"))""")
+
+    def read_shapes(self):
+        """The box of each card, of each tag and of each arrow, in one step."""
+        return self.page.evaluate(READ_SHAPES)
+
+
+READ_SHAPES = """() => {
+    const box = element => (({x, y, width, height}) => ({x, y, width, height}))(element.getBoundingClientRect());
+    const cards = [...document.querySelectorAll("#mapv .card")];
+    return {
+        cards: cards.map(box),
+        tags: cards.flatMap((card, number) => [...card.querySelectorAll(".erx, .ext")].map(tag => ({card: number, ...box(tag)}))),
+        arrows: [...document.querySelectorAll("#mapv .xw > svg > path")].map(box),
+        drawing: box(document.querySelector("#mapv .xw > svg")),
+        area: box(document.querySelector("#mapv .xg")),
+    };
+}"""
+
+
+class MapPanel:
+    """The panel of a function on the Map: its numbers, then one section for each part."""
+
+    def __init__(self, page):
+        self.page = page
+        self.all = page.locator("#mapv .mpanel")
+        self.title = self.all.get_by_role("heading", level=5)
+        self.file = self.all.locator("header small")
+        self.close = self.all.get_by_title("Close")
+        self.bars = self.section("Time").locator("svg rect")
+
+    def number(self, name):
+        """Calls, Raised, Median time or Last call, at the top."""
+        return self.all.locator(".mtile").filter(has=self.page.get_by_text(name, exact=True)).locator("b")
+
+    def section(self, title):
+        return self.all.locator("section").filter(
+            has=self.page.get_by_role("heading", name=re.compile(rf"^{title}\s*[\d,]*$"), level=4)
+        )
+
+    def lines(self, title):
+        return self.section(title).locator(".mfd, .obl, .mrun")
+
+    def line(self, title, text):
+        return self.lines(title).filter(has=self.page.get_by_text(text, exact=True))
+
+    def more(self, title):
+        """All, or Less."""
+        return self.section(title).get_by_role("button")
+
+    def detail(self, title):
+        """What opens under an error: Message, Line, Handled in."""
+        return self.section("Errors").get_by_text(title, exact=True).locator("xpath=following-sibling::pre[1]")
 
 
 class RunsPage:

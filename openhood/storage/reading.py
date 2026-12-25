@@ -216,7 +216,7 @@ class Reading:
         """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
         if not self._ready():
             return {"routes": [], "functions": [], "calls": []}
-        n, mine = {"route": route}, "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))" if route else ""
+        n, mine = {"route": route}, _SEEN_ON_ROUTE if route else ""
         functions, now, calls = self._calls(mine, n)
         ids = {i for c in calls for i in (c["a"], c["b"]) if i}
         out = {r["id"]: {**r, "line": now[r["id"]][0], "runs": 0, "errors": [], "external": []} for r in functions if r["id"] in ids}
@@ -232,10 +232,13 @@ class Reading:
 
     @_at_one_moment
     def function(self, id: int, route: int = 0) -> dict | None:
-        found = self._read("SELECT id, file, qualname, (SELECT max(c.items) FROM call c JOIN function_version v ON v.id = c.version_id WHERE v.function_id = function.id) AS items FROM function WHERE id = ?", (id,))
+        """One function, from the runs of one route or of all."""
+        found = self._read("SELECT id, file, qualname, (SELECT max(c.items) FROM call c JOIN function_version v ON v.id = c.version_id JOIN run r ON r.id = c.run_id "
+                           "WHERE v.function_id = function.id AND (:route = 0 OR r.route_id = :route)) AS items FROM function WHERE id = :id", {"id": id, "route": route})
         if not found:
             return None
         n, on = {"id": id, "route": route}, "JOIN run r ON r.id = {}.run_id AND r.route_id = :route" if route else ""
+        mine = _SEEN_ON_ROUTE if route else ""
         recent = self._read("""SELECT c.run_id, c.step, t.method, t.path AS route, r.started_at + c.start_us AS at, c.duration_us,
                               i.body AS input, o.body AS output, e.exception, e.code, e.message FROM call c
                                JOIN function_version v ON v.id = c.version_id AND v.function_id = :id
@@ -257,20 +260,23 @@ class Reading:
                  "median_us": done[len(done) // 2] if done else None, "max_us": done[-1] if done else None,
                  "first_at": times[0]["at"] if times else None, "last_at": max(t["at"] for t in times) if times else None,
                  "last": [[t["run_id"], t["step"], t["us"], t["raised"]] for t in times[-60:]]}
-        made = {(c["a"], c["b"]) for c in self._calls()[2] if not c["old"]}      # as on the Map, for every route
-        facts = self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee, f.callee_id AS b
+        made = {(c["a"], c["b"]) for c in self._calls(mine, n)[2] if not c["old"]}      # as on the Map
+        facts = self._read(f"""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee, f.callee_id
                               FROM fact f JOIN function fn ON fn.id = f.function_id
-                                       LEFT JOIN function g ON g.id = f.callee_id WHERE f.function_id = ?
-                                       ORDER BY f.id""", (id,))
-        callers = self._read("""SELECT DISTINCT f.function_id AS a, fn.qualname, t.method, t.path AS route FROM fact f
+                                       LEFT JOIN function g ON g.id = f.callee_id WHERE f.function_id = :id {mine}
+                                       ORDER BY f.id""", n)
+        callers = self._read(f"""SELECT DISTINCT f.function_id AS id, fn.qualname, t.method, t.path AS route FROM fact f
                               LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN route t ON t.id = f.route_id
-                                         WHERE f.kind = 'call' AND f.callee_id = ? ORDER BY f.id""", (id,))
+                                         WHERE f.kind = 'call' AND f.callee_id = :id {mine} ORDER BY f.id""", n)
         return {**found[0], "recent": recent, "stats": stats,
-                "facts": [f for f in facts if (id, f.pop("b")) in made or f["kind"] != "call"],
-                "callers": [c for c in callers if (c.pop("a"), id) in made],
+                "facts": [f for f in facts if f["kind"] != "call" or (id, f["callee_id"]) in made],
+                "callers": [c for c in callers if (c["id"], id) in made],
                 "errors": self._read(_ERRORS.format(", e.statement, max(e.message) AS message, max(h.qualname) AS handler", "f, 2, 3, 4, e.statement", "AND v.function_id = :id", on.format("e")), n),
                 "external": self._read(_PLACES.format("AND v.function_id = :id", on.format("x")), n)}
 
+
+# a fact `f` that a run of the route showed: about the route, or about a function while serving it
+_SEEN_ON_ROUTE = "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))"
 
 # what the calls of a function raised, and the addresses they called
 _ERRORS = """SELECT v.function_id AS f, e.exception, e.code, e.caught_step IS NOT NULL AS caught, max(e.escaped) AS escaped,

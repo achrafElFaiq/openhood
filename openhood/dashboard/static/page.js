@@ -1184,30 +1184,36 @@ $("#cmpv").addEventListener("click", (e) => {
 });
 
 // ------------------------------------------------------------------ map: what all the runs of a route proved, each function once
-const MAP = { route: "", from: null, data: null, raw: "", pick: null, full: null, timer: 0 };
+const MAP = { route: "", from: null, data: null, raw: "", pick: null, full: null, timer: 0, shown: null, day: "" };      // shown: the route of the map on the page
 async function showMap() {
   closeSide(); current = null;
   document.body.classList.remove("api", "inv", "rv", "cv"); document.body.classList.add("ov", "mv");
   document.querySelectorAll("#topbar [data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === "map"));
-  MAP.data ||= await fetch("/api/known?route=0").then((x) => (x.ok ? x.json() : null)).catch(() => null) || { routes: [], functions: [], calls: [] };
+  MAP.data ||= await ask("/api/known?route=0") || { routes: [], functions: [], calls: [] };
   const name = (r) => `${r.method} ${r.full_path}`, last = API.routes.find((r) => r.id === apiRoute);
   if (last && MAP.from !== apiRoute) { MAP.from = apiRoute; if (MAP.route !== name(last)) Object.assign(MAP, { route: name(last), pick: null }); }      // the route last used in API
   if (!MAP.route && API.routes.length) { const all = groupsOf(API.routes).shownGroups.flatMap(([, l]) => l); MAP.route = name(all.find((r) => MAP.data.routes.some((x) => `${x.method} ${x.path}` === name(r))) || all[0]); }      // in the order of the list
   await loadMap(); clearInterval(MAP.timer);
-  MAP.timer = setInterval(() => { if (!document.body.classList.contains("mv")) return clearInterval(MAP.timer); if (!document.hidden && !pull) loadMap(true); }, 2000);
+  MAP.timer = setInterval(() => { if (!document.body.classList.contains("mv")) return clearInterval(MAP.timer); if (!document.hidden && !pull) loadMap(true); refreshAges(); }, 2000);
 }
 async function loadMap(quiet) {
   const at = MAP.route, find = (d) => d?.routes.find((r) => `${r.method} ${r.path}` === at)?.id, get = (id) => fetch(`/api/known?route=${id}`).then((x) => (x.ok ? x.text() : "")).catch(() => null);
   let id = find(MAP.data), raw = await get(id || 0);
   if (raw && !id && (id = find(JSON.parse(raw)))) raw = await get(id);      // its first run has just come in
-  if (raw == null || at !== MAP.route || (quiet && raw === MAP.raw)) return;
-  MAP.raw = raw; MAP.data = raw ? JSON.parse(raw) : { routes: [], functions: [], calls: [] };
+  if (at !== MAP.route) return;
+  if (raw == null) { if (!quiet) { MAP.route = MAP.shown || at; renderMap(); } return; }      // the app does not answer: the map that was there stays
+  const day = new Date().toDateString(); if (quiet && raw === MAP.raw && day === MAP.day) return;
+  Object.assign(MAP, { raw, day, shown: at }); MAP.data = raw ? JSON.parse(raw) : { routes: [], functions: [], calls: [] };
   if (!id) Object.assign(MAP.data, { functions: [], calls: [] });      // never called
-  if (MAP.pick && quiet) await loadPick(); renderMap();
+  if (MAP.pick) MAP.full = await functionOnMap(MAP.pick.fn); renderMap();
 }
-async function loadPick() {
-  const f = MAP.data.functions.find((f) => f.id === MAP.pick?.fn), db = MAP.data.routes.find((r) => `${r.method} ${r.path}` === MAP.route)?.id || 0;
-  MAP.full = f ? await fetch(`/api/function?id=${f.id}&route=${db}`).then((x) => (x.ok ? x.json() : null)).catch(() => null) : null;
+async function openPick(id) {    // its panel, once it is read
+  const at = MAP.route, asked = MAP.asked = {}, fn = mapGraph().nodes.get(id)?.fn?.id, full = await functionOnMap(fn);
+  if (full && MAP.asked === asked && MAP.route === at) { Object.assign(MAP, { pick: { id, fn }, full }); renderMap(); }
+}
+async function functionOnMap(id) {
+  const f = MAP.data.functions.find((f) => f.id === id), db = MAP.data.routes.find((r) => `${r.method} ${r.path}` === MAP.route)?.id || 0;
+  return f ? ask(`/api/function?id=${f.id}&route=${db}`) : null;
 }
 // A layered drawing of a directed graph (Sugiyama's method): ids, links [{a, b}] -> {at: id -> {col, y}, bends: link -> [{col, y}], crossings}
 // 1. cycles: the links that close one are found by a depth-first search and set aside                O(V + E)
@@ -1278,8 +1284,9 @@ function mapPanel(g) {          // one function, from every run of the route: th
   const n = g.nodes.get(MAP.pick.id), d = MAP.full; if (!n || !d) return "";
   const st = d.stats || {}, k = `f${d.id}`, groups = learned({ run: {}, new: d.facts }), of = (verb) => groups.filter((x) => x.verb === verb).flatMap((x) => x.list), fmt = (x) => (x || 0).toLocaleString();
   const merge = (list) => { const m = new Map(); for (const [a, t] of list) { const s = m.get(a) || m.set(a, new Set()).get(a); if (t) t.split(" · ").forEach((x) => s.add(x)); } return [...m].map(([a, s]) => [a, [...s].join(" · ")]); };
-  const ins = merge(of("receives")), outs = merge(of("returns")), idOf = (name) => [...g.nodes.values()].find((x) => x.name && `${x.name}()` === name)?.id;
-  const calls = [...new Set(of("calls").map((x) => x[0]))], callers = [...new Set(d.callers.map((c) => (c.qualname ? shortFn(c.qualname) : `${c.method} ${c.route}`)))];
+  const ins = merge(of("receives")), outs = merge(of("returns"));
+  const neighbours = (list) => [...new Map(list.map((x) => [x.id ?? x.name, x])).values()];      // one that is called directly and through a library: once
+  const calls = neighbours(d.facts.filter((f) => f.kind === "call").map((f) => ({ id: f.callee_id, name: shortFn(f.callee) }))), callers = neighbours(d.callers.map((c) => ({ id: c.id, name: c.qualname ? shortFn(c.qualname) : `${c.method} ${c.route}` })));
   const more = (MAP.more ||= new Set());
   // a card as on the overview: title, count, and "All" when the list is longer than what it shows
   const card = (key, title, count, rows, max = 5) => {
@@ -1287,7 +1294,7 @@ function mapPanel(g) {          // one function, from every run of the route: th
     return `<section class="mcard"><div class="mch"><h4>${title}${count == null ? "" : `<span>${fmt(count)}</span>`}</h4>${long ? `<button class="omore" data-mmore="${key}">${all ? "Less" : "All"}</button>` : ""}</div>${(long && !all ? rows.slice(0, max) : rows).join("")}</section>`;
   };
   const tile = (label, value, cls = "") => `<div class="mtile ${cls}"><span>${label}</span><b>${value}</b></div>`;
-  const tiles = `<div class="mtiles">${tile("Calls", fmt(st.calls))}${tile("Raised", fmt(st.raised), st.raised ? "bad" : "")}${tile("Median time", st.median_us == null ? "–" : ms(st.median_us / 1000))}${tile("Last call", st.last_at ? ago(st.last_at) : "–")}</div>`;
+  const tiles = `<div class="mtiles">${tile("Calls", fmt(st.calls))}${tile("Raised", fmt(st.raised), st.raised ? "bad" : "")}${tile("Median time", st.median_us == null ? "–" : ms(st.median_us / 1000))}${tile("Last call", st.last_at ? since(st.last_at) : "–")}</div>`;
   const last = (st.last || []).filter((t) => t[2] != null), us = last.map((t) => t[2]), lo = Math.max(1, Math.min(...us)), hi = Math.max(...us), hgt = (v) => (hi > lo ? 3 + ((Math.log(Math.max(v, 1)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * 21 : 12);
   const times = last.length ? `<section class="mcard"><div class="mch"><h4>Time<span>${last.length}</span></h4></div><svg class="mstrip" viewBox="0 0 ${Math.max(60, last.length) * 5} 24" preserveAspectRatio="xMinYMax meet">${last.map(([run, step, v, bad], i) => `<rect data-mrun="${run}:${step}" x="${i * 5}" y="${24 - hgt(v)}" width="3" height="${hgt(v)}" rx="1" class="${bad ? "f" : ""}"><title>${esc(`${ms(v / 1000)}${bad ? " · raised" : ""}`)}</title></rect>`).join("")}</svg></section>` : "";
   const fields = (key, list) => {      // an argument; its fields under it once it is clicked
@@ -1300,12 +1307,13 @@ function mapPanel(g) {          // one function, from every run of the route: th
         + (open ? kids.map(([a, t]) => line(a.slice(top.length).replace(/^\./, ""), t, " kid")).join("") : "");
     });
   };
-  const fn = (x) => { const id = idOf(x); return `<div class="mfd${id ? " go" : ""}"${id ? ` data-mgo="${esc(id)}"` : ""}><code>${esc(x)}</code></div>`; };
+  const fn = (x) => { const on = x.id && g.nodes.has(`f${x.id}`); return `<div class="mfd${on ? " go" : ""}"${on ? ` data-mgo="f${x.id}"` : ""}><code>${esc(x.name)}</code></div>`; };
   const most = Math.max(1, ...d.external.map((x) => x.count)), emost = Math.max(1, ...d.errors.map((e) => e.n));
   const bar = (v, max, c) => `<div class="obar"><i style="width:${(100 * v) / max}%;--c:${c}"></i></div>`;
   const ext = d.external.map((x) => `<div class="obl"><div class="lbl">${otag(place(x), "#f59e0b")}</div>${bar(x.count, most, "#f59e0b")}<span class="n">${fmt(x.count)}</span></div>`);
-  const errs = d.errors.flatMap((e, i) => { const at = `${k}:e${i}`;
-    return [`<div class="obl" data-fcall="${at}"><div class="lbl"><b class="ec"${e.caught ? ` style="color:var(--muted)"` : ""}>${esc(shortErr(e))}</b><small>${e.caught ? "handled" : e.escaped ? "not handled" : "sent as answer"}</small></div>${bar(e.n, emost, e.caught ? "#a1a1aa" : "#ef4444")}<span class="n">${fmt(e.n)}</span></div>`
+  const errs = d.errors.flatMap((e) => { const at = [k, e.exception, e.code, e.caught, e.statement].join(":");      // not its place: the order changes with the counts
+   
+    return [`<div class="obl" data-fcall="${esc(at)}"><div class="lbl"><b class="ec"${e.caught ? ` style="color:var(--muted)"` : ""}>${esc(shortErr(e))}</b><small>${e.caught ? "handled" : e.escaped ? "not handled" : "sent as answer"}</small></div>${bar(e.n, emost, e.caught ? "#a1a1aa" : "#ef4444")}<span class="n">${fmt(e.n)}</span></div>`
       + (LOG.calls.has(at) ? `<div class="mdet">${named2("Message", errText(e))}${e.statement ? named2("Line", e.statement) : ""}${e.handler ? named2("Handled in", shortFn(e.handler)) : ""}</div>` : "")]; });
   const runs = d.recent.map((c) => `<div class="mrun" data-mrun="${c.run_id}:${c.step}"><span>${esc(dayTime(c.at))}</span>${c.exception ? `<b class="ec">${esc(shortErr(c))}</b>` : `<small>${esc(`${c.method} ${c.route}`)}</small>`}<span class="n">${c.duration_us == null ? "–" : ms(c.duration_us / 1000)}</span></div>`);
   const outRows = fields("out", outs); if (!outRows.length && d.items) outRows.push(`<div class="mfd"><code>value</code><em>stream</em></div>`);
@@ -1333,7 +1341,7 @@ function renderMap() {
     return `<path d="M${x0},${y0} C${x0 + m},${y0} ${r + 52},${y1} ${r + 6},${y1}"/><path class="head" d="M${r},${y1} l7,-4 l0,8 z"/>`;
   };
   const row = (r) => `<div class="rr${`${r.method} ${r.full_path}` === MAP.route ? " sel" : ""}" data-mroute="${esc(`${r.method} ${r.full_path}`)}"><span class="mth" style="--c:${MCOLOR[r.method] || "#a1a1aa"}">${esc(r.method)}</span><span class="rp"><b>${esc(r.full_path || "?")}</b><span>${esc(r.file.split("/").pop())}</span></span></div>`, left = el.querySelector(".mside")?.scrollTop || 0;
-  el.innerHTML = `<aside class="mside"><h2>Map</h2>${grouped(API.routes, row)}</aside><div class="mmain"><div class="marea">${ran ? "" : `<div class="inone">No runs.</div>`}<div class="xrow"${ran ? "" : " hidden"}><div class="xg" data-xg="map:${esc(MAP.route)}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${[...g.links.values()].map(curve).join("")}</svg>${[...g.nodes.values()].map(box).join("")}</div>${XCTL}</div>${MAP.pick ? mapPanel(g) : ""}</div></div></div>`;
+  el.innerHTML = `<aside class="mside"><h2>Map</h2>${grouped(API.routes, row)}</aside><div class="mmain"><div class="marea">${ran ? "" : `<div class="inone">${MAP.shown ? "No runs." : "The app does not answer."}</div>`}<div class="xrow"${ran ? "" : " hidden"}><div class="xg" data-xg="map:${esc(MAP.route)}" data-w="${W}" data-h="${H}"><div class="xw" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${[...g.links.values()].map(curve).join("")}</svg>${[...g.nodes.values()].map(box).join("")}</div>${XCTL}</div>${MAP.pick ? mapPanel(g) : ""}</div></div></div>`;
   el.querySelector(".mside").scrollTop = left;
   el.querySelectorAll(".xg").forEach(place2);
   const side = el.querySelector("[data-xside]"); if (side && key === MAP.sideAt) side.scrollTop = down; MAP.sideAt = key;
@@ -1341,7 +1349,7 @@ function renderMap() {
 $("#mapv").addEventListener("click", async (e) => {
   const z = e.target.closest("[data-xz]"), x = e.target.closest(".xg"); if (z) return zoomKey(z, x);
   const ms_ = e.target.closest("[data-msec]"); if (ms_) { const f = (MAP.fold ||= new Map()), on = ms_.getAttribute("aria-expanded") === "true"; f.set(ms_.dataset.msec, !on); return renderMap(); }
-  const go = e.target.closest("[data-mgo]"); if (go) { MAP.pick = { id: go.dataset.mgo, fn: mapGraph().nodes.get(go.dataset.mgo)?.fn?.id }; await loadPick(); return renderMap(); }
+  const go = e.target.closest("[data-mgo]"); if (go) return openPick(go.dataset.mgo);
   const mm = e.target.closest("[data-mmore]"); if (mm) { const m = (MAP.more ||= new Set()), key = mm.dataset.mmore; m.has(key) ? m.delete(key) : m.add(key); return renderMap(); }
   const mr = e.target.closest("[data-mrun]"); if (mr) return goRuns("", 0, ...mr.dataset.mrun.split(":").map(Number));
   const rt = e.target.closest("[data-mroute]"); if (rt) { if (rt.dataset.mroute !== MAP.route) { Object.assign(MAP, { route: rt.dataset.mroute, pick: null }); loadMap(); } return; }
@@ -1349,7 +1357,7 @@ $("#mapv").addEventListener("click", async (e) => {
   const c = e.target.closest("[data-fcall]"); if (c) { const k = c.dataset.fcall; LOG.calls.delete(k) || LOG.calls.add(k); return renderMap(); }
   const n = e.target.closest("[data-mid]"); if (n) {
     const id = n.dataset.mid; if (MAP.pick?.id === id) { MAP.pick = null; return renderMap(); }
-    MAP.pick = { id, fn: mapGraph().nodes.get(id)?.fn?.id }; await loadPick(); return renderMap();
+    return openPick(id);
   }
   if (e.target.closest("[data-xclose]") || (x && !pulled && MAP.pick)) { MAP.pick = null; renderMap(); }
 });

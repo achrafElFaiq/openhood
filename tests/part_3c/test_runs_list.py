@@ -330,6 +330,26 @@ def test_100_requests_at_the_same_moment_each_with_its_own_content(start_app, op
         assert json.loads(run["returned_data"]) == {"item": str(number), "size": number, "word": ""}
 
 
+def test_300_requests_between_two_updates_of_the_page(start_app, new_visitor):
+    app = start_app("17_every_kind")
+    app.get("/items/0")
+    page = new_visitor().new_page()
+    page.clock.install()
+    page.goto(app.dashboard)
+    runs = open_runs(page, 1)
+    page.clock.pause_at(page.evaluate("Date.now()") + 1000)  # the page asks for nothing
+    for number in range(1, 301):
+        app.get(f"/items/{number}")
+    page.clock.resume()
+    expect(runs.chip("All")).to_have_text("All 301")
+    wait_until(page, lambda: numbers(runs)[0], lambda first: first == 300, "the last run")
+    while runs.older.count():
+        before = runs.runs.count()
+        runs.older.click()
+        wait_until(page, runs.runs.count, lambda count: count > before, "older runs")
+    assert numbers(runs) == list(range(300, -1, -1))
+
+
 def test_a_long_run_comes_at_the_top_when_it_ends(start_app, open_page):
     """The last ended first. The two last ones end together: in any order."""
     app = start_app("17_every_kind")

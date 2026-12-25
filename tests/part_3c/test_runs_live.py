@@ -8,6 +8,7 @@ from apps import PROJECTS
 from locators import OpenRun, RunsPage, TopBar
 from steps_api import wait_until_still
 from steps_runs import open_graph, open_run, open_runs, open_tab
+from waiting import wait_until
 
 TWICE = ["GET /twice", "twice()", "price()", "discount()"]
 
@@ -150,16 +151,33 @@ def test_the_app_stops_then_comes_back(app, open_page, relay):
 
 
 @pytest.mark.app_stops
-def test_a_filter_clicked_while_the_app_is_stopped_breaks_nothing(app, open_page):
+def test_filters_and_a_run_clicked_while_the_app_is_stopped(app, open_page, relay):
+    relay.point_to(app)
     app.get("/simple")
     app.get("/error")
-    page = open_page(app.dashboard)
+    page = open_page(relay.address)
     runs = open_runs(page, 2)
     app.stop()
-    for name in ["Errors", "All", "External", "New", "All"]:
+    with page.expect_event("requestfailed"):
+        relay.cut()
+    for name in ["Errors", "External", "New"]:
         with page.expect_event("requestfailed"):
             runs.chip(name).click()
+        expect(runs.filter).to_contain_text("All")
+        assert called(runs) == ["/error", "/simple"]
+    with page.expect_event("requestfailed"):
+        runs.run_of("/simple").click(position={"x": 20, "y": 15})
     assert called(runs) == ["/error", "/simple"]
+    app.start()
+    relay.point_to(app)
+    app.get("/twice")
+    wait_until(page, lambda: called(runs), lambda paths: paths == ["/twice", "/error", "/simple"], "the new run")
+    runs.chip("Errors").click()
+    wait_until(page, lambda: called(runs), lambda paths: paths == ["/error"], "the errors only")
+    expect(runs.filter).to_contain_text("Errors")
+    runs.chip("All").click()
+    expect(runs.runs).to_have_count(3)
+    open_run(page, runs.run_of("/twice"), "Returned")
 
 
 def without_what_was_removed(text):

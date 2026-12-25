@@ -136,18 +136,32 @@ def test_an_image_is_described(visit):
     expect(visit("GET", "/image", "Returned").content).to_contain_text("70 bytes, image/png")
 
 
-def is_whole_or_cut(run, end):
-    text = run.content.text_content()
-    return end in text or "bytes" in text
+def test_a_wrong_json_is_shown_as_it_was_sent(visit):
+    sent = '{"a": tru<b>, "é": }'
+    run = visit("POST", "/json", content=sent.encode(), headers={"content-type": "application/json"})
+    expect(run.values).to_have_text(sent)
 
 
-@pytest.mark.parametrize("size", [100_000, 1_000_000])
-def test_a_long_body_is_whole_or_says_that_it_is_cut(visit, size):
-    run = visit("POST", "/json", json={"text": "x" * size + "the end"})
-    assert is_whole_or_cut(run, "the end"), "the end of the input is missing, and nothing says it"
+@pytest.mark.parametrize("size", [100_000, 200_000, 1_000_000])
+def test_a_body_is_whole_up_to_200000_bytes_then_says_what_is_missing(visit, size):
+    sent = '{"text":"' + "x" * (size - 11) + '"}'
+    run = visit("POST", "/json", content=sent.encode(), headers={"content-type": "application/json"})
+    assert run.page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page got wider"
+    check_long(run.values.text_content(), sent)
     open_tab(run, "Returned")
     assert run.page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "the page got wider"
-    assert is_whole_or_cut(run, "the end"), "the end of the answer is missing, and nothing says it"
+    check_long(run.values.text_content(), '{"received":' + sent + "}")
+
+
+def check_long(shown, whole):
+    """The first 200,000 bytes, then how many are missing."""
+    missing = len(whole) - 200_000
+    if missing <= 0:
+        assert json.loads(shown) == json.loads(whole)
+    else:
+        start, _, end = shown.rpartition("…")
+        assert start.rstrip() == whole[:200_000]
+        assert end.strip() == f"+{missing:,} bytes"
 
 
 def test_strange_and_long_values(visit):
