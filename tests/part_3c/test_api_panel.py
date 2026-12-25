@@ -222,7 +222,11 @@ def test_the_box_stays_under_the_pointer_and_closes_when_it_leaves(page):
     panel = open_panel(page, "/loop", "loop()", times="5")
     value_box = point_at(page, panel, 3, "square")
     place = box(value_box.all)
+    page.clock.install()  # the box waits a moment for the pointer to come: a slow machine must not take longer
+    page.clock.pause_at(page.evaluate("Date.now() + 1000"))
     page.mouse.move(place["x"] + place["width"] / 2, place["y"] + place["height"] / 2, steps=5)
+    page.clock.run_for(1000)
+    page.clock.resume()
     value_box.passes.first.click()
     expect(value_box.values).to_have_text("0")
     panel.title.hover()
