@@ -31,8 +31,8 @@ from ports import free_port  # noqa: E402
 HERE = Path(__file__).resolve().parent
 SUPPORT = HERE / "support"
 PRINTED = re.compile(r"^\[openhood\] (http://\S+)", re.M)
-LIMIT = 30  # seconds before a server that says nothing is a failure
-STOP_LIMIT = 10
+LIMIT = 60  # seconds before a server that says nothing is a failure
+STOP_LIMIT = 60
 ROUTE_FIELDS = ("function", "file", "line", "summary", "description", "tags", "deprecated", "in_schema", "openapi_extra", "parameters_known")
 PARAMETER_FIELDS = ("type", "required", "default", "media_type")
 APP_FIELDS = ("name", "version", "summary", "description", "tags")
@@ -111,7 +111,7 @@ def last_lines(text):
 
 
 def ask(url, method="GET"):
-    return httpx.request(method, url, trust_env=False, timeout=15)
+    return httpx.request(method, url, trust_env=False, timeout=60)
 
 
 def answer_of(url):

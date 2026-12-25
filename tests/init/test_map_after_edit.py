@@ -460,11 +460,12 @@ def test_a_removed_file_takes_its_calls_away_and_back(still):
                          ids=["syntax error", "empty", "null byte", "not utf-8"])
 def test_a_file_broken_for_a_moment(still, broken):
     """While shop.py cannot be read the app and the dashboard must answer; after, all is as before."""
-    before, path = still.calls(), still.folder / "shop.py"
+    before, path, saved = still.calls(), still.folder / "shop.py", still.server.saved()["total"]
     path.write_bytes(broken.encode("utf-8", "surrogateescape"))
     still.calls()
     assert still.server.get("/all").json() == {"value": 1}
     assert "Traceback" not in still.server.err
+    wait_for(lambda: still.server.saved()["total"] > saved, "the run of /all")
     path.write_text(STILL_SHOP)
     wait_for(lambda: still.calls() == before, "all the calls again", limit=3)
     assert old_after(still) == set()

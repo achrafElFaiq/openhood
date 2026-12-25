@@ -17,8 +17,10 @@ def calls(s, name): return [c for c in s["calls"] if c["qualname"] == name]
 def asked_with_python_loop(path, rid):
     b = App(BB+"/apps/core", "core", 9106, 9107, env={"UVICORN_LOOP": "asyncio"}).start().ready()
     try:
-        httpx.get(b.url(path), params={"rid": rid}, timeout=30); time.sleep(1.5)
-        r = next(r for r in b.dash("/api/runs")["runs"] if r["path"] == path)
+        httpx.get(b.url(path), params={"rid": rid}, timeout=30)
+        for _ in range(600):                                     # until it is saved
+            if r := next((r for r in b.dash("/api/runs")["runs"] if r["path"] == path and rid in (r["input"] or "")), None): break
+            time.sleep(0.1)
         return r, b.dash("/api/saved", id=r["id"])
     finally:
         b.stop()

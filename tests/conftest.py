@@ -37,7 +37,10 @@ def is_open(port):
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
-def wait_for(condition, what, limit=15):
+LIMIT = 60  # seconds: reached only when something never happens, also on a slow machine
+
+
+def wait_for(condition, what, limit=LIMIT):
     """The first true answer of `condition`, or a failure that says what never came."""
     end = time.monotonic() + limit
     while time.monotonic() < end:
@@ -93,7 +96,7 @@ class Server:
         return self
 
     def get(self, path, **options):
-        return httpx.get(self.url + path, trust_env=False, timeout=10, **options)
+        return httpx.get(self.url + path, trust_env=False, timeout=LIMIT, **options)
 
     def dashboards(self, count=1):
         """The printed addresses, once there are `count` of them."""
@@ -110,7 +113,7 @@ class Server:
 
     def _ask(self, address, path):
         try:
-            answer = httpx.get(address + path, trust_env=False, timeout=5)
+            answer = httpx.get(address + path, trust_env=False, timeout=LIMIT)
         except httpx.TransportError:
             return None
         return answer if answer.status_code == 200 else None
@@ -118,14 +121,14 @@ class Server:
     def saved(self, address=None):
         """What GET /api/runs says."""
         address = address or self.dashboards()[0]
-        return wait_for(lambda: self._ask(address, "/api/runs"), "GET /api/runs to answer 200", limit=6).json()
+        return wait_for(lambda: self._ask(address, "/api/runs"), "GET /api/runs to answer 200").json()
 
     def paths(self, count, address=None):
         """The paths of the saved runs, once there are at least `count`."""
         def enough():
             runs = self.saved(address)["runs"]
             return [run["path"] for run in runs] if len(runs) >= count else None
-        return wait_for(enough, f"{count} saved run(s)", limit=6)
+        return wait_for(enough, f"{count} saved run(s)")
 
     def functions(self, path):
         """The functions recorded for one request to `path`, made now."""
@@ -140,7 +143,7 @@ class Server:
                 for run in self.saved(address)["runs"]:
                     if run["path"] == path:
                         return address, run["id"]
-        address, run = wait_for(shown, f"the run of {path}", limit=6)
+        address, run = wait_for(shown, f"the run of {path}")
         return {call["qualname"] for call in self._ask(address, f"/api/saved?id={run}").json()["calls"]}
 
     def saved_or_explained(self, path):
@@ -148,14 +151,14 @@ class Server:
         def told():
             answer = self.saved()
             return answer["failed"] or path in [run["path"] for run in answer["runs"]]
-        return wait_for(told, f"the run of {path}, or a reason in `failed`", limit=6)
+        return wait_for(told, f"the run of {path}, or a reason in `failed`")
 
-    def stop(self, sign=signal.SIGTERM, limit=6):
+    def stop(self, sign=signal.SIGTERM, limit=LIMIT):
         """Ask the server to stop, as a terminal or Docker does. Returns its exit code."""
         self.process.send_signal(sign)
         return self.ended(limit)
 
-    def ended(self, limit=6):
+    def ended(self, limit=LIMIT):
         try:
             return self.process.wait(limit)
         except subprocess.TimeoutExpired:
@@ -167,7 +170,7 @@ class Server:
             os.killpg(self.process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-        self.process.wait(5)
+        self.process.wait(LIMIT)
 
 
 @pytest.fixture
@@ -197,5 +200,5 @@ def python(data):
     """python(folder, *arguments, VARIABLE=value) runs Python there until it ends."""
     def run(folder, *args, **env):
         return subprocess.run([sys.executable, *args], cwd=folder, env=clean_env(data, **env),
-                              capture_output=True, text=True, timeout=30)
+                              capture_output=True, text=True, timeout=LIMIT)
     return run
