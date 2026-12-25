@@ -84,9 +84,12 @@ class App:
             time.sleep(0.02)
         raise AssertionError(f"{self.project.name} did not print {pattern!r}:\n" + "".join(self.output))
 
-    def stop(self):
+    def stop(self, at_once=False):
+        """`at_once` does not let the requests that are running end."""
         if self.process is None:
             return
+        if at_once:
+            self.process.kill()
         self.process.terminate()
         try:
             self.process.wait(LIMIT)

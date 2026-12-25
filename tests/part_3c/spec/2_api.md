@@ -61,7 +61,9 @@ What the app receives is exactly what was typed: accents, emoji, spaces, `/`, `&
 
 **Response**, under the form: the status, the time, the body (JSON laid out, any other text as it is, `No body` when empty), the error when the app raised one.
 
-If the app stops during a run, the page says that the connection was lost, and works again when the app is back.
+A number is shown as the app wrote it: `6.0`, `12345678901234567890`. Of a longer answer, the first 200,000 bytes, and the page says so.
+
+If the app stops during a run, the page says that the connection was lost, what was running is `not finished`, and works again when the app is back.
 
 ## The graph
 
@@ -71,7 +73,7 @@ If the app stops during a run, the page says that the connection was lost, and w
 | Blue card | A function of the project, `price()`, with its time. `2 × · 0.3 ms`: it ran twice, the longest took 0.3 ms |
 | Number on a card | The order. Calls that overlap in time share a number. `3·7`: it ran at steps 3 and 7. `3·7+`: and later too |
 | **External** | It called an outside address |
-| Green, red or blue outline | It finished, it ended with an error, it is still running |
+| Green, red or orange outline | It finished, it ended with an error, it is still running |
 | **library** box | A function of the project was called through this library |
 | Arrow | Who called whom. An arrow that goes back: recursion |
 
@@ -96,7 +98,7 @@ Title: the name of the function (`Cart.total()` for a method), the time of the r
 
 | Part | Shows |
 |---|---|
-| **Execution** | Its time, how many times it ran, how many functions it called, the outside addresses, the error it raised, the errors it handled with their line. When it ran several times, one numbered button for each call (60 at most): a click shows that call in the whole panel |
+| **Execution** | Its time, how many times it ran, how many functions it called, the outside addresses, the error it raised, the errors it handled with their line. When it ran several times, one numbered button for each call (the first 60, then `of 150`): a click shows that call in the whole panel |
 | **Code** | Its code, with its real line numbers, and the lines that ran in green |
 | **External calls** | Each one: address and line. Open it to read what was sent and what came back |
 | **Returned** | What it returned. **Raised** and the error when it failed. **Yielded** and the number of items for a generator |
@@ -105,7 +107,7 @@ In the code:
 
 | You do | You get |
 |---|---|
-| Put the pointer on a variable | Its value just after this line ran; for an argument on the line of `def`, what it was at the call. In a loop, one numbered button for each pass (20 at most), and the last one is shown |
+| Put the pointer on a variable | Its value just after this line ran; for an argument on the line of `def`, what it was at the call. In a loop, one numbered button for each pass, the last one shown. Only the first 20 passes are kept: the box then says `first 20 passes`, and shows the 20th |
 | Put the pointer on a call to a function of the project | Its time, what it received, what it returned or raised. One button for each when the line made several |
 | Click this call | The panel of that function, on that very call |
 | **‹** in the panel | The panel before, on the call it was on |

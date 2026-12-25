@@ -1,5 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const tooEarly = [], noteClick = (e) => { const b = e.target.closest("button"); if (b) tooEarly.push(b); };      // clicked before the page has its data: done at the end of this file
+$("#topbar").addEventListener("click", noteClick);
 const LIVE = await (await fetch("/api/live")).json();      // the OpenAPI document of the app
 const APP = await (await fetch("/api/app")).json();       // what the app says about itself
 
@@ -464,6 +466,7 @@ function sideRoute(n) {
     + (about ? `<div class="rd">${about}</div>` : "") + (op ? part("Responses", responsesOf(op)) : "")
     + (d.extra ? part("OpenAPI extra", `<div class="ex"><pre class="val">${esc(typeof d.extra === "string" ? d.extra : JSON.stringify(d.extra, null, 2))}</pre></div>`) : "") + "</div>";
 }
+const inPanelNow = () => ({ node: panel.node, call: PICK[panel.node] ?? 0 });
 let panel = null, trail = [], hop = null;      // what the panel shows, what it showed before, and the panel a link is being followed from
 function sideLibrary(n) {
   const name = (id) => N[id];
@@ -487,7 +490,7 @@ async function openSide(id, back = false) {
   const sub = () => { $("#s-sub").textContent = `Run at ${new Date(RUN.at).toLocaleTimeString([], { hour12: false })} · ${where(n)}`; }; sub();
   $("#s-body").innerHTML = `<div class="runfn"></div>`; await showIn(n); if (panel === me) sub();      // its last line is known with its code
 }
-$("#s-back").onclick = () => { const p = trail.pop(); if (!p) return;
+$("#s-back").onclick = () => { const p = trail.pop(); if (!p) return; PICK[p.node] = p.call;
   if (!shown?.pos.has(p.node)) return openSide(p.node, true);
   hop = trail.pop() || null; lit = true; select(p.node); pulse(); };      // in the graph too
 $("#s-body").addEventListener("click", (e) => {
@@ -495,7 +498,7 @@ $("#s-body").addEventListener("click", (e) => {
   inPanel(e); });
 function inPanel(e) {            // a function named in a panel: open it
   const r = e.target.closest("[data-go]"); if (!r || !N[r.dataset.go]) return !!e.target.closest(".rbody");
-  const from = () => { hop = panel && panel.node !== r.dataset.go ? panel : null; };
+  const from = () => { hop = panel && panel.node !== r.dataset.go ? inPanelNow() : null; };
   if (shown?.pos.has(r.dataset.go)) { if (!N[r.dataset.go].entry) from(); lit = true; if (!N[r.dataset.go].entry) document.body.classList.add("side-open"); select(r.dataset.go); pulse(); } else if (N[r.dataset.go].entry) { apiRoute = r.dataset.go; renderTree(); } else { from(); openSide(r.dataset.go); }
   return true;
 }
@@ -589,12 +592,17 @@ function requestOf(r) {
 const keyOf = (f) => `${f.in}:${f.name}`;
 const SECRET = /password|passwd|pwd|passphrase|secret(?!ar)|credential|apikey|authorization|cookie|(private|access|stripe|signing|encryption)key|signature|jwt|ssn$|cardnumber|^cvv|^cvc|^dsn$|databaseurl|connectionstring|sessionid|(^|[a-z])token$|^otp$|^pin$/;      // as _NAMES in show.py
 const hiddenField = (f) => [f.schema, ...(f.schema.anyOf || [])].some((x) => x.format === "password") || !/integer|number|boolean/.test(f.schema.type || "") && SECRET.test(f.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+function choicesOf(schema) {     // the values to choose from, null when any value can be typed. An optional one is written "this, or null"
+  const kinds = (schema.anyOf || schema.oneOf || [schema]).map(deref).filter((x) => x.type !== "null");
+  const all = kinds.map((x) => x.enum || (x.const !== undefined ? [x.const] : x.type === "boolean" ? ["true", "false"] : null));
+  return all.length && all.every(Boolean) ? all.flat().filter((x) => x !== null) : null;
+}
 function runForm(r) {
   const typed = FORM[r.id] || {};
   const field = (f) => { const k = esc(keyOf(f)), v = String(typed[keyOf(f)] ?? (typeof f.value === "object" ? JSON.stringify(f.value) : f.value ?? ""));
     const label = `<label>${esc(f.name)}${f.required ? "<i>required</i>" : ""}<small>${f.in === "auth" ? `authorization, ${f.how}` : f.in === "body" ? esc(f.media.split("/").pop()) : f.in}</small></label>`;
     if (f.in === "body") return `<div class="rf wide one">${label}<textarea data-f="${k}" spellcheck="false">${esc(v)}</textarea></div>`;
-    const opts = f.schema.enum || (f.schema.type === "boolean" ? ["true", "false"] : null), [limits, says] = notesOf(f.raw || {});
+    const opts = choicesOf(f.schema), [limits, says] = notesOf(f.raw || {});
     return `<div class="rf">${label}<div><p class="pnote">${[f.raw ? `<code>${esc(typeOf(f.raw))}</code>` : "", esc(limits || ""), esc(f.says || says || "")].filter(Boolean).join(" · ")}</p>${f.file ? `<input type="file" data-f="${k}"${f.many ? " multiple" : ""}>` : opts ? `<select data-f="${k}">${f.required ? "" : "<option></option>"}${opts.map((o) => `<option${String(o) === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`
       : `<input data-f="${k}" type="${f.secret || hiddenField(f) ? "password" : "text"}" autocomplete="off" spellcheck="false" value="${esc(v)}" placeholder="${esc(f.schema.type || "")}">`}</div></div>`; };
   const all = requestOf(r), body = all.find((f) => f.in === "body"), form = all.filter((f) => f.in === "form"), small = all.filter((f) => f !== body && f.in !== "form"), op = opOf(r), list = (l) => `<div class="rfs">${l.map(field).join("")}</div>`;
@@ -637,6 +645,7 @@ async function startRun(r) {
   try { req = await buildRequest(r); } catch (e) { $("#s-runmsg").textContent = e.message; return; }
   $("#s-runmsg").textContent = "";
   const me = RUN = newRun(r.id);
+  const finish = () => { me.done = true; for (const [id, card] of me.nodes) if (card.state === "now" && id !== me.route) mark(me, id); };      // those that were still running did not finish
   for (const k in PICK) delete PICK[k];
   lit = false; current = "api"; closeSide(); setBig(false); $("#tree .rr.sel")?.scrollIntoView({ block: "nearest" }); showRun();
   try {
@@ -646,16 +655,19 @@ async function startRun(r) {
       const x = await fetch(`/api/run?id=${me.id}&since=${since}`).then((y) => y.json());
       if (RUN !== me) return;
       since += x.events.length;
-      const wait = Math.min(160, 4000 / Math.max(1, x.events.filter((e) => e.t === "start").length));      // a run is faster than the eye: its cards appear one after the other
+      let due = performance.now();
+      const pace = Math.min(160, 4000 / Math.max(1, x.events.filter((e) => e.t === "start").length));      // a run is faster than the eye: its cards appear one after the other
       for (const e of x.events) {
         const had = me.nodes.size; take(me, e);
-        if (me.nodes.size > had && !document.hidden && !still.matches) { showRun(); await new Promise((ok) => setTimeout(ok, wait)); if (RUN !== me) return; }
+        if (me.nodes.size > had && !document.hidden && !still.matches) { 
+          due += pace; const early = due - performance.now(); if (early <= 0) continue;      // drawing takes longer than the pace: the next cards are drawn together
+          showRun(); await new Promise((ok) => setTimeout(ok, early)); if (RUN !== me) return; }
       }
-      me.done = x.done; if (x.done) for (const [id, w] of me.nodes) if (w.state === "now" && id !== me.route) mark(me, id);      // stopped before they finished
+      if (x.done) finish();
       if (x.events.length || x.done) showRun();
       if (!x.done) await new Promise((ok) => setTimeout(ok, 120));
     }
-  } catch (e) { me.done = true; me.response = { error: { text: `Connection with the app lost: ${e.message}`, trace: "" }, headers: [], body: "" }; showRun(); }
+  } catch (e) { finish(); me.response = { error: { text: `Connection with the app lost: ${e.message}`, trace: "" }, headers: [], body: "" }; showRun(); }
 }
 function cardOf(e) {         // a recorded function -> its card: the same function is the same card, whoever called it
   const id = `run:${e.file}:${e.qualname}:${e.line}`, inside = e.qualname.split(".").at(-2);
@@ -734,7 +746,7 @@ function runResult(r) {
   const x = RUN.response;
   if (!x) return "";
   return `<div class="sh">Response${x.status ? `<em class="code" style="--c:${STATUS(x.status)}">${x.status}</em>` : ""}<small>${ms(x.ms)}</small></div>`
-    + (x.body ? `<div class="ex"><pre class="val">${json(x.body)}</pre></div>` : x.error ? "" : `<p class="nop">No body</p>`) + (x.error ? `<div class="ex"><pre class="val err">${esc(x.error.text)}</pre></div>` : "");
+    + (x.body ? `<div class="ex"><pre class="val">${json(x.body)}</pre></div>${x.kept ? `<p class="nop">The first ${x.kept.toLocaleString()} of ${x.size.toLocaleString()} bytes</p>` : ""}` : x.error ? "" : `<p class="nop">No body</p>`) + (x.error ? `<div class="ex"><pre class="val err">${esc(x.error.text)}</pre></div>` : "");
 }
 // the run a panel shows: the live one in API, the saved one picked in Runs
 const inRuns = () => document.body.classList.contains("rv") || inCmp(), inCmp = () => document.body.classList.contains("cv");
@@ -752,7 +764,7 @@ function runSteps(n) {           // what a function did in the run: one call of 
   const facts = [["Time", s.over ? ms(s.ms) : run.done ? "Not finished" : "Running"], ["Ran", `${all.length} time${all.length > 1 ? "s" : ""}`], ["Function calls", String(calls)],
     ["External calls", out.length ? out.map(esc).join("<br>") : "0"], ...(s.error ? [["Error", `<span class="bad">${esc(String(s.error).split("\n")[0])}</span>`]] : []),
     ...(s.caught?.length ? [["Handled errors", s.caught.map((c) => `<span class="bad">${esc(c.error.split("\n")[0])}</span> · line ${c.line}`).join("<br>")]] : [])];
-  return `<div class="io"><section class="iocard run"><h4><i></i>Execution</h4>${all.length > 1 ? `<div class="calln">${all.slice(0, 60).map((_, k) => `<button data-call="${k}" class="${k === i ? "on" : ""}">${k + 1}</button>`).join("")}</div>` : ""}${facts.map(([a, b]) => row(a, b)).join("")}</section>
+  return `<div class="io"><section class="iocard run"><h4><i></i>Execution</h4>${all.length > 1 ? `<div class="calln">${all.slice(0, 60).map((_, k) => `<button data-call="${k}" class="${k === i ? "on" : ""}">${k + 1}</button>`).join("")}${all.length > 60 ? `<small>of ${all.length.toLocaleString()}</small>` : ""}</div>` : ""}${facts.map(([a, b]) => row(a, b)).join("")}</section>
     ${CODE[n.id] ? `<section class="iocard code"><h4><i></i>Code</h4>${CODE[n.id]}</section>` : ""}
     ${outside(s)}
     ${s.over ? `<section class="iocard ${s.error ? "err" : "out"}"><h4><i></i>${s.error ? "Raised" : s.value === undefined ? "Yielded" : "Returned"}</h4>${s.error ? `<pre class="val err">${esc(s.error)}</pre>` : s.value === undefined ? `<p class="none">${s.items} item${s.items === 1 ? "" : "s"}</p>` : `<pre class="val">${esc(s.value)}</pre>`}</section>` : ""}</div>`;
@@ -834,7 +846,7 @@ function showCall(b, k = 0) {    // one call: its time, what it received and gav
   if (!one) html = `<div class="vh"><b>${esc(ks[0].via?.package || "")}</b><span class="vk">${ks.length} calls</span></div>`
     + ks.slice(0, 80).map((x) => `<div class="tr go" data-open="${x.id}"><span class="who"><code>${esc(x.name)}()</code></span><span class="meta">${x.over ? ms(x.ms) : "running"}</span></div>`).join("");
   else { const x = ks[Math.min(k, ks.length - 1)];
-    html = `<div class="vh"><b>${esc(x.name)}()</b><span class="vk">${x.over ? ms(x.ms) : "running"}${x.net ? ` · ${[...x.net].map(esc).join(", ")}` : ""}</span>${ks.length > 1 ? `<span class="vp">${ks.slice(0, 60).map((_, i) => `<button data-ck="${i}" class="${i === k ? "on" : ""}">${i + 1}</button>`).join("")}</span>` : ""}</div>`
+    html = `<div class="vh"><b>${esc(x.name)}()</b><span class="vk">${x.over ? ms(x.ms) : "running"}${x.net ? ` · ${[...x.net].map(esc).join(", ")}` : ""}</span>${ks.length > 1 ? `<span class="vp">${ks.slice(0, 60).map((_, i) => `<button data-ck="${i}" class="${i === k ? "on" : ""}">${i + 1}</button>`).join("")}${ks.length > 60 ? ` of ${ks.length.toLocaleString()}` : ""}</span>` : ""}</div>`
       + `<div class="ba">Received</div>${x.args.length ? x.args.map((a) => `<div class="ba an">${esc(a.name)}</div>${v(a.value)}`).join("") : `<p class="none">No arguments</p>`}`
       + (x.over ? `<div class="ba">${x.error ? "Raised" : "Returned"}</div>${x.error ? `<pre class="val err">${esc(x.error)}</pre>` : x.value === undefined ? `<p class="none">${x.items} items</p>` : v(x.value)}` : ""); }
   tip.dataset.k = k; lightVar(null); placeTip(b, "call", html);
@@ -842,7 +854,8 @@ function showCall(b, k = 0) {    // one call: its time, what it received and gav
 const openCall = (x) => { hideTip();
   if (inCmp()) { const all = stepsOf(x.node); CMP.picks[LOOK.half] = { run: LOOK.rid, steps: all.map((k) => k.id), nth: all.indexOf(x) }; return renderCompare(); }
   if (inRuns()) { const all = stepsOf(x.node); LOG.pick = { run: LOOK.rid, steps: all.map((k) => k.id), nth: all.indexOf(x) }; return renderRuns(); }
-  PICK[x.node] = stepsOf(x.node).indexOf(x); hop = panel && panel.node !== x.node ? panel : null; document.body.classList.add("side-open"); lit = true; select(x.node); pulse(); };
+  const call = stepsOf(x.node).indexOf(x), same = panel && panel.node === x.node && (PICK[x.node] ?? 0) === call;
+  hop = panel && !same ? inPanelNow() : null; PICK[x.node] = call; document.body.classList.add("side-open"); lit = true; select(x.node); pulse(); };
 document.addEventListener("click", (e) => {
   const vp = e.target.closest?.("#vtip [data-vp]"); if (vp && tipAt) return showVar(tipAt, +vp.dataset.vp);
   const ck = e.target.closest?.("#vtip [data-ck]"); if (ck && tipAt) return showCall(tipAt, +ck.dataset.ck);
@@ -858,10 +871,11 @@ function showVar(b, k = null) {     // its value at that line: after the stateme
   const at = Object.entries(s.spans || {}).map(([a, z]) => [+a, z]).filter(([a, z]) => a <= line && line <= z).sort((x, y) => y[0] - x[0])[0]?.[0];
   const head = line <= (s.head ?? n.line), vals = head ? [varsOf(s).get(name)?.before].filter((x) => x != null) : (s.seen?.[at] || []).map((p) => s.texts[p[name]]).filter((x) => x != null);
   const i = Math.min(k ?? vals.length - 1, vals.length - 1), many = vals.length > 1;
-  const note = head ? "when it was called" : !s.over ? "running" : !vals.length ? ((s.lines || []).includes(line) || at != null ? "" : "this line did not run") : many ? `after line ${at} · pass` : `after line ${at}`;
+  const note = head ? "when it was called" : !s.over ? "running" : !vals.length ? ((s.lines || []).includes(line) || at != null ? "" : "this line did not run") : many ? `after line ${at} · ${vals.length < PASSES ? "pass" : `first ${PASSES} passes`}` : `after line ${at}`;
   lightVar(name); placeTip(b, "var", `<div class="vh"><b>${esc(name)}</b><span class="vk">${note}</span>${many ? `<span class="vp">${vals.map((_, x) => `<button data-vp="${x}" class="${x === i ? "on" : ""}">${x + 1}</button>`).join("")}</span>` : ""}</div>`
     + (vals.length ? v(vals[i]) : `<p class="none">${note ? "No value" : "Not recorded on this line"}</p>`));
 }
+const PASSES = 20;               // of a loop, kept by the recorder (variables.py)
 const lightVar = (name) => document.querySelectorAll(".runfn .vr").forEach((x) => x.classList.toggle("on", x.dataset.v === name));      // the same variable, everywhere in the code
 const hideTip = () => { clearTimeout(tipOn); tip.classList.remove("on"); tipAt = null; lightVar(null); };
 document.addEventListener("pointerover", (e) => {     // a short wait before opening, so passing over the code opens nothing; once open, it follows the pointer
@@ -976,11 +990,24 @@ function runRow(r) {
     <div class="num2"><b>${ms(r.duration_us / 1000)}</b></div><span></span>
     <div class="ogo"><button data-cmp="${r.id}" class="${LOG.cmpFrom === r.id ? "on" : ""}">${LOG.cmpFrom === r.id ? "Cancel" : LOG.cmpFrom ? "Compare with" : "Compare"}</button></div></div>`;
 }
+function layOut(text) {          // the lines of a JSON, two spaces a level. Its numbers stay as written: 6.0 and 12345678901234567890 are not numbers of JavaScript
+  JSON.parse(text);              // fails when it is not JSON
+  const parts = text.match(/"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g), lines = [""];
+  let depth = 0; const write = (part) => { lines[lines.length - 1] += part; }, newLine = () => lines.push("  ".repeat(depth));
+  parts.forEach((part, i) => {
+    const opens = part === "{" || part === "[", closes = part === "}" || part === "]", isEmpty = opens ? /[}\]]/.test(parts[i + 1]) && parts[i + 1].length === 1 : /^[{[]$/.test(parts[i - 1]);
+    if (closes && !isEmpty) { depth--; newLine(); }
+    write(part === ":" ? ": " : part[0] === '"' ? JSON.stringify(JSON.parse(part)) : part);
+    if (opens && !isEmpty) { depth++; newLine(); }
+    if (part === ",") newLine();
+  });
+  return lines;
+}
 function json(text) {            // JSON laid out and coloured, a long line continuing under its own start; any other text as it is
-  let d; try { d = JSON.parse(text); } catch { return esc(text); }
+  let lines; try { lines = layOut(text); } catch { return esc(text); }
   const colour = (line) => line.split(/("(?:[^"\\]|\\.)*"(?:: )?)/).map((t, i) => (i % 2 ? (t.endsWith(": ") ? `<span class="jk">${esc(t.slice(0, -2))}</span>: ` : `<span class="js">${esc(t)}</span>`)
     : esc(t).replace(/-?\d[\d.eE+-]*|true|false|null/g, (x) => `<span class="${/\d/.test(x) ? "jn" : "jb"}">${x}</span>`))).join("");
-  return JSON.stringify(d, null, 2).split("\n").map((l) => `<span class="jl" style="--d:${l.search(/\S/)}">${colour(l)}</span>`).join("");
+  return lines.map((l) => `<span class="jl" style="--d:${l.search(/\S/)}">${colour(l)}</span>`).join("");
 }
 const VERB = { input: ["receives", "#60a5fa"], output: ["returns", "#34d399"], refused: ["refuses", "#fb923c"], raised: ["fails with", "#f87171"], caught: ["handles", "#a1a1aa"], external: ["calls outside", "#fbbf24"], call: ["calls", "#f472b6"] };
 const TYPE = { str: "text", int: "number", float: "number", bool: "true or false", null: "null", absent: "sometimes missing", object: "object", "object{}": "empty object", missing: "missing" };
@@ -1321,3 +1348,4 @@ addEventListener("pointerover", (e) => {
 });
 // ------------------------------------------------------------------ navigation
 renderFlow(); keepOverview();
+$("#topbar").removeEventListener("click", noteClick); for (const b of tooEarly) b.click();

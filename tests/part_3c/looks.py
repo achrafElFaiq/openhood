@@ -70,7 +70,7 @@ VISIBLE_TEXTS = """() => {
                 top = Math.max(top, edge.top); bottom = Math.min(bottom, edge.bottom);
             }
         }
-        cut ||= box.right > innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth;
+        cut ||= right > innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth;
         const titled = parent.closest("[title]");
         const explained = titled !== null && titled.title.includes(text);
         const lineHeight = Math.min(...[...range.getClientRects()].map(line => line.height));
@@ -99,7 +99,10 @@ def cover(a, b):
 def cut_texts(page):
     """The texts cut on their side, that no tooltip gives in full, even with the pointer on them."""
     missing = []
+    height = page.viewport_size["height"]
     for text in visible_texts(page):
+        if text["top"] > height or text["bottom"] < 0:
+            continue  # it needs a scroll before the pointer can be on it
         if text["cut"] and not text["explained"] and text["right"] > text["left"] and text["bottom"] > text["top"]:
             before = times_in_full(page, text["text"])
             page.mouse.move((text["left"] + text["right"]) / 2, (text["top"] + text["bottom"]) / 2)

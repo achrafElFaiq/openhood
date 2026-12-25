@@ -56,6 +56,9 @@ TIME_ZONE = "Etc/GMT" if HOURS == 0 else f"Etc/GMT{-HOURS:+d}"  # its sign is th
 
 def clock_times(answer):
     """The times HH:MM:SS that a run can have in the browser."""
+    return clock_times_between(answer.sent, answer.received)
+
+
+def clock_times_between(first, last):
     zone = timezone(timedelta(hours=HOURS))
-    first, last = int(answer.sent), int(answer.received)
-    return {datetime.fromtimestamp(second, zone).strftime("%H:%M:%S") for second in range(first, last + 1)}
+    return {datetime.fromtimestamp(second, zone).strftime("%H:%M:%S") for second in range(int(first), int(last) + 1)}
