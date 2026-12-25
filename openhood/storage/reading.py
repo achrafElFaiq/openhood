@@ -77,7 +77,7 @@ class Reading:
                  WHERE e.run_id = r.id) AS errors,
               (SELECT json_group_array(json_object('host', h, 'port', p, 'count', n)) FROM
               (SELECT x.host AS h, x.port AS p, sum(x.times) AS n FROM external_call x WHERE x.run_id = r.id GROUP BY 1, 2
-              ORDER BY 3 DESC)) AS external,
+              ORDER BY 3 DESC, min(x.step), min(x.line_offset))) AS external,
               (SELECT json_group_object(k, n) FROM (SELECT f.kind AS k,
               count(DISTINCT CASE WHEN f.kind IN ('input', 'output') THEN coalesce(f.function_id, -f.route_id) ELSE f.id END) AS n
               FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared GROUP BY 1)) AS new
@@ -144,7 +144,7 @@ class Reading:
                            "last_failed_at": max((r["started_at"] for r in mine if bad(r)), default=None)})
         errors = self._read("""SELECT r.route_id, e.exception, e.code, count(*) AS n, max(r.started_at) AS last_at FROM error e
                               JOIN run r ON r.id = e.run_id
-                               WHERE e.caught_step IS NULL GROUP BY 1, 2, 3 ORDER BY n DESC""")
+                               WHERE e.caught_step IS NULL GROUP BY 1, 2, 3 ORDER BY n DESC, min(e.run_id), min(e.no)""")
         failing = []
         for t in routes:
             if t["failed"]:
@@ -167,7 +167,8 @@ class Reading:
               (SELECT json_group_array(json_object('id', t.id, 'method', t.method, 'path', t.path)) FROM
               (SELECT DISTINCT r2.route_id AS rid FROM external_call y JOIN run r2 ON r2.id = y.run_id
                  WHERE y.host = x.host AND y.port = x.port) JOIN route t ON t.id = rid) AS routes
-            FROM external_call x JOIN run r ON r.id = x.run_id GROUP BY x.host, x.port ORDER BY times DESC""")
+            FROM external_call x JOIN run r ON r.id = x.run_id GROUP BY x.host, x.port
+            ORDER BY times DESC, min(x.run_id), min(x.step), min(x.line_offset)""")
         for x in external:
             x["functions"], x["routes"] = json.loads(x["functions"]), json.loads(x["routes"])
         warn = {"dropped": [r["id"] for r in runs if r["dropped"]], "untraced": [r["id"] for r in runs if not r["traced"]]}
@@ -278,16 +279,17 @@ class Reading:
 # a fact `f` that a run of the route showed: about the route, or about a function while serving it
 _SEEN_ON_ROUTE = "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))"
 
-# what the calls of a function raised, and the addresses they called
+# what the calls of a function raised, and the addresses they called: the most frequent first, then the one that came first
 _ERRORS = """SELECT v.function_id AS f, e.exception, e.code, e.caught_step IS NOT NULL AS caught, max(e.escaped) AS escaped,
                count(*) AS n{0} FROM error e {3}
                JOIN call c ON c.run_id = e.run_id AND c.step = e.raised_step JOIN function_version v ON v.id = c.version_id {2}
                LEFT JOIN call k ON k.run_id = e.run_id AND k.step = e.caught_step
                LEFT JOIN function_version w ON w.id = k.version_id LEFT JOIN function h ON h.id = w.function_id
-             GROUP BY {1} ORDER BY n DESC"""
+             GROUP BY {1} ORDER BY n DESC, min(e.run_id), min(e.no)"""
 _PLACES = """SELECT v.function_id AS f, x.host, x.port, sum(x.times) AS count FROM external_call x {1}
                JOIN call c ON c.run_id = x.run_id AND c.step = x.step
-               JOIN function_version v ON v.id = c.version_id {0} GROUP BY 1, 2, 3 ORDER BY 4 DESC"""
+               JOIN function_version v ON v.id = c.version_id {0} GROUP BY 1, 2, 3
+             ORDER BY 4 DESC, min(x.run_id), min(x.step), min(x.line_offset)"""
 
 
 def _parts(given: str | None) -> dict[str, str]:

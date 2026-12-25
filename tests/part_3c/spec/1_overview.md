@@ -33,7 +33,7 @@ The state of the app at a glance: how many requests, which ones failed, how long
 
 **Errors.** What the clients received: one line for each status of 400 or more of a route, and one for each class of error that no function handled, with its status when it has one (`HTTPException 404`). An error handled by an `@app.exception_handler` left the functions: it has both lines. A run without an answer has the line `no answer`. Each with its route and how many times. Most frequent first, 6 at most. The number in the title counts all the lines, shown or not. `No failing runs.` when there is none.
 
-**External.** One line for each outside address: how many calls, in how many runs. Most called first, 6 at most; the number in the title counts them all. Under the pointer: the functions that call it, and the routes. `No external calls.` when there is none.
+**External.** One line for each outside address: how many calls, in how many runs. Most called first, then the first called, 6 at most; the number in the title counts them all. Under the pointer: the functions that call it, and the routes. `No external calls.` when there is none.
 
 **Run times.** One dot for each run, the last 3,000 at most: across, when it came; up, how long it took, on a scale by tens. Red when it failed.
 

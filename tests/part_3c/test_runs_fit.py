@@ -4,7 +4,7 @@ from playwright.sync_api import expect
 
 from apps import running_app
 from locators import RunsPage
-from looks import box, boxes, cut_texts, is_dark, texts, texts_over_another, visible_texts
+from looks import box, boxes, cut_texts, is_dark, texts_over_another, visible_texts
 from steps_api import wait_for_graph, wait_until_in_sight, wait_until_still
 from steps_runs import compare, open_graph, open_run, open_runs, open_tab
 from waiting import wait_until
@@ -70,15 +70,15 @@ def test_the_list_fits(page):
 
 
 @pytest.mark.parametrize("size", [(1024, 768), (1440, 900), (2560, 1440)])
-def test_two_names_and_how_many_more_can_be_read(outside, start_app, open_page, size):
+def test_a_name_and_how_many_more_can_be_read(outside, start_app, open_page, size):
     app = start_app("17_every_kind")
     app.get("/five-errors")
     app.get(f"/outside?ports={outside[0]},{outside[1]},{outside[2]}")
     page = open_page(app.dashboard, width=size[0], height=size[1])
     names = open_runs(page, 2).names
-    expect(names).to_have_count(4)  # 2 addresses of 3, 2 errors of 5
-    narrow = [text for text, place in zip(texts(names), boxes(names)) if place["width"] < 20]
-    assert narrow == [], "nothing of these names can be seen"
+    expect(names).to_have_count(2)  # 1 address of 3, 1 error of 5
+    assert [place["width"] >= 20 for place in boxes(names)] == [True, True], "nothing of these names can be seen"
+    assert names.last.evaluate("name => name.scrollWidth <= name.clientWidth"), "ValueError is cut"
     check_texts(page)
 
 

@@ -1,6 +1,5 @@
 """The list of the runs: its columns, its filters, its older pages, what a click does."""
 import json
-import time
 
 import pytest
 from playwright.sync_api import expect
@@ -98,7 +97,7 @@ def test_the_classes_of_the_errors(page):
     runs = RunsPage(page)
     errors = {run["called"]: run["errors"] for run in runs.read() if run["errors"]}
     assert errors["/crash"] == ["ValueError"] and errors["/handled"] == ["ValueError"]
-    assert errors["/five-errors"] == ["ValueError", "KeyError", "+3"]
+    assert errors["/five-errors"] == ["ValueError", "+4"]
     crash, handled = (runs.errors_of(runs.run_of(path)).first for path in ["/crash", "/handled"])
     assert colour(crash.locator("span")) == "red" and not is_grey(crash.locator("span"))
     assert is_grey(handled.locator("span"))
@@ -107,16 +106,18 @@ def test_the_classes_of_the_errors(page):
 def test_the_outside_addresses_with_their_number_of_calls(page, outside):
     first, second = (run["external"] for run in RunsPage(page).read()[:2])
     assert second == [f"localhost:{outside[0]} × 2"]
-    assert first == [f"localhost:{outside[0]} × 1", f"localhost:{outside[1]} × 1", "+3"]
+    assert first == [f"localhost:{outside[0]} × 1", "+4"]
+    all_of_them = "\n".join(f"localhost:{port} × 1" for port in outside[:5])
+    under_the_pointer = page.get_by_title(all_of_them, exact=True)
+    expect(under_the_pointer).to_have_count(1)  # all of them, in the order of the calls
 
 
 def test_the_time_and_the_duration_of_a_run(start_app, open_page):
     app = start_app("02_pace")
-    start = time.monotonic()
     answer = app.get("/wait?seconds=1")
     [line] = open_runs(open_page(app.dashboard), 1).read()
     assert line["time"] in clock_times(answer)
-    check_duration(line["duration"], 1, time.monotonic() - start)
+    check_duration(line["duration"], 1, answer.age)
 
 
 @pytest.mark.parametrize("reload", [True, False], ids=["after a reload", "while the page stays open"])

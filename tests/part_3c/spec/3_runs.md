@@ -20,8 +20,8 @@ Every request the app received, the last ended first: a long request comes at th
 | **Input** | The kind of data: the name of the model (`Order`), or a word (`JSON`, `Form`, `File`, `Parameters`...). Under the pointer: the data |
 | **Status** | The status. `–` without an answer |
 | **Returned** | As **Input**. `Stopped` when the run was stopped from the dashboard, or its client left while the app was sending or waiting for data. A function that goes on without looking at its client is not told: its run is complete |
-| **Errors** | The classes of the errors. Red: at least one was not handled by a function, an `HTTPException` too. Grey: all were. Two at most, then `+3` |
-| **External calls** | Each address and how many calls. Two at most, then `+3` |
+| **Errors** | The classes of the errors. Red: at least one was not handled by a function, an `HTTPException` too. Grey: all were. One class, then how many others: `ValueError` `+4`. One that was not handled comes first. Under the pointer: all of them |
+| **External calls** | An address and how many calls, then how many other addresses: `+4`. The most called first, then the first called. Under the pointer: all of them |
 | **Run time** | How long it took |
 
 | You click | You get |

@@ -106,16 +106,14 @@ const PLAIN_KINDS = new Set(
 const kindCell = (t, tip) =>
   `<div title="${esc(tip || "")}"><b class="${!t || t === "Nothing" ? "none" : PLAIN_KINDS.has(t) || t.includes("/") ? "" : "cls"}">${esc(t || "–")}</b></div>`;
 
-const pills = (list, colourOf, max = 2) =>
-  list.length
-    ? `<div class="pills" title="${esc(list.map(([name, count]) => name + (count ? ` × ${count}` : "")).join("\n"))}">${list
-        .slice(0, max)
-        .map(
-          ([name, count], index) =>
-            `<div><span class="pill2" style="--c:${colourOf(name)}"><span>${esc(name)}</span>${count ? `<i>× ${count}</i>` : ""}</span>${index === max - 1 && list.length > max ? `<span class="pill2 others">+${list.length - max}</span>` : ""}</div>`,
-        )
-        .join("")}</div>`
-    : `<div><b class="none">–</b></div>`;
+// the first name, and how many others: all of them under the pointer
+const pills = (list, colourOf) => {
+  if (!list.length) return `<div><b class="none">–</b></div>`;
+  const times = (count) => (count ? `× ${count}` : ""),
+    [name, count] = list[0],
+    all = list.map(([name, count]) => `${name} ${times(count)}`.trim()).join("\n");
+  return `<div class="pills" title="${esc(all)}"><span class="pill2" style="--c:${colourOf(name)}"><span>${esc(name)}</span>${count ? `<i>${times(count)}</i>` : ""}</span>${list.length > 1 ? `<span class="pill2 others">+${list.length - 1}</span>` : ""}</div>`;
+};
 
 function runRow(run) {
   const cell = (v, tip = "") => `<div${tip ? ` title="${esc(tip)}"` : ""}><b>${esc(v)}</b></div>`,
