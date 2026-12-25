@@ -421,3 +421,37 @@ Files moved into `analysis/`, `recording/`, `storage/`, `dashboard/`; two functi
 Not decidable, so left out of the graph: see "What may be missing" in `SPEC.md`.
 
 **Open, for the display:** six checks fail, before and after this change. Browser: `aggregate`, `recent`. Dashboard, set t6: rows of the graph over each other at 820x1180 and 390x800, light and dark.
+
+## 11. Block 3b: saving
+
+`tests/part_3b`, 141 tests, written from `SPEC.md` without reading the code. Python 3.12 to 3.15: all pass on macOS.
+
+The tests do not depend on the speed of the machine: they also pass on a Mac slowed down with `taskpolicy -b`. The watcher, recorder and setup tests were corrected in the same way.
+
+| Found and fixed | Example |
+|---|---|
+| Runs lost in a rush | 1,500 requests of 50 calls at once: 400 lost, now none |
+| Nothing saved after a second start in the same process | `with TestClient(app)` twice |
+| Runs lost while the file has a problem | disk full, or held by another program: they now wait in memory |
+| Workers that start together | Python 3.14: some stayed on `database is locked` |
+| A run lost because of one character or one number | half of an emoji, status 600, JSON of 100,000 levels |
+| The dashboard answers 500 | the file is damaged or held: it now says why |
+| Only the last value of `?q=a&q=b` | the same in a form |
+| Runs lost when two processes find the same damaged file | the second one put aside the new file of the first one |
+| Runs lost after a restart in the same process | the thread of the previous start was still ending, after a lock |
+| A damaged file replaced by another one | two of them put aside in the same second |
+
+One expected answer was corrected: the line of an old call is where its function is in the code now, because the dashboard opens the code there.
+
+**Why it was slow:** Python gives its turn to the app at each SQL statement. 1,000 rows on a busy app: 595 ms one by one, 46 ms with 200 rows per statement.
+
+| | Before | Now |
+|---|---|---|
+| One run of 3 calls, of 50, of 2,000 | 0.35, 1.5, 53 ms | 0.17, 0.7, 36 ms |
+| Memory, 120 runs of 2,000 calls at once | 1,465 MB | 188 MB |
+| 2,500 small requests at once | 481 requests/s | 572 requests/s |
+| 700 requests of 50 calls at once | 264 requests/s | 239 requests/s |
+
+The last line is slower: the runs are now saved during the rush, and no longer after it.
+
+**Tried and removed:** a log in the file, where runs wait before they are saved. It saved no more runs, and 1,499 still waited there after a normal stop.
