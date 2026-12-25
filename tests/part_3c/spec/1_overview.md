@@ -19,7 +19,7 @@ The state of the app at a glance: how many requests, which ones failed, how long
 
 | Number | Is |
 |---|---|
-| **Runs** | All the runs that are kept |
+| **Runs** | All the runs that are kept. A run is a request to a route of the app: a request that matches no route is not one, nor is `/docs` or `/openapi.json` |
 | **Failed** | Runs with a status of 400 or more, with an error that no function handled, or without an answer. A run stopped from the dashboard, or whose client left, is not a failure |
 | **Routes run** | `3 of 8`: the routes the app has now that were called at least once, out of all its routes |
 | **Median time** | Half of the runs took less. With an even number of runs, either of the two in the middle. `–` without a run |
@@ -31,13 +31,13 @@ The state of the app at a glance: how many requests, which ones failed, how long
 - A line: method, path, runs, failed, one bar for each of the last 36 runs (red when it failed), median time, status and time of the last run.
 - A route never called says **Never run**, and has no **Map** nor **Runs** button.
 
-**Errors.** What the clients received: one line for each status of 400 or more of a route, and one for each class of error that no function handled, with its status when it has one (`HTTPException 404`). Each with its route and how many times. Most frequent first, 6 at most. The number in the title counts all the lines, shown or not. `No failing runs.` when there is none.
+**Errors.** What the clients received: one line for each status of 400 or more of a route, and one for each class of error that no function handled, with its status when it has one (`HTTPException 404`). An error handled by an `@app.exception_handler` left the functions: it has both lines. A run without an answer has the line `no answer`. Each with its route and how many times. Most frequent first, 6 at most. The number in the title counts all the lines, shown or not. `No failing runs.` when there is none.
 
 **External.** One line for each outside address: how many calls, in how many runs. Most called first, 6 at most; the number in the title counts them all. Under the pointer: the functions that call it, and the routes. `No external calls.` when there is none.
 
 **Run times.** One dot for each run, the last 3,000 at most: across, when it came; up, how long it took, on a scale by tens. Red when it failed.
 
-**New.** The last things the code did for the first time, newest first, 8 at most: `price() returns number`, `load() calls outside api.shop.com:443`, `GET /items calls load()`. `Nothing new.` when there is none.
+**New.** The last things the code did for the first time, newest first, 8 at most: `price() returns number`, `load() calls outside api.shop.com:443`, `items() calls load()`. `Nothing new.` when there is none.
 
 **Warnings.** Only when there is a reason, a line under the title: `1 warning`. Click it to read how many runs, and why: functions not followed after 5,000 calls, runs without their functions, runs that could not be saved. It stays open while the page follows.
 
@@ -60,9 +60,9 @@ The state of the app at a glance: how many requests, which ones failed, how long
 | You do | You get |
 |---|---|
 | Put the pointer on a dot | Its time, how long it took and its status |
-| **+** or the wheel up | A shorter period, around the pointer with the wheel, around the middle with **+** |
+| **+** or the wheel up | A shorter period, around the pointer with the wheel, around the middle with **+**. Never shorter than 2 seconds |
 | **−** or the wheel down | A longer period, never longer than all the runs |
-| Drag, once zoomed | An earlier or a later period, never past the first or the last run. A drag that ends on a dot does not open it |
+| Drag, once zoomed | An earlier or a later period, never past the first or the last run. A drag that ends on a dot does not open it. A run that comes in during a drag does not end it |
 | **⛶** | All the runs again |
 | Resize the window | The chart is drawn again at its new size |
 

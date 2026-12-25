@@ -187,9 +187,12 @@ world.addEventListener("click", (e) => { const c = e.target.closest(".card[data-
 // ------------------------------------------------------------------ overview: dashboard
 const OSTAT = (c) => ({ 2: "#22c55e", 3: "#3b82f6", 4: "#f97316", 5: "#ef4444" })[String(c)[0]] || "#a1a1aa";      // the status colours, stronger: the overview is read at a glance
 // what someone opening openhood wants first, on one screen: is it healthy, where does it fail, what does it reach outside, what is new
-const OV = { raw: "", data: null, timer: 0 };
+const OV = { raw: "", day: "", data: null, timer: 0 };
+const SHORTEST_PERIOD = 2e6;     // of the run times, in microseconds: the times under the chart are written to the second
 const dayTime = (us) => { const [t, day] = at2(us); return day === "Today" ? t : `${day}, ${t.slice(0, 5)}`; };
 const ago = (us) => { const s = Math.max(0, (Date.now() - us / 1000) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
+const since = (us) => `<span data-since="${us}">${ago(us)}</span>`;
+function refreshAges() { for (const el of document.querySelectorAll("[data-since]")) el.textContent = ago(+el.dataset.since); }
 const otag = (t, c) => `<span class="tag" style="--c:${c}">${esc(t)}</span>`;
 const routeKey = (r) => `${r.method} ${r.path}`;
 function spark(values, c) {      // a line the size of a word: how a count went over the period of the runs
@@ -211,15 +214,17 @@ function strip(list, lo, hi) {   // a route's last runs, one tick each: its heig
   return `<svg class="ostrip" viewBox="0 0 ${list.length * 4} 18" preserveAspectRatio="xMaxYMid meet">${list.map(([d, f], i) => `<rect x="${i * 4}" y="${18 - h(d)}" width="2.5" height="${h(d)}" rx="1" class="${f ? "f" : ""}"/>`).join("")}</svg>`;
 }
 async function renderOverview() {
-  const raw = await fetch("/api/overview").then((x) => (x.ok ? x.text() : "")).catch(() => "");
-  if (raw === OV.raw && $("#overview .ofit")) return; OV.raw = raw;
+  const raw = await fetch("/api/overview").then((x) => (x.ok ? x.text() : null)).catch(() => null), day = new Date().toDateString();
+  const nothingToDraw = raw === null || opull || (raw === OV.raw && day === OV.day);      // the app does not answer, the chart is being dragged, or nothing is new
+  if (nothingToDraw && $("#overview .ofit")) return refreshAges();
+  Object.assign(OV, { raw, day });
   const d = OV.data = raw ? JSON.parse(raw) : null, app = APP, R = app.routes, fmt = (n) => n.toLocaleString();
   const ran = new Map((d?.routes || []).map((r) => [routeKey(r), r])), hit = R.filter((r) => ran.has(routeKey(r))).length, pts = d?.points || [];
   const say = [app.summary, app.description].filter(Boolean).join(" · ").replace(/\s+/g, " ");
   const head = `<div class="ohead"><h2>${esc(app.name)}</h2>${app.version ? `<em>${esc(app.version)}</em>` : ""}${say ? `<span>${esc(say)}</span>` : ""}</div>`;
-  const w = d?.warnings || {}, warns = [[w.dropped?.length, "runs stopped being followed after 5,000 function calls"], [w.untraced?.length, "runs were saved without their functions: they could not be followed"],
-    [d?.lost, `runs could not be saved${d?.failed ? `: ${esc(d.failed)}` : ""}`]].filter(([n]) => n);
-  const warn = warns.length ? `<details class="owarn"><summary>${warns.length} warning${warns.length > 1 ? "s" : ""}</summary>${warns.map(([n, t]) => `<div><b>${fmt(n)}</b> ${t}</div>`).join("")}</details>` : "";
+  const w = d?.warnings || {}, warns = [[w.dropped?.length, "stopped being followed after 5,000 function calls"], [w.untraced?.length, "saved without functions: could not be followed"],
+    [d?.lost, `could not be saved${d?.failed ? `: ${esc(d.failed)}` : ""}`]].filter(([n]) => n);
+  const warn = warns.length ? `<details class="owarn"><summary>${warns.length} warning${warns.length > 1 ? "s" : ""}</summary>${warns.map(([n, t]) => `<div><b>${fmt(n)}</b> run${n === 1 ? "" : "s"} ${t}</div>`).join("")}</details>` : "";
   // the numbers
   const [perRun, perBad] = buckets(pts), ext = d?.external || [], calls = ext.reduce((s, x) => s + x.times, 0), total = d?.total || 0, failed = d?.failed_total || 0;
   const tile = (label, value, line = "", cls = "", tag = "") => `<div class="okpi ${cls}"><span class="ol">${label}${tag}</span><b>${value}</b>${line}</div>`;      // the number alone; the two lines only for their colour and shape
@@ -229,7 +234,7 @@ async function renderOverview() {
     ${tile("Routes run", `${fmt(hit)}<i> of ${fmt(R.length)}</i>`)}
     ${tile("Median time", d?.median_us != null ? ms(d.median_us / 1000) : "–")}
     ${tile("External", fmt(ext.length))}
-    ${tile("Last run", d?.last ? ago(d.last) : "–", "", "", d?.last_status ? otag(d.last_status, OSTAT(d.last_status)) : "")}</div>`;
+    ${tile("Last run", d?.last ? since(d.last) : "–", "", "", d?.last_status ? otag(d.last_status, OSTAT(d.last_status)) : "")}</div>`;
 
 
 
@@ -239,7 +244,7 @@ async function renderOverview() {
   const rows = R.map((r) => ({ r, x: ran.get(routeKey(r)) })).sort((p, q) => (q.x?.failed || 0) - (p.x?.failed || 0) || (q.x?.runs ?? -1) - (p.x?.runs ?? -1));
   const routes = rows.map(({ r, x }) => `<div class="ort${x ? "" : " never"}"><div class="two">${otag(r.method, MCOLOR[r.method] || "#a1a1aa")}<b>${esc(r.path)}</b></div>
     ${x ? `<span class="n">${fmt(x.runs)}</span><span class="n${x.failed ? " fail" : " zero"}">${fmt(x.failed)}</span><div class="os">${strip((byRoute.get(x.id) || []).slice(-36), lo, hi)}</div><span class="n">${ms(x.median_us / 1000)}</span>
-      <span class="lt">${x.last_status ? otag(x.last_status, OSTAT(x.last_status)) : ""}${esc(ago(x.last_at))}</span>` : `<span class="n zero">0</span><span></span><span></span><span></span><span class="lt zero">Never run</span>`}<span></span>
+      <span class="lt">${x.last_status ? otag(x.last_status, OSTAT(x.last_status)) : ""}${since(x.last_at)}</span>` : `<span class="n zero">0</span><span></span><span></span><span></span><span class="lt zero">Never run</span>`}<span></span>
     <div class="ogo"><button data-oapi="${esc(routeKey(r))}">API</button>${x ? `<button data-omap="${esc(routeKey(r))}">Map</button><button data-oruns="${x.id}">Runs</button>` : ""}</div></div>`).join("");
   // B. errors: status codes and errors that left the app, by count
   const errs = []; for (const f of d?.failing || []) { for (const [st, n] of f.statuses) errs.push({ label: String(st), status: st, n, route: `${f.method} ${f.path}`, id: f.route_id });
@@ -252,15 +257,15 @@ async function renderOverview() {
   const extRows = ext.slice(0, 6).map((x) => `<div class="obl" data-oext="1" title="${esc(`Functions: ${x.functions.map(shortFn).join(", ")}\nRoutes: ${x.routes.map((r) => `${r.method} ${r.path}`).join(", ")}`)}"><div class="lbl">${otag(place(x), "#f59e0b")}<small>in ${fmt(x.runs)} run${x.runs === 1 ? "" : "s"}</small></div>${bar(x.times, xmax, "#f59e0b")}<span class="n">${fmt(x.times)}</span></div>`).join("");
   // E. new
   const facts = (d?.new || []).slice(0, 8).flatMap((f) => learned({ run: { method: f.method, route: f.route }, new: [f] }).flatMap((x) => x.list.map(([n, t]) =>
-    `<div class="onf" data-onew="${f.route_id || 0}:${f.first_run_id || 0}"><b>${esc(x.who)}</b><div><span style="--c:${x.c}">${x.verb}</span> ${n ? `<code>${esc(n)}</code> ` : ""}<em>${esc(t)}</em></div><small>${esc(ago(f.first_seen_at))}</small></div>`))).slice(0, 8).join("");
+    `<div class="onf" data-onew="${f.route_id || 0}:${f.first_run_id || 0}"><b>${esc(x.who)}</b><div><span style="--c:${x.c}">${x.verb}</span> ${n ? `<code>${esc(n)}</code> ` : ""}<em>${esc(t)}</em></div><small data-since="${f.first_seen_at}">${ago(f.first_seen_at)}</small></div>`))).slice(0, 8).join("");
   const card = (cls, title, n, link, body, empty) => `<section class="ocard ${cls}"><header><h4>${title}${n == null ? "" : `<span>${fmt(n)}</span>`}</h4>${link || ""}</header><div class="ob">${body || `<div class="inone">${empty}</div>`}</div></section>`;
   const more = (only, t) => `<button class="omore" data-oonly="${only}">${t}</button>`;
   const at = [...document.querySelectorAll("#overview .ob")].map((x) => x.scrollTop), told = $("#overview .owarn")?.open;
   $("#overview").innerHTML = `<div class="ofit">${head}${warn}${kpis}<div class="omain">
-    ${card("oa", "Routes", R.length, "", `<div class="ort oh"><span>Route</span><span class="n">Runs</span><span class="n">Failed</span><span class="n">Last runs</span><span class="n">Median</span><span class="lt">Last run</span><span></span><span></span></div>${routes}`, "No routes.")}
+    ${card("oa", "Routes", R.length, "", R.length && `<div class="ort oh"><span>Route</span><span class="n">Runs</span><span class="n">Failed</span><span class="n">Last runs</span><span class="n">Median</span><span class="lt">Last run</span><span></span><span></span></div>${routes}`, "No routes.")}
     ${card("ob1", "Errors", errs.length, errs.length ? more("errors", "All") : "", errorRows, "No failing runs.")}
     ${card("oc", "External", ext.length, ext.length ? more("external", "All") : "", extRows, "No external calls.")}
-    ${card("od", "Run times", pts.length, `<span class="olegend"><i></i>ran <i class="f"></i>failed</span>`, pts.length ? `<div class="oscatter"></div>` : "", "No runs.")}
+    ${card("od", "Run times", pts.length, `<span class="olegend"><i></i>ran <i class="f"></i>failed</span>${pts.length ? XCTL.replace(/data-xz/g, "data-oz") : ""}`, pts.length ? `<div class="oscatter"></div>` : "", "No runs.")}
     ${card("oe", "New", null, facts ? more("new", "All") : "", facts, "Nothing new.")}</div></div>`;
   document.querySelectorAll("#overview .ob").forEach((x, i) => { x.scrollTop = at[i] || 0; }); if (told && $("#overview .owarn")) $("#overview .owarn").open = true;
   drawTimes();
@@ -268,23 +273,23 @@ async function renderOverview() {
 function drawTimes() {           // every run: when it came (across), how long it took (up, by tens); wheel or buttons zoom in time, a drag moves, a click opens the run
   const el = $("#overview .oscatter"), pts = OV.data?.points || []; if (!el || !pts.length) return;
   const W = el.clientWidth, H = el.clientHeight, L = 58, B = 28, T = 14, Rr = 16; if (W < 50 || H < 50) return;
-  const a0 = pts[0][2], a1 = Math.max(pts.at(-1)[2], a0 + 1), pad = (a1 - a0) * 0.02, all = [a0 - pad, a1 + pad];
+  const first = pts[0][2], last = pts.at(-1)[2], pad = Math.max((last - first) * 0.02, (SHORTEST_PERIOD - (last - first)) / 2), all = [first - pad, last + pad];
   const [t0, t1] = OV.view || all; OV.all = all;
   const ds = pts.map((p) => Math.max(p[3], 1)), y0 = Math.floor(Math.log10(Math.min(...ds))), y1 = Math.max(y0 + 1, Math.ceil(Math.log10(Math.max(...ds))));
   const X = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - Rr), Y = (dd) => T + (1 - (Math.log10(Math.max(dd, 1)) - y0) / (y1 - y0)) * (H - T - B);
   OV.X = { L, R: W - Rr, t0, t1 };
   let g = `<rect x="${L}" y="${T}" width="${W - L - Rr}" height="${H - T - B}" class="pa"/>`;
   for (let e = y0; e <= y1; e++) { const y = Y(10 ** e); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}" class="gl"/><text x="${L - 10}" y="${y + 3.5}" text-anchor="end">${ms(10 ** e / 1000)}</text>`; }
-  const n = Math.max(2, Math.min(6, Math.floor((W - L - Rr) / 150)));
+  const n = Math.max(2, Math.min(6, Math.floor((W - L - Rr) / 150), Math.floor((t1 - t0) / 1e6)));
   for (let k = 0; k <= n; k++) { const t = t0 + ((t1 - t0) * k) / n, x = X(t);
     g += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" class="gl v"/><text x="${x}" y="${H - 9}" text-anchor="${k === 0 ? "start" : k === n ? "end" : "middle"}">${esc(dayTime(t))}</text>`; }
   const shown = pts.filter((p) => p[2] >= t0 && p[2] <= t1);
   const dots = shown.map((p) => `<circle cx="${X(p[2]).toFixed(1)}" cy="${Y(p[3]).toFixed(1)}" r="4" class="${p[4] ? "f" : ""}" data-orun="${p[0]}" data-tip="${esc(`${dayTime(p[2])} · ${ms(p[3] / 1000)}${p[5] ? ` · ${p[5]}` : ""}`)}"/>`).join("");
   el.innerHTML = `<svg width="${W}" height="${H}"><defs><clipPath id="oclip"><rect x="${L}" y="0" width="${W - L - Rr}" height="${H}"/></clipPath></defs>${g}<g clip-path="url(#oclip)">${dots}</g></svg>`
-    + `<div class="otip"></div>${XCTL.replace(/data-xz/g, "data-oz")}`;
+    + `<div class="otip"></div>`;
 }
 function zoomTimes(f, x) {       // around the time under x; never past the runs on either side
-  const [a, b] = OV.view || OV.all, w = OV.X.R - OV.X.L, at = a + ((x ?? OV.X.L + w / 2) - OV.X.L) / w * (b - a), span = Math.min(OV.all[1] - OV.all[0], Math.max(2e6, (b - a) * f));
+  const [a, b] = OV.view || OV.all, w = OV.X.R - OV.X.L, at = a + ((x ?? OV.X.L + w / 2) - OV.X.L) / w * (b - a), span = Math.min(OV.all[1] - OV.all[0], Math.max(SHORTEST_PERIOD, (b - a) * f));
   let lo = at - (at - a) * (span / (b - a)); lo = Math.max(OV.all[0], Math.min(lo, OV.all[1] - span));
   OV.view = span >= OV.all[1] - OV.all[0] ? null : [lo, lo + span]; drawTimes();
 }
@@ -301,7 +306,11 @@ $("#overview").addEventListener("pointermove", (e) => {
   const [a, b] = opull.view, dt = (-dx / (OV.X.R - OV.X.L)) * (b - a), lo = Math.max(OV.all[0], Math.min(a + dt, OV.all[1] - (b - a)));
   OV.view = [lo, lo + (b - a)]; el?.classList.add("dragging"); drawTimes();
 });
-addEventListener("pointerup", () => { if (opull) setTimeout(() => { opull = null; }, 0); $("#overview .oscatter")?.classList.remove("dragging"); });
+function endDrag() {               // after the click that follows, which must not open the run under the pointer
+  const ended = opull; if (ended) setTimeout(() => { if (opull === ended) opull = null; }, 0);
+  $("#overview .oscatter")?.classList.remove("dragging");
+}
+addEventListener("pointerup", endDrag); addEventListener("pointercancel", endDrag);
 addEventListener("resize", () => { if (document.body.classList.contains("ov") && !current) drawTimes(); });
 // from the overview to the page that has the details
 async function goRuns(only = "", route = 0, open = 0, step = null) {      // step: the call of the run to show
@@ -987,7 +996,7 @@ function learned(d) {            // [{who, verb, list: [[name, what it is]]}]: w
     const inside = [...x.at.keys()].some((q) => q !== p && (p === "" || q.startsWith(p + ".") || q.startsWith(p + "[") || q.startsWith(p + "{")));
     if (p.endsWith("[]") && x.at.get(p.slice(0, -2))?.some((t) => /^(list|tuple|set|frozenset)$/.test(t))) continue;      // told with its list
     const items = x.at.get(p + "[]"), word = (t) => (items && /^(list|tuple|set|frozenset)$/.test(t) ? `list of ${[...new Set(items.map((i) => TYPE[i] || i))].join(", ")}` : TYPE[t] || t), all = types.filter((t) => !(inside && !items && /^(object|list|tuple|set|map\[.*)$/.test(t)));
-    if (all.length) x.list.push([p.replace(/^\[\]\.?/, "item ").replace(/\[\]/g, "").replace(/\{\}/g, ".*").trim(), [...new Set(all)].sort((a, b) => (a === "absent") - (b === "absent")).map((t) => (t === "null" && !p ? "nothing" : word(t))).join(" · ")]);
+    if (all.length) x.list.push([p.replace(/^\[\]\.?/, "item ").replace(/\[\]/g, "").replace(/\{\}/g, ".*").replace(/%([0-9A-F]{2})/g, (_, code) => String.fromCharCode(parseInt(code, 16))).trim(), [...new Set(all)].sort((a, b) => (a === "absent") - (b === "absent")).map((t) => (t === "null" && !p ? "nothing" : word(t))).join(" · ")]);
   }
   const order = [...new Set([...groups.values()].map((x) => x.key))];
   return [...groups.values()].filter((x) => x.list.length).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
@@ -1304,5 +1313,11 @@ $("#mapv").addEventListener("click", async (e) => {
   if (e.target.closest("[data-xclose]") || (x && !pulled && MAP.pick)) { MAP.pick = null; renderMap(); }
 });
 
+// ------------------------------------------------------------------ a text that is cut: whole under the pointer
+addEventListener("pointerover", (e) => {
+  const el = e.target; if (!(el instanceof HTMLElement) || getComputedStyle(el).textOverflow !== "ellipsis") return;
+  if (el.scrollWidth > el.clientWidth) { if (!el.title) { el.title = el.textContent; el.dataset.cut = ""; } }
+  else if ("cut" in el.dataset) { el.removeAttribute("title"); delete el.dataset.cut; }
+});
 // ------------------------------------------------------------------ navigation
 renderFlow(); keepOverview();
