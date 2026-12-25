@@ -51,7 +51,7 @@ GitHub runs these on each pull request and every night:
 | Test that every request is saved | every request that ended is kept as it was recorded: rushes, kills, full disk, damaged file, several workers | `saving.yml` |
 | Dashboard pages in a browser | what the pages show for 14 projects | `pages.yml` |
 
-The first five run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green`, `Requests: all green`, `Functions: all green` and `Pages: 14 projects in a browser`.
+The first five run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green`, `Requests: all green`, `Functions: all green`, `Saving: all green` and `Pages: 14 projects in a browser`.
 
 Two more run when what they test changes: `Read 88 projects on every FastAPI version` with `pyproject.toml`, and `Security of the workflows` with `.github/`.
 
