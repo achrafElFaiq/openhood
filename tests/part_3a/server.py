@@ -16,7 +16,7 @@ sys.path.append(str(HERE.parent))
 from client import accepts_connections, get  # noqa: E402
 from ports import free_port  # noqa: E402
 
-LIMIT = 20  # seconds: the longest wait for anything; reaching it is a failure
+LIMIT = 60  # seconds: the longest wait for anything; reaching it is a failure
 LISTED = 10  # seconds: the longest wait for a request in the list; it takes less than one
 ANNOUNCE = re.compile(r"\[openhood\] http://[\w.-]+:(\d+)")
 

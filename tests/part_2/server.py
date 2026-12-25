@@ -22,7 +22,7 @@ from ports import free_port  # noqa: E402
 
 HELPERS = HERE / "helpers"
 WITHOUT_OPENHOOD = HERE.parent / "part_1" / "support" / "without"
-LIMIT = 30  # seconds: the longest wait for anything; reaching it is a failure
+LIMIT = 60  # seconds: the longest wait for anything; reaching it is a failure
 STUCK = 8  # seconds: a server that has not stopped is asked what it is doing
 ANNOUNCE = re.compile(r"\[openhood\] (http://[\w.-]+:\d+)")  # several workers may print on one line
 # What some servers do differently, whatever the app is

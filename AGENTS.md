@@ -26,9 +26,9 @@ Paths are in `openhood/`.
 | The one-word label of an input or output | `storage/kind_of_data.py` |
 | Database tables | `storage/schema.sql` |
 | Which files are the project's | `project.py` |
-| Saving a run | `storage/store.py`, `storage/save.py` |
+| Saving a run | `storage/store.py` (the thread), `fair_copy.py` (what is kept of a run), `save.py` (the rows), `database.py` (the file) |
 | Functions, their versions and their code | `storage/source.py` |
-| What the annotations say, for "New" | `storage/declared.py` |
+| What the annotations say, for "New" | `storage/news.py`, `storage/declared.py` |
 | What the pages ask the database | `storage/reading.py` |
 | Dashboard addresses (`/api/...`) | `dashboard/server.py` |
 | The pages: Overview, API, Map, Runs, Compare | `dashboard/static/page.js`, one section per page |

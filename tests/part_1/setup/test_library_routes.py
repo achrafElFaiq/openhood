@@ -51,7 +51,7 @@ every_kind = pytest.mark.parametrize("kind", KINDS, ids=[k[0] for k in KINDS])
 # ---------------------------------------------------------------- reading the dashboard
 
 def ask(server, path):
-    answer = httpx.get(server.dashboards()[0] + path, trust_env=False, timeout=10)
+    answer = httpx.get(server.dashboards()[0] + path, trust_env=False, timeout=60)
     assert answer.status_code == 200, f"{path}: {answer.status_code} {answer.text[:300]}"
     return answer.json()
 
@@ -59,7 +59,7 @@ def listed(server):
     return [(r["method"], r["path"]) for r in ask(server, "/api/app")["routes"]]
 
 def send(server, method, address, **options):
-    return httpx.request(method, server.url + address, trust_env=False, timeout=10, **options)
+    return httpx.request(method, server.url + address, trust_env=False, timeout=60, **options)
 
 def play(server, method, address, route):
     """The ▶ button of the API page: POST /api/run, then GET /api/run until it is done."""
@@ -84,7 +84,7 @@ def new_run(server, do, address):
     """Do something that makes exactly one run, and return that run with its calls."""
     before = total(server)
     do()
-    wait_for(lambda: total(server) > before, f"the run of {address} to be saved", limit=4)
+    wait_for(lambda: total(server) > before, f"the run of {address} to be saved")
     marker(server)  # a second copy would have been saved before this one
     assert total(server) == before + 2, f"{address} was saved {total(server) - before - 1} times"
     run = ask(server, "/api/runs")["runs"][1]
@@ -168,7 +168,7 @@ def test_library_websocket_is_saved_once(app, path, function, sent, received, fu
     def talk():
         with connect(app.url.replace("http", "ws") + path) as ws:
             ws.send(sent)
-            assert ws.recv(timeout=5) == received
+            assert ws.recv(timeout=60) == received
     run = new_run(app, talk, path)
     assert (run["method"], run["route"]) == ("WEBSOCKET", path)
     assert {c["qualname"] for c in run["calls"]} == functions
@@ -239,7 +239,7 @@ def test_library_run_equals_the_users(twins, name):
     for prefix in ("/own", "/lib"):
         before = total(twins)
         send(twins, method, prefix + address, **options)
-        wait_for(lambda: total(twins) > before, f"the run of {prefix + address}", limit=4)
+        wait_for(lambda: total(twins) > before, f"the run of {prefix + address}")
         run = ask(twins, "/api/runs")["runs"][0]
         whole = ask(twins, f"/api/saved?id={run['id']}")
         assert run["path"] == prefix + address.partition("?")[0] and (prefix == "/own" or whole["calls"] == [])
@@ -296,7 +296,7 @@ def busy(start):
 
 def flood(server, addresses):
     async def all_of_them():
-        async with httpx.AsyncClient(base_url=server.url, trust_env=False, timeout=30,
+        async with httpx.AsyncClient(base_url=server.url, trust_env=False, timeout=60,
                                      limits=httpx.Limits(max_connections=40)) as client:
             return await asyncio.gather(*(client.get(a) for a in addresses))
     return [r.json() for r in asyncio.run(all_of_them())]

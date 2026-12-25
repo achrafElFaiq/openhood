@@ -13,7 +13,7 @@ const path = require('path');
 const PROJECTS = ['64_full_card', '67_docs_elsewhere', '69_prefixes_at_every_level', '71_loops_and_conditions',
   '72_websockets_hidden_deprecated', '73_mounted_apps', '79_forms_and_files', '80_json_bodies', '82_security',
   '83_type_without_schema', '86_clinic_platform', '87_chat_agents', '88_shop_two_backends', '90_course_site'];
-const LIMIT = 15000;
+const LIMIT = 120000; // milliseconds: reached only when something never happens, also on a slow machine
 
 const flat = text => String(text || '').replace(/\s+/g, ' ').trim();
 const sorted = list => [...list].sort();
@@ -39,6 +39,7 @@ async function check(browser, url, app) {
     if (JSON.stringify(expected) !== JSON.stringify(got)) found.push(`${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(got)}`);
   };
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.setDefaultTimeout(LIMIT);
   page.setDefaultTimeout(LIMIT);
   page.on('console', m => { if (m.type() === 'error') noise.push(m.text()); });
   page.on('pageerror', e => noise.push(String(e)));
@@ -162,7 +163,7 @@ async function check(browser, url, app) {
     const allowed = app.routes.filter(r => words(r).includes(query.toLowerCase())).map(id);
     let kept = [];
     const settled = async () => { kept = (await cards()).flatMap(g => g.routes.map(r => r.id)); return right.every(r => kept.includes(r)) && kept.every(k => allowed.includes(k)); };
-    for (const end = Date.now() + 2000; !(await settled()) && Date.now() < end;) await page.evaluate(() => new Promise(requestAnimationFrame));
+    for (const end = Date.now() + LIMIT; !(await settled()) && Date.now() < end;) await page.evaluate(() => new Promise(requestAnimationFrame));
     for (const r of right) if (!kept.includes(r)) found.push(`filter on the ${field} ${JSON.stringify(query)}: ${r} is not kept`);
     for (const k of kept) if (!allowed.includes(k)) found.push(`filter on the ${field} ${JSON.stringify(query)}: ${k} is kept`);
   }

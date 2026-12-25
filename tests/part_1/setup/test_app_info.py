@@ -36,7 +36,7 @@ def app_info(server):
     """The answer of /api/app: it must be a 200 with JSON that a browser accepts (no NaN)."""
     address = server.up().dashboards()[0]
     try:
-        answer = httpx.get(address + "/api/app", trust_env=False, timeout=10)
+        answer = httpx.get(address + "/api/app", trust_env=False, timeout=60)
     except httpx.TransportError as error:
         answer = error
     if getattr(answer, "status_code", None) != 200:

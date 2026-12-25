@@ -10,7 +10,7 @@ from compare import WAIT_FOR_LIST, Entry, differences, entries
 
 FOLDER = Path(__file__).resolve().parent / "volume"
 KEPT, MORE_KEPT = 10_000, 100
-CONNECTING = 50  # connections opened at the same moment; the number of open connections is not limited
+CONNECTING = 50  # connections not accepted yet: a system refuses them above a limit (128 on macOS). Open ones are not limited
 
 
 def names():
@@ -58,7 +58,8 @@ async def visitor(port, numbers, results, doors, method, path):
     """One connection that sends several numbers, one after the other."""
     async with doors:
         reader, writer = await asyncio.open_connection(client.HOST, port)
-    servers.close_at_once(writer.get_extra_info("socket"))
+        servers.close_at_once(writer.get_extra_info("socket"))
+        await exchange(reader, writer, "GET", "/not-a-route")  # its answer proves that the app has accepted the connection
     for n in numbers:
         body = f"body of {n}" if method == "POST" else ""
         results[n] = await exchange(reader, writer, method, path.format(n=n), body)

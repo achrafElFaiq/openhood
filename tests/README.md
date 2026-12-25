@@ -7,6 +7,7 @@ Results and every bug found: `docs/testing.md`.
 |---|---|
 | [`part_2/`](part_2/TESTED.md) | the watcher: every request is caught once, and the app is not changed |
 | [`part_3a/`](part_3a/TESTED.md) | the recorder: every function is in the graph of its request, under the right caller |
+| [`part_3b/`](part_3b/TESTED.md) | saving: every request that ended is kept, as it was recorded |
 | [`ci/`](ci/1_read_app_info.md) | what GitHub tests, one short page per block |
 | [`part_1/`](part_1/TESTED.md) | setup and reading the app: 88 projects with known answers, and the setup tests |
 | `init/` | functions, their code and the Map; to sort into the next parts |
@@ -14,7 +15,7 @@ Results and every bug found: `docs/testing.md`.
 
 ## Part 1
 
-GitHub runs it on each pull request: `projects.yml`, `setup.yml`, `pages.yml`, `requests.yml` and `functions.yml` in `.github/workflows/`. To run it here, with [uv](https://docs.astral.sh/uv/):
+GitHub runs it on each pull request: `projects.yml`, `setup.yml`, `pages.yml`, `requests.yml`, `functions.yml` and `saving.yml` in `.github/workflows/`. To run it here, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync --no-editable --group tests                    # the exact versions of uv.lock; again after each change in openhood/
@@ -24,6 +25,7 @@ pytest tests/part_1/setup                    # not `python -m pytest`: it would 
 node tests/part_1/page_check.cjs             # 14 projects in a browser; first, in tests/part_1: npm ci && npx playwright install chromium
 python tests/part_2/run.py                  # every request is caught; --list gives the names, --only runs some of them
 python tests/part_3a/run.py                 # every function is recorded; same options
+python tests/part_3b/run.py                 # every request is saved; same options
 python tests/part_1/check_runner.py          # proves that run_projects.py can fail
 python tests/part_1/check_labels.py          # compares the answers of 01 to 50 with FastAPI; needs the libraries of the projects
 ```

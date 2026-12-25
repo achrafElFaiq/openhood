@@ -145,7 +145,8 @@ class Live:
     def __init__(self, app, root: Path, store: Store, host: str, port: int):
         self.app, self.root, self.store, self.host, self.port = app, root, store, host, port
         self.httpd = self.loop = self.recorder = None
-        self.stopped = False
+        self.is_started = self.stopped = False
+        self.closing: threading.Thread | None = None             # frees the port of the dashboard
         self.routes: Routes | None = None
         self.files = ProjectFiles(root)
         self.state: dict = {}
@@ -154,9 +155,11 @@ class Live:
 
     # -------------------------------------------------------------- start and stop
     def start(self, state: dict | None) -> None:
-        if self.loop:
+        """Called at each request too: some servers do not say that they start. An app can start again after it stopped."""
+        self.loop = asyncio.get_running_loop()                   # a test client has a new one for each request
+        if self.is_started:
             return
-        self.loop, self.state = asyncio.get_running_loop(), state or {}
+        self.is_started, self.stopped, self.state = True, False, state or {}
         try:
             self._follow()
         except Exception as e:
@@ -166,6 +169,8 @@ class Live:
         """Open the dashboard. The app takes its own port first: it could be the same."""
         if self.httpd or self.stopped:
             return
+        if self.closing:
+            self.closing.join(2)
         from .dashboard.server import listen
         try:
             self.httpd = listen(self, self.host, self.port)
@@ -176,13 +181,15 @@ class Live:
         say(f"http://{host}:{self.httpd.server_address[1]}", "stdout")
 
     def stop(self) -> None:
-        self.stopped = True
+        self.is_started, self.stopped = False, True
         if self.httpd not in (None, True):
-            threading.Thread(target=lambda h=self.httpd: (h.shutdown(), h.server_close()), daemon=True).start()
+            self.closing = threading.Thread(target=lambda h=self.httpd: (h.shutdown(), h.server_close()), daemon=True)
+            self.closing.start()
+        self.httpd = None
         self.store.stop()
 
     def _follow(self) -> None:
-        self.recorder = Recorder(self.files)
+        self.recorder = self.recorder or Recorder(self.files)
         self.routes = Routes(self.app)
         self.store.about = self.routes.about()
         self.store.start(self.files)
