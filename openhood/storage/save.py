@@ -1,243 +1,207 @@
-"""Writes one run: its request, its calls, its errors, and what it taught."""
+"""Writes fair copies of runs in the file: the runs themselves, then what they taught."""
 
 from __future__ import annotations
 
 import hashlib
-import json
-import re
-from urllib.parse import parse_qsl
 
-from ..recording.details.describe_value import learn, shape
-from ..recording.details.hide_secrets import MASK, hide, hide_data, is_secret_name
-from .kind_of_data import received, returned
+from ..recording.details.describe_value import learn
+from .database import MAX_VALUES, insert, select
+from .source import places
 
-FACTS = 300                                                      # facts of one kind about one thing
-
-
-def _address(host: str, port) -> tuple[str, int]:
-    """Without what changes at each call: the random part of a name, a port given by the system."""
-    host = host.lower().rstrip(".")
-    if not re.fullmatch(r"[\d.]+|[0-9a-f:]+|/.*", host):
-        host = ".".join("*" if len(x) >= 8 and sum(c.isdigit() for c in x) >= 3 else x for x in host.split("."))
-    return host, port or 0
+KEEP, TOO_MANY = 10_000, 10_100                                   # runs: the oldest are deleted 100 at a time
+MOST_KNOWN = {"input": 300, "output": 300, "external": 50, "refused": 50}      # facts of one kind about one thing
+_IN = "IN (SELECT value FROM json_each(?))"
 
 
 class Save:
-    """One run, in one transaction."""
+    """One per opened file. Every method is called inside a transaction."""
 
-    def __init__(self, store, db, run):
-        self.store, self.db, self.run, self.texts = store, db, run, {}
-        # (function, route, kind, place, type, number, callee) -> version
-        self.facts: dict[tuple, int | None] = {}
-        method, path = run.served
-        db.execute("INSERT INTO route(method, path) VALUES (?, ?) ON CONFLICT DO NOTHING", (method, path))
-        self.route = db.execute("SELECT id FROM route WHERE method = ? AND path = ?", (method, path)).fetchone()[0]
-        self._request()
-        self._calls()
-        self._learned()
-        store._judge(db, "f.first_run_id = ?", (self.id,))
+    def __init__(self, db):
+        self.db = db
+        self.functions: dict[tuple, tuple[int, int]] = {}        # (file, name, which one, mark) -> its id, the id of this version
+        self.routes: dict[tuple, int] = {}
+        self.told: set[tuple] = set()                            # rows of `route_fact` and `call_version` that are written
 
-    def _text(self, body: str | None) -> int | None:
-        if body is None:
-            return None
-        body = self.run.secrets.mask(body)
-        if body not in self.texts:
-            h = hashlib.sha256(body.encode("utf-8", "replace")).digest()
-            self.db.execute("INSERT INTO payload(sha256, body) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                            (h, body.encode("utf-8", "replace").decode()))
-            self.texts[body] = self.db.execute("SELECT id FROM payload WHERE sha256 = ?", (h,)).fetchone()[0]
-        return self.texts[body]
+    # -------------------------------------------------------------- the runs
+    def save(self, copies: list[dict]) -> list[int]:
+        """Their ids."""
+        self._add_routes(copies)
+        for copy in copies:
+            copy["ids"] = [self._id_of(tuple(function), copy) for function in copy["functions"]]
+        text = self._add_texts(copies)
+        last = self.db.execute("SELECT coalesce(max(seq), 0) FROM sqlite_sequence WHERE name = 'run'").fetchone()[0]
+        runs, calls, errors, external = [], [], [], []
+        for id, copy in enumerate(copies, last + 1):
+            copy["id"], run = id, copy["run"]
+            runs.append((id, self.routes[tuple(copy["route"])], run["source"], run["path"], run["started_at"], run["duration_us"],
+                         run["status"], run["stopped"], run["traced"], text[run["input"]], text[run["output"]], run["input_label"],
+                         run["output_label"], run["output_type"], run["output_size"], run["dropped"]))
+            for step, parent, function, order, package, name, start, took, items, given, output, error, detail in copy["calls"]:
+                calls.append((id, step, parent, copy["ids"][function][1], order, package, name, start, took, items,
+                              text[given], text[output], error, text[detail]))
+            errors += [(id, *error) for error in copy["errors"]]
+            external += [(id, *place) for place in copy["external"]]
+        insert(self.db, "run(id, route_id, source, path, started_at, duration_us, status, stopped, traced, input_id, output_id, "
+                        "input_label, output_label, output_type, output_size, dropped)", runs)
+        insert(self.db, "call(run_id, step, parent_step, version_id, order_no, via_package, via_name, start_us, duration_us, items, "
+                        "input_id, output_id, error_no, detail_id)", calls)
+        insert(self.db, "error(run_id, no, exception, code, message, statement, raised_step, caught_step, escaped, line)", errors)
+        insert(self.db, "external_call(run_id, step, line_offset, host, port, times)", external)
+        self._learn(copies)
+        return [copy["id"] for copy in copies]
 
-    def _json(self, data) -> int | None:
-        """Masked first: in JSON, a secret with a quote in it is not written as it is."""
-        return self._text(json.dumps(self.run.secrets.mask_data(data), ensure_ascii=False))
+    def _add_routes(self, copies: list[dict]) -> None:
+        new = {tuple(copy["route"]) for copy in copies} - self.routes.keys()
+        insert(self.db, "route(method, path)", sorted(new), "ON CONFLICT DO NOTHING")
+        if new:
+            self.routes = {(method, path): id for id, method, path in select(self.db, "id, method, path", "FROM route")}
 
-    def _known(self, kind: str, function: int | None = None, number: int = 0) -> set:
-        who, i = ("function_id", function) if function else ("route_id", self.route)
-        return set(self.db.execute(f"SELECT place, type FROM fact WHERE {who} = ? AND kind = ? AND number = ?",
-                                   (i, kind, number)))
+    def _add_texts(self, copies: list[dict]) -> dict:
+        """text -> its id. A text is written once, however many runs share it."""
+        texts = {text for copy in copies for text in (copy["run"]["input"], copy["run"]["output"],
+                                                      *(text for call in copy["calls"] for text in (call[9], call[10], call[12])))}
+        texts.discard(None)
+        mark_of = {text: hashlib.sha256(text.encode()).digest() for text in texts}
+        insert(self.db, "payload(sha256, body)", [(mark, text) for text, mark in mark_of.items()], "ON CONFLICT DO NOTHING")
+        ids, marks = {}, list(mark_of.values())
+        for start in range(0, len(marks), MAX_VALUES):
+            some = marks[start:start + MAX_VALUES]
+            ids.update(select(self.db, "hex(sha256), id", f"FROM payload WHERE sha256 IN ({','.join('?' * len(some))})", *some))
+        return {None: None, **{text: ids[mark.hex().upper()] for text, mark in mark_of.items()}}
 
-    def _fact(self, kind: str, at: tuple | None = None, place: str = "", type: str = "", number: int = 0,
-              callee: int | None = None) -> None:
-        self.facts[at[0] if at else None, None if at else self.route, kind, place, type, number, callee] = at[1] if at else None
+    # -------------------------------------------------------------- the functions
+    def add_file(self, file: str, functions: list[tuple], now: int) -> None:
+        """All the functions of a file, as they are written now: [(line, name, which one, mark)]."""
+        self.db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN "
+                        "(SELECT id FROM function WHERE file = ?)", (file,))
+        self._keep_places(file, functions)
+        self._add_functions([(file, name, nth, mark) for _, name, nth, mark in functions], now)
 
-    def _shapes(self, kind: str, seen: list, at: tuple | None = None, number: int = 0) -> None:
-        if not seen:
-            return
-        key = kind, at and at[0], number
-        have = self.known[key] if key in self.known else self.known.setdefault(key, self._known(*key))
-        for s in seen:
-            for place, type in learn(have, self._without_secret_names(s)):
-                if (place, type) in have or len(have) < FACTS:
-                    have.add((place, type))
-                    self._fact(kind, at, place, type, number)
+    def _add_functions(self, functions: list[tuple], now: int) -> None:
+        """These versions are the current ones."""
+        insert(self.db, "function(file, qualname, nth)", [function[:3] for function in functions], "ON CONFLICT DO NOTHING")
+        files = sorted({function[0] for function in functions})
+        id_of = {(file, name, nth): id for id, file, name, nth in select(
+            self.db, "id, file, qualname, nth", f"FROM function WHERE file {_IN}", files)}
+        insert(self.db, "function_version(function_id, code_hash, is_current, first_seen_at)",
+               [(id_of[function[:3]], function[3], 1, now) for function in functions],
+               "ON CONFLICT(function_id, code_hash) DO UPDATE SET is_current = 1")
+        version_of = {(function, mark): id for id, function, mark in select(
+            self.db, "id, function_id, code_hash", f"FROM function_version WHERE function_id {_IN}", list(id_of.values()))}
+        for function in functions:
+            id = id_of[function[:3]]
+            self.functions[function] = id, version_of[id, function[3]]
 
-    def _without_secret_names(self, seen: tuple[set, dict]) -> tuple[set, dict]:
-        """The names of the fields come from the data: a secret can be one, in {api_key: ...}."""
-        mask = self.run.secrets.mask
-        if not self.run.secrets.values:
-            return seen
-        facts, names = seen
-        return {(mask(place), type) for place, type in facts}, {mask(place): {mask(name) for name in all_names} for place, all_names in names.items()}
+    def _keep_places(self, file: str, functions: list[tuple]) -> None:
+        """Several functions of one name: each stays itself when another is written above it, or deleted. Its code tells which one it is."""
+        many = {name for _, name, nth, _ in functions if nth > 1}
+        many |= {name for name, in self.db.execute("SELECT qualname FROM function WHERE file = ? AND nth > 1", (file,))}
+        for name in many:
+            before = self.db.execute("SELECT id, nth FROM function WHERE file = ? AND qualname = ?", (file, name)).fetchall()
+            marks = set(self.db.execute("SELECT function_id, code_hash FROM function_version WHERE function_id IN "
+                                        "(SELECT id FROM function WHERE file = ? AND qualname = ?)", (file, name)))
+            now = {nth: mark for _, q, nth, mark in functions if q == name}
+            self.db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(1_000_000 + i, i) for i, _ in before])
+            self.db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(nth, i) for i, nth in places(before, marks, now).items()])
 
-    def _request(self) -> None:
-        run, self.known = self.run, {}
-        run.secrets.add_exchange(run.request, run.answer)
-        given, seen, sent = {}, [], None
-        if params := run.request.get("params"):                    # the values in the address
-            given["path"] = {k: MASK if is_secret_name(k) else hide(v) for k, v in params.items()}
-        query = parse_qsl(run.request["query"], keep_blank_values=True)
-        if query:
-            given["query"] = {k: MASK if is_secret_name(k) else hide(v) for k, v in query}
-            seen.append(shape(dict(query), "query"))
-        body, kind = run.request["body"], run.request["type"]
-        if body:
-            data = sent = _json(body) if "json" in kind or not kind else None
-            if data is not None:
-                given["body"] = hide_data(data[0])
-                seen.append(shape(data[0], "body"))
-            elif "x-www-form-urlencoded" in kind and run.request["size"] == len(body):
-                form = dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
-                given["body"] = {k: MASK if is_secret_name(k) else hide(v) for k, v in form.items()}
-                seen.append(shape(form, "body"))
+    def _id_of(self, function: tuple, copy: dict) -> tuple[int, int]:
+        """(its id, the id of this version)."""
+        if function not in self.functions:
+            file, name, nth, mark = function
+            found = self.db.execute("SELECT f.id, v.id FROM function f JOIN function_version v ON v.function_id = f.id "
+                                    "WHERE f.file = ? AND f.qualname = ? AND CASE WHEN ?3 IS NULL THEN v.is_current ELSE v.code_hash = ?3 END "
+                                    "ORDER BY f.nth", (file, name, mark)).fetchone()
+            if mark is None:                                     # its file was edited since the app started: not remembered, it can change
+                return found or self._add_old_version(file, name, nth, "unknown", copy["run"]["started_at"])
+            self.functions[function] = found or self._add_old_version(file, name, nth, mark, copy["run"]["started_at"])
+        return self.functions[function]
+
+    def _add_old_version(self, file: str, name: str, nth: int, mark: str, now: int) -> tuple[int, int]:
+        """Seen in a run that waited, or in a file edited since: the current version of this function stays the current one."""
+        self.db.execute("INSERT INTO function(file, qualname, nth) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", (file, name, nth))
+        id, = self.db.execute("SELECT id FROM function WHERE file = ? AND qualname = ? AND nth = ?", (file, name, nth)).fetchone()
+        self.db.execute("INSERT INTO function_version(function_id, code_hash, is_current, first_seen_at) SELECT ?1, ?2, NOT EXISTS "
+                        "(SELECT 1 FROM function_version WHERE function_id = ?1 AND is_current), ?3 WHERE true ON CONFLICT DO NOTHING", (id, mark, now))
+        version, = self.db.execute("SELECT id FROM function_version WHERE function_id = ? AND code_hash = ?", (id, mark)).fetchone()
+        return id, version
+
+    # -------------------------------------------------------------- what they taught
+    def _learn(self, copies: list[dict]) -> None:
+        known = self._known(copies)
+        about = {}                                               # (kind, function, route, number) -> the (place, type) known about it
+        for function, route, kind, place, type, number, _ in known:
+            about.setdefault(_subject(kind, function, route, number), set()).add((place, type, number))
+        learned: dict[tuple, dict] = {}
+        for copy in copies:
+            for fact, version in self._facts_of(copy, about).items():
+                started = copy["run"]["started_at"]
+                seen = learned.setdefault(fact, {"count": 0, "first": started, "last": started, "run": copy["id"], "routes": set(), "versions": set()})
+                seen["count"] += 1
+                seen["first"], seen["last"] = min(seen["first"], started), max(seen["last"], started)
+                seen["routes"].add(self.routes[tuple(copy["route"])])
+                seen["versions"].add(version)
+                seen["version"] = version
+        insert(self.db, "fact(function_id, route_id, version_id, kind, place, type, number, callee_id, run_count, first_seen_at, last_seen_at, first_run_id)",
+               [(function, route, seen["version"], kind, place, type, number, callee, seen["count"], seen["first"], seen["last"], seen["run"])
+                for (function, route, kind, place, type, number, callee), seen in learned.items()],
+               "ON CONFLICT DO UPDATE SET run_count = run_count + excluded.run_count, version_id = excluded.version_id, "
+               "last_seen_at = max(last_seen_at, excluded.last_seen_at)")
+        if learned.keys() - known.keys():
+            known = self._known(copies)
+        self._tell("route_fact(route_id, fact_id)", {(route, known[fact]) for fact, seen in learned.items() if fact[0] for route in seen["routes"]})
+        self._tell("call_version(fact_id, version_id)", {(known[fact], version) for fact, seen in learned.items() if fact[2] == "call"
+                                                         for version in seen["versions"] if version})
+
+    def _known(self, copies: list[dict]) -> dict[tuple, int]:
+        """The facts about the functions and routes of these runs -> their ids."""
+        functions = sorted({id for copy in copies for id, _ in copy["ids"]})
+        routes = sorted({self.routes[tuple(copy["route"])] for copy in copies})
+        found = select(self.db, "function_id, route_id, kind, place, type, number, callee_id, id",
+                       f"FROM fact WHERE function_id {_IN} OR route_id {_IN}", functions, routes)
+        return {tuple(fact): id for *fact, id in found}
+
+    def _facts_of(self, copy: dict, about: dict) -> dict[tuple, int | None]:
+        """What this run shows -> the version of the function that showed it."""
+        facts, route = {}, self.routes[tuple(copy["route"])]
+        for learned in copy["learned"]:
+            kind, number = learned["kind"], learned["number"]
+            function, version = copy["ids"][learned["function"]] if learned["function"] is not None else (None, None)
+            on_route = None if function else route
+            if "facts" in learned:
+                have = about.setdefault(_subject(kind, function, on_route, number), set())
+                seen = {(place, type) for place, type in learned["facts"]}, {place: set(names) for place, names in learned["names"]}
+                found, callee = sorted(learn({(place, type) for place, type, _ in have}, seen)), None
             else:
-                given["body"] = f"<{run.request['size']:,} bytes, {kind or 'no content type'}>"
-                seen.append(({("body", kind.split(";")[0] or "bytes")}, {}))
-        kind, body, status = run.answer["type"], run.answer["body"], run.answer["status"]
-        data = _json(body) if "json" in kind and run.answer["size"] == len(body) else None
-        if data is not None:
-            output = json.dumps(run.secrets.mask_data(hide_data(data[0])), ensure_ascii=False)
-        elif body and any(x in kind for x in ("json", "text", "xml", "yaml")):
-            output = hide(body.decode("utf-8", "replace"))
-        else:
-            output = f"<{run.answer['size']:,} bytes, {kind or 'no content type'}>" if run.answer["size"] else None
-        # FastAPI's answer to a wrong input
-        refused = status == 422 and data is not None and isinstance(data[0], dict) and isinstance(data[0].get("detail"), list)
-        labels = received(run.about, run.request, sent, refused), returned(run.about, run.answer, data, refused, self._returned())
-        self.id = self.db.execute("INSERT INTO run(route_id, source, path, started_at, duration_us, status, stopped, traced, input_id, output_id, output_type, output_size, dropped, input_label, output_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                  (self.route, run.source, run.secrets.mask(hide(run.request["path"])), run.started, int(run.took * 1000), status,
-                                   run.stopped, run.traced,
-                                   self._json(given) if given else None, self._text(output),
-                                   kind or None, run.answer["size"], run.dropped, *labels)).lastrowid
-        if refused:
-            have = self._known("refused")
-            for d in data[0]["detail"]:
-                if isinstance(d, dict) and isinstance(d.get("loc"), list) and isinstance(d.get("type"), str):
-                    loc = d["loc"][:-1] if d["type"] == "extra_forbidden" else d["loc"]      # a name chosen by the caller
-                    x = ".".join("[]" if isinstance(p, int) else str(p) for p in loc)[:200] or "request", d["type"]
-                    if x in have or len(have) < 50:
-                        have.add(x)
-                        self._fact("refused", None, *x)
-        else:
-            self._shapes("input", seen)
-            if status and not run.about["socket"]:
-                self._shapes("output", [shape(data[0], "response") if data is not None
-                                        else ({("response", kind.split(";")[0] or "empty")}, {})], number=status)
+                have = about.setdefault(_subject(kind, function, on_route, number), set())
+                found = [(learned["place"], learned["type"])]
+                callee = copy["ids"][learned["callee"]][0] if learned["callee"] is not None else None
+            for place, type in found:
+                if (place, type, number) in have or len(have) < MOST_KNOWN.get(kind, 1_000_000):
+                    have.add((place, type, number))
+                    facts[function, on_route, kind, place, type, number, callee] = version
+        return facts
 
-    def _returned(self) -> str | None:
-        """The class of what the route's function gave back, when it describes data."""
-        file, line, name = self.run.about.get("function") or (None, None, None)
-        for e in self.run.events:
-            if e["t"] == "start" and e["line"] == line and e["name"] == name:
-                for facts, names in self.run.shapes.get((e["id"], "output"), []):
-                    return next((t for p, t in facts if p == "return" and f"return<{t}>" in names), None)
-        return None
+    def _tell(self, table: str, rows: set[tuple]) -> None:
+        new = {(table, *row) for row in rows} - self.told
+        insert(self.db, table, [row for _, *row in sorted(new)], "ON CONFLICT DO NOTHING")
+        self.told |= new
 
-    def _calls(self) -> None:
-        run, db = self.run, self.db
-        steps: dict[int, dict] = {}
-        # as in the page: one more than everything that had to finish before
-        no, top, past = {None: 0}, {None: 0}, {None: 0}
-        places = []
-
-        def rise(i) -> None:
-            while i is not None:
-                up = steps[i]["parent"]
-                top[up] = max(top[up], top[i])
-                if steps[i].get("over") or steps[i].get("gave"):
-                    past[up] = max(past[up], top[i])
-                i = up
-        for e in list(run.events):
-            i = e.get("id")
-            if e["t"] == "start":
-                steps[i], up = {**e}, e["parent"]
-                no[i] = top[i] = max(no[up], past[up]) + 1
-                past[i] = 0
-                rise(i)
-            elif e["t"] == "yield":
-                steps[i]["gave"] = True
-                rise(i)
-            elif e["t"] == "end":
-                steps[i].update(over=True, ms=e["ms"], value=e.get("value"), items=e["items"])
-                steps[i]["detail"] = {**steps[i].get("detail", {}),
-                                      **{k: e[k] for k in ("lines", "seen", "texts", "spans", "own", "head", "vars", "caught")
-                                         if e.get(k)}}
-                rise(i)
-            elif e["t"] == "wire":
-                steps[i].setdefault("detail", {}).setdefault("wire",
-                                                             []).append({k: e[k] for k in ("line", "out", "back", "sent", "got")})
-            elif e["t"] == "net":
-                places.append(e)
-        for e in run.errors:
-            if e["raised"] is None:                                # outside the project's functions
-                self._fact("raised", None, e["statement"] or e["exception"], e["exception"], e["code"] or 0)
-        ended = {i: n for n, e in enumerate(run.errors, 1) for i in e["crossed"]}
-        who = {}
-        for i, s in steps.items():
-            at = self.store.lines.get((s["file"], s["line"])) or self._unknown(s["file"], run.names.get(i, s["name"]))
-            who[i], via = at, s["via"] or {}
-            detail = {**s.get("detail", {}), **({"from_line": s["from_line"]} if s.get("from_line") is not None else {})}
-            db.execute("INSERT INTO call VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                       (self.id, i, s["parent"], at[1], no[i], via.get("package"), via.get("name"), int(s["at"] * 1000),
-                        int(s["ms"] * 1000) if "ms" in s else None, s.get("items") or None,
-                        self._json(s["args"]),
-                        self._text(s.get("value")) if i not in ended else None, ended.get(i),
-                        self._json(detail) if detail else None))
-            self._shapes("input", run.shapes.get((i, "input"), []), at)
-            self._shapes("output", run.shapes.get((i, "output"), []), at)
-            self._fact("call", who[s["parent"]] if s["parent"] is not None else None,
-                       type=via.get("package") or "" if s["parent"] is not None else "", callee=at[0])
-        for n, e in enumerate(run.errors, 1):
-            db.execute("INSERT INTO error VALUES (?,?,?,?,?,?,?,?,?,?)",
-                       (self.id, n, e["exception"], e["code"], self.run.secrets.mask(e["message"]), e["statement"], e["raised"],
-                        e["caught"], int(e["escaped"] and e["caught"] is None), e.get("line") or None))
-            for kind, step in (("raised", e["raised"]), ("caught", e["caught"])):
-                # an error handled where it happens is not given to the caller
-                if step is not None and not (kind == "raised" and e["raised"] == e["caught"]):
-                    self._fact(kind, who[step], e["statement"] or e["exception"], e["exception"], e["code"] or 0)
-        for e in places:
-            host, port = _address(e["host"], e["port"])
-            db.execute("INSERT INTO external_call(run_id, step, line_offset, host, port) VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET times = times + 1", (self.id, e["id"], max(0, e["line"] - steps[e["id"]]["line"]), host, port))
-            key = "external", who[e["id"]][0], 0
-            have = self.known[key] if key in self.known else self.known.setdefault(key, self._known_places(key[1]))
-            if (host, port) in have or len(have) < 50:
-                have.add((host, port))
-                self._fact("external", who[e["id"]], host, number=port)
-
-    def _known_places(self, function: int) -> set:
-        return set(self.db.execute("SELECT place, number FROM fact WHERE function_id = ? AND kind = 'external'", (function,)))
-
-    def _unknown(self, file: str, name: str) -> tuple[int, int]:
-        """A function whose line is not where it was read: the file changed since."""
-        r = self.db.execute("SELECT f.id, v.id FROM function f JOIN function_version v ON v.function_id = f.id AND v.is_current = 1 WHERE f.file = ? AND f.qualname = ? ORDER BY f.nth", (file, name)).fetchone()
-        return r or self.store._function(self.db, file, name, 1, "unknown", self.run.started)
-
-    def _learned(self) -> None:
-        for (function, route, kind, place, type, number, callee), version in self.facts.items():
-            i = self.db.execute("""INSERT INTO fact(function_id, route_id, version_id, kind, place, type, number, callee_id,
-                              first_seen_at, last_seen_at, first_run_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)
-                                   ON CONFLICT DO UPDATE SET run_count = run_count + 1, version_id = excluded.version_id,
-                                   last_seen_at = max(last_seen_at, excluded.last_seen_at) RETURNING id""",
-                                (function, route, version, kind, place, type, number, callee, self.run.started, self.run.started,
-                                 self.id)).fetchone()[0]
-            if function:
-                self.db.execute("INSERT INTO route_fact VALUES (?, ?) ON CONFLICT DO NOTHING", (self.route, i))
-            if kind == "call" and version:
-                self.db.execute("INSERT INTO call_version VALUES (?, ?) ON CONFLICT DO NOTHING", (i, version))
+    # -------------------------------------------------------------- making room
+    def make_room(self) -> None:
+        """Delete the oldest runs, and the texts that no other run shares. What they taught stays."""
+        if not self.db.execute("SELECT 1 FROM run ORDER BY id DESC LIMIT 1 OFFSET ?", (TOO_MANY,)).fetchone():
+            return
+        last = self.db.execute("SELECT id FROM run ORDER BY id DESC LIMIT 1 OFFSET ?", (KEEP,)).fetchone()
+        texts = [text for text, in select(self.db, "id", """FROM (
+            SELECT input_id AS id FROM run WHERE id <= ?1 UNION SELECT output_id FROM run WHERE id <= ?1 UNION
+            SELECT input_id FROM call WHERE run_id <= ?1 UNION SELECT output_id FROM call WHERE run_id <= ?1 UNION
+            SELECT detail_id FROM call WHERE run_id <= ?1) WHERE id IS NOT NULL""", last[0])]
+        self.db.execute("DELETE FROM run WHERE id <= ?", last)
+        shared = " ".join(f"AND NOT EXISTS (SELECT 1 FROM {table} WHERE {column} = payload.id)" for table, column in (
+            ("call", "input_id"), ("call", "output_id"), ("call", "detail_id"), ("run", "input_id"), ("run", "output_id")))
+        self.db.execute(f"DELETE FROM payload WHERE id IN (SELECT value FROM json_each(?)) {shared}", (str(texts),))
 
 
-def _json(body: bytes) -> tuple | None:
-    try:
-        return (json.loads(body),)
-    except (ValueError, RecursionError):
-        return None
+def _subject(kind: str, function, route, number) -> tuple:
+    """What a limit is about. An input or an output is known for each status; the others, all statuses together."""
+    return kind, function, route, number if kind in ("input", "output") else None

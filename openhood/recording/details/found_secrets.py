@@ -10,12 +10,14 @@ from urllib.parse import parse_qsl
 from .hide_secrets import MASK, is_secret_name
 
 MAX_SECRETS = 200                                                # of one request
+_CUT = "… +"
 _CUT_TEXT = re.compile(r"([^\n]+?)(['\"]?… \+[\d,]+ characters)")
 
 
 class FoundSecrets:
     def __init__(self):
         self.values: set[str] = set()
+        self.searched, self.search = 0, None                     # how many values the pattern looks for, the pattern
 
     def add(self, name, value) -> None:
         if is_secret_name(name):
@@ -61,9 +63,23 @@ class FoundSecrets:
     def mask(self, text: str) -> str:
         if not self.values:
             return text
-        for value in sorted(self.values, key=len, reverse=True):
-            text = text.replace(value, MASK)
-        return _CUT_TEXT.sub(lambda cut: self._mask_the_end(cut[1]) + cut[2], text)
+        if self._any_of_them().search(text):
+            for value in sorted(self.values, key=len, reverse=True):
+                text = text.replace(value, MASK)
+        return _CUT_TEXT.sub(lambda cut: self._mask_the_end(cut[1]) + cut[2], text) if _CUT in text else text
+
+    def as_json(self, data) -> str:
+        """JSON data as text, masked. Most of the time it holds no secret, and its values are not looked at one by one."""
+        text = json.dumps(data, ensure_ascii=False)
+        may_hold_one = self.values and (_CUT in text or self._any_of_them().search(text))
+        return json.dumps(self.mask_data(data), ensure_ascii=False) if may_hold_one else text
+
+    def _any_of_them(self) -> re.Pattern:
+        """Any secret, as it is or as JSON writes it."""
+        if self.searched != len(self.values):
+            in_json = {json.dumps(value, ensure_ascii=False)[1:-1] for value in self.values}
+            self.searched, self.search = len(self.values), re.compile("|".join(map(re.escape, self.values | in_json)))
+        return self.search
 
     def mask_data(self, data):
         if isinstance(data, dict):

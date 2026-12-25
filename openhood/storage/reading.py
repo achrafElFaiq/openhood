@@ -17,16 +17,22 @@ def _at_one_moment(question):
     """All that this question reads comes from the same moment of the file."""
     @functools.wraps(question)
     def ask(self, *args, **kwargs):
-        if not self._ready():
+        if self.thread:
+            self.first_try.wait(30)                              # the page can ask before the file is ready
+        if not self.file.exists():
             return question(self, *args, **kwargs)
-        with contextlib.closing(sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=5, isolation_level=None)) as db:
-            db.row_factory = sqlite3.Row
-            db.execute("BEGIN")
-            _open.db = db
-            try:
+        patience = 5 if self.db else 1                           # seconds; the writer could not open it either
+        try:
+            with contextlib.closing(sqlite3.connect(f"{self.file.as_uri()}?mode=ro", uri=True, timeout=patience, isolation_level=None)) as db:
+                db.row_factory = sqlite3.Row
+                db.execute("BEGIN")
+                _open.db = db
                 return question(self, *args, **kwargs)
-            finally:
-                _open.db = None
+        except sqlite3.DatabaseError as e:                       # damaged, or held by another program: an empty answer, and why
+            _open.db, _open.problem = None, f"{type(e).__name__}: {e}"
+            return question(self, *args, **kwargs)
+        finally:
+            _open.db = _open.problem = None
     return ask
 
 
@@ -34,21 +40,22 @@ _open = threading.local()                                        # the file, for
 
 
 class Reading:
-    """The questions of the page. `file`, `failed`, `problem`, `lost` and `source` are kept by the Store."""
+    """The questions of the page. `file`, `problem`, `lost` and `source` are kept by the Store."""
 
     def _ready(self) -> bool:
-        if self.thread:
-            self.opened.wait(30)                                   # the page can ask before the file is ready
-        return not self.failed and self.file.exists()
+        return getattr(_open, "db", None) is not None
+
+    def _why(self) -> str | None:
+        """Why runs are missing."""
+        return self.problem or getattr(_open, "problem", None)
 
     def _read(self, sql: str, args=()) -> list[dict]:
-        db = getattr(_open, "db", None)
-        return [dict(r) for r in db.execute(sql, args)] if db else []
+        return [dict(r) for r in _open.db.execute(sql, args)] if self._ready() else []
 
     @_at_one_moment
     def list(self, before: int = 0, after: int = 0, only: str = "", route: int = 0) -> dict:
         if not self._ready():
-            return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost}
+            return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self._why(), "lost": self.lost}
         where = ["r.id > :after", "(:before = 0 OR r.id < :before)", "(:route = 0 OR r.route_id = :route)"]
         where += {"new": ["EXISTS (SELECT 1 FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared)"],
                   "errors": ["(r.status >= 400 OR EXISTS (SELECT 1 FROM error e WHERE e.run_id = r.id))"],
@@ -74,7 +81,7 @@ class Reading:
         for r in runs:
             r.update({k: json.loads(r[k]) for k in ("errors", "external", "new")})
         return {"runs": runs, "total": self._read("SELECT count(*) AS n FROM run")[0]["n"], "file": str(self.file),
-                "failed": self.problem, "lost": self.lost,
+                "failed": self._why(), "lost": self.lost,
                 "routes": self._read("SELECT t.id, t.method, t.path, count(*) AS runs FROM route t JOIN run r ON r.route_id = t.id GROUP BY t.id ORDER BY t.path, t.method")}
 
     @_at_one_moment
@@ -106,7 +113,7 @@ class Reading:
     @_at_one_moment
     def overview(self) -> dict:
         """The first page: is recording working, what fails, what is new, what the app reaches outside, each route in numbers."""
-        base = {"file": str(self.file), "failed": self.failed or self.problem, "lost": self.lost, "total": 0, "last": None, "routes": [],
+        base = {"file": str(self.file), "failed": self._why(), "lost": self.lost, "total": 0, "last": None, "routes": [],
                 "failing": [], "new": [], "external": [], "warnings": {}}
         if not self._ready():
             return base

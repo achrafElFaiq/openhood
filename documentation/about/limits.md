@@ -27,8 +27,9 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 
 ## Under heavy traffic
 
-- Above several hundred requests per second, some runs are not saved. The Overview says how many.
+- 10,000 runs at most wait to be saved, or fewer when they are large. Above that, they are not saved. The Overview says how many.
 - When the app stops, the runs that wait are saved for 8 seconds at most. The terminal says how many are missing.
+- When the app is killed, the runs that are not in the dashboard yet are missing. The same with `uvicorn --lifespan off`, which does not tell the app that it stops.
 
 ## Not tested yet
 

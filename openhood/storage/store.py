@@ -1,47 +1,38 @@
-"""Every run, kept in a SQLite file of the user's own folder, and what all of them taught (schema.sql).
+"""Keeps every run in a file of the user's own folder, and what all of them taught (schema.sql).
 
-One thread writes, so a request never waits for the disk. Whatever fails here, the app goes on without it.
+    a request ends -> put -> `queue`, in memory -> the writing thread -> the file
+
+One thread writes, so a request never waits for the disk. While the file cannot be written (disk full, held by another program), the
+runs stay in memory and it tries again. Whatever fails here, the app goes on without it.
 """
 
 from __future__ import annotations
 
-import ast
 import atexit
 import contextlib
 import hashlib
 import os
 import queue
-import re
 import sqlite3
 import sys
 import threading
 import time
 from pathlib import Path
 
-from ..parse import parse
 from ..say import say
-from .declared import Declared, types_of
+from .database import open_database, which_file, writing
+from .fair_copy import fair_copy
+from .news import KnownCode, News
 from .reading import Reading
 from .save import Save
-from .source import Source, functions_of, places, read
+from .source import Source
 
-VERSION = 8
-CHANGES = {2: ["ALTER TABLE external_call ADD COLUMN times INTEGER NOT NULL DEFAULT 1 CHECK (times >= 1)"],
-           3: ["ALTER TABLE run ADD COLUMN input_label TEXT", "ALTER TABLE run ADD COLUMN output_label TEXT"],
-           4: ["ALTER TABLE fact ADD COLUMN declared INTEGER NOT NULL DEFAULT 0 CHECK (declared IN (0, 1))"],
-           5: ["""UPDATE OR IGNORE fact SET type = coalesce((SELECT max(c.via_package) FROM call c
-                    JOIN function_version v ON v.id = c.version_id AND v.function_id = fact.callee_id
-                    JOIN call p ON p.run_id = c.run_id AND p.step = c.parent_step JOIN function_version w ON w.id = p.version_id
-                    AND w.function_id = fact.function_id), '') WHERE kind = 'call' AND function_id IS NOT NULL"""],
-           6: ["ALTER TABLE call ADD COLUMN detail_id INTEGER REFERENCES payload(id) ON DELETE RESTRICT",
-               "CREATE INDEX call_detail ON call(detail_id) WHERE detail_id IS NOT NULL"],
-           7: ["ALTER TABLE error ADD COLUMN line INTEGER"],
-           8: ["""CREATE TABLE call_version (fact_id INTEGER NOT NULL REFERENCES fact(id) ON DELETE CASCADE,
-                    version_id INTEGER NOT NULL REFERENCES function_version(id) ON DELETE CASCADE, PRIMARY KEY (fact_id, version_id)) STRICT, WITHOUT ROWID""",
-               "INSERT INTO call_version SELECT id, version_id FROM fact WHERE kind = 'call' AND version_id IS NOT NULL"]}      # what brings a file to each version
-KEEP, WAITING = 10_000, 1000                                     # runs kept, runs waiting to be written
+IN_MEMORY, HEAVY_MEMORY = 10_000, 200_000_000                    # runs waiting there at most, and their characters
 GROUP = 100                                                      # runs written together, at most
-STOP = 8                                                         # seconds to write what is waiting when the app stops: Docker gives 10
+LARGE_GROUP = 10_000_000                                         # characters
+STOP = 8                                                         # seconds to write what is in memory when the app stops: Docker gives 10
+PAUSE = 0.1                                                      # seconds between two groups: larger ones disturb the app less
+TRY_AGAIN = 1                                                    # seconds, when the file cannot be written
 
 
 def folder(root: Path, name: str) -> Path:
@@ -61,287 +52,180 @@ class Store(Reading):
     def __init__(self, root: Path, name: str):
         self.root, self.dir = root, folder(root, name)
         self.file, self.lost = self.dir / "runs.db", 0
-        self.failed: str | None = None                           # why no run can be saved
-        self.opened = threading.Event()                          # the file can be read
-        self.problem: str | None = None                          # why the last run was not saved
-        self.queue: queue.Queue = queue.Queue(WAITING)
+        self.about: dict = {}                                    # (method, path) -> what the code says about this route
         self.source = Source(root)
-        self.read: set[str] = set()                              # files whose functions are written
-        self.judged: set[tuple] = set()                          # routes whose facts were compared with the code
-        self.lines: dict[tuple[str, int], tuple[int, int]] = {}  # (file, first line) -> (function, version)
-        self.thread = None
-        self.ended = False                                       # the last run was taken
-        self.told: str | None = None                             # the last problem said in the terminal
-        # what the source says; (method, path) -> what it says about a route
-        self.code, self.about = Declared(self._files_of), {}
+        self.queue: queue.Queue = queue.Queue()
+        self.runs_put = self.runs_done = 0                       # each is changed by one side only
+        self.characters_put = self.characters_taken = 0
+        self.code: KnownCode | None = None
+        self.thread: threading.Thread | None = None
+        self.changing = threading.Lock()                         # a start and the end of the thread never cross
+        self.stopping = False
+        self.copies: list[dict] = []                             # taken from the queue, not written yet
+        self.first_try = threading.Event()                       # the file was opened, or cannot be
+        self.problem: str | None = None                          # why runs are not saved now
+        self.told: set[str] = set()                              # the problems already said in the terminal
+        self.db = self.opened = self.save = None
 
     # -------------------------------------------------------------- called by the app
     def put(self, run) -> None:
-        try:
-            if not self.failed:
-                self.queue.put_nowait(run)
-        except queue.Full:
+        weight = _weight(run)
+        if self.runs_put - self.runs_done >= IN_MEMORY or self.characters_put - self.characters_taken + weight > HEAVY_MEMORY:
             self.lost += 1
+            return
+        self.runs_put += 1
+        self.characters_put += weight
+        self.queue.put(run)
 
     def start(self, files) -> None:
-        self.files, self.started, self.ended = files, time.time(), False
-        self.thread = threading.Thread(target=self._work, daemon=True, name="openhood-runs")
-        self.thread.start()
+        self.code = self.code or KnownCode(self.root, files, time.time())
+        self.news = News(self.code, self.about)
+        with self.changing:
+            self.stopping = False
+            if not self.thread or not self.thread.is_alive():    # still there when the last stop took too long
+                self.thread = threading.Thread(target=self._work, daemon=True, name="openhood-runs")
+                self.thread.start()
         atexit.register(self.stop)
 
     def stop(self) -> None:
-        """Write what is waiting before the app ends."""
-        thread, self.thread = self.thread, None
+        thread, self.stopping = self.thread, True
+        atexit.unregister(self.stop)
         if not thread or not thread.is_alive():
             return
-        end = time.monotonic() + STOP
-        with contextlib.suppress(queue.Full):
-            self.queue.put(None, timeout=STOP)                   # after the runs that wait
-        thread.join(max(0, end - time.monotonic()))
-        if thread.is_alive():
-            say(f"the app stopped before every run was saved: about {self.queue.qsize()} are missing")
+        self.queue.put(None)                                     # wakes it up
+        thread.join(STOP)
+        if missing := self.runs_put - self.runs_done:
+            say(f"the app stopped before every run was saved: {missing} are missing")
 
     # -------------------------------------------------------------- the writing thread
     def _work(self) -> None:
-        try:
-            db = self._open()
-        except Exception as e:
-            self.failed = f"{type(e).__name__}: {e}"
-            return say(f"runs are not saved: {self.failed}")
-        finally:
-            self.opened.set()
-        room = 1                                                 # the first run makes room for the next ones
-        while runs := self._waiting(room):
-            self._save(db, runs)
-            room -= len(runs)
-            if not room:
-                self._make_room(db)
-                room = GROUP
-        db.close()
+        failed = False
+        while not self._is_over(failed):
+            try:
+                if self.db is None:
+                    self._open()
+                    self.first_try.set()
+                    if not self.copies:
+                        self.problem = None
+                self.copies = self.copies or self._take()
+                self._save(self.copies)
+                self.copies = []
+                failed = False
+                if not self.stopping:
+                    time.sleep(PAUSE)
+            except Exception as e:
+                failed = True
+                self._close()
+                self._tell(e)
+                self.first_try.set()
+                if not self.stopping:
+                    time.sleep(TRY_AGAIN)                        # the same copies again: the disk may have room, the file be free
 
-    def _waiting(self, most: int) -> list:
-        """Wait for a run, then take those that wait behind it. Nothing: the app stops."""
-        runs = [] if self.ended else [self.queue.get()]
-        while runs and runs[-1] is not None and len(runs) < most and not self.queue.empty():
-            runs.append(self.queue.get())
-        if runs and runs[-1] is None:
-            self.ended = True
-            runs.pop()
-        return runs
+    def _is_over(self, failed: bool) -> bool:
+        """The app stops, and everything is written or cannot be. From then on, a start needs a new thread."""
+        with self.changing:
+            if not self.stopping or not (failed or self.queue.empty() and not self.copies):
+                return False
+            self._close()
+            self.thread = None
+            return True
 
-    def _save(self, db, runs: list) -> None:
-        """Write these runs together: the disk, which is slow, is waited for once."""
-        try:
-            if not self.file.exists():
-                raise FileNotFoundError(f"{self.file} was deleted while the app was running: restart the app")
-            for run in runs:
-                self._note(db, run)
-            with _writing(db):
-                for run in runs:
-                    Save(self, db, run)
-            self.problem = None
-        except Exception as e:
-            if len(runs) > 1:                                      # one by one: a run that fails must not lose the others
-                for run in runs:
-                    self._save(db, [run])
-                return
-            self.lost += 1
-            self.problem = f"{type(e).__name__}: {e}"
-            if self.told != (told := type(e).__name__):            # once, not at every run
-                self.told = told
-                say(f"a run was not saved: {self.problem}")
-        for run in runs:
-            if run.source != "dashboard":                          # the page still reads those
+    def _take(self) -> list[dict]:
+        """Copies of the runs that ended. Waits for one."""
+        copies: list[dict] = []
+        size = 0
+        while len(copies) < GROUP and size < LARGE_GROUP:
+            try:
+                run = self.queue.get(block=not copies and not self.stopping)
+            except queue.Empty:
+                break
+            if run is None:                                      # the app stops
+                continue
+            self.characters_taken += _weight(run)
+            try:
+                copies.append(fair_copy(run, self.code.function_at))
+                size += _weight(run)
+            except Exception as e:
+                self._lose(e)
+            if run.source != "dashboard":                        # the page still reads those
                 run.events.clear()
             run.shapes.clear()
+        return copies
 
-    def _make_room(self, db) -> None:
-        try:
-            self._prune(db)
-        except Exception as e:
-            self.problem = f"{type(e).__name__}: {e}"
-            say(f"old runs were not deleted: {self.problem}")
-
-    def _open(self):
-        if sqlite3.sqlite_version_info < (3, 37):
-            raise RuntimeError(f"SQLite 3.37 is needed, this Python has {sqlite3.sqlite_version}")
-        self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if os.environ.get("OPENHOOD_DATA") and not (self.dir / ".gitignore").exists():
-            (self.dir / ".gitignore").write_text("*\n")
-        for _ in range(2):
-            if not self.file.exists():
-                os.close(os.open(self.file, os.O_CREAT | os.O_RDWR, 0o600))
-            db = sqlite3.connect(self.file, timeout=5, isolation_level=None)
-            try:
-                if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                    raise sqlite3.DatabaseError("damaged")
-                v = sqlite3.sqlite_version_info                    # older ones can damage a WAL file written by two processes
-                safe = v >= (3, 51, 3) or (3, 50, 7) <= v < (3, 51) or (3, 44, 6) <= v < (3, 45)
-                db.execute(f"PRAGMA journal_mode={'WAL' if safe else 'DELETE'}")
-                db.execute(f"PRAGMA synchronous={'NORMAL' if safe else 'FULL'}")
-                db.execute("PRAGMA foreign_keys=ON")
-                db.execute("BEGIN IMMEDIATE")
-                found = db.execute("PRAGMA user_version").fetchone()[0]
-                if found == 0:
-                    for statement in _statements((Path(__file__).parent / "schema.sql").read_text()):
-                        db.execute(statement)
-                for v in range(found + 1, VERSION + 1) if found else ():
-                    for statement in CHANGES[v]:
-                        db.execute(statement)
-                if found < VERSION:
-                    db.execute(f"PRAGMA user_version={VERSION}")
-                db.execute("COMMIT")
-                if found <= VERSION:
-                    return db
-                db.close()
-                self.file = self.dir / f"runs.v{VERSION}.db"       # written by a newer openhood: leave it alone
-            except sqlite3.DatabaseError as e:
-                db.close()
-                if isinstance(e, sqlite3.OperationalError):        # locked, disk full: nothing is wrong with the file
-                    raise
-                for end in ("", "-wal", "-shm", "-journal"):
-                    if (p := Path(f"{self.file}{end}")).exists():
-                        p.rename(f"{self.file}.damaged-{int(time.time())}{end}")
-        raise RuntimeError("the file of runs cannot be opened")
-
-    def _note(self, db, run) -> None:
-        """Before a run is written: the functions of the files it ran in, read once each."""
-        files = {e["file"] for e in run.events if e["t"] == "start"}
-        if handler := self._shown((run.about.get("function") or (None,))[0]):
-            files.add(handler)
-        new = sorted(files - self.read)
-        if not new and run.served in self.judged:
+    def _save(self, copies: list[dict]) -> None:
+        if not copies:
             return
-        now, lines = time.time_ns() // 1000, {}
-        with _writing(db):
-            for file in new:
-                changed, source = self.files.source(file)
-                tree = parse(source)
-                if tree is None:
-                    continue
-                self.code.read(file, tree)
-                if changed > self.started:                         # edited since the start: not the code that runs
-                    continue
-                db.execute("UPDATE function_version SET is_current = 0 WHERE is_current = 1 AND function_id IN (SELECT id FROM function WHERE file = ?)", (file,))
-                functions = functions_of(tree)
-                self._keep_places(db, file, functions)
-                for line, name, nth, mark in functions:
-                    lines[file, line] = self._function(db, file, name, nth, mark, now)
-            self.lines.update(lines)
-            for file in new:                                       # what was learned before the code changed
-                self._judge(db, "fn.file = ?", (file,))
-            self._judge(db, "t.method = ? AND t.path = ?", run.served)
-        self.read.update(new)
-        self.judged.add(run.served)
+        try:
+            with writing(self.db):
+                self._save_inside(copies)
+                if which_file(self.file) != self.opened:
+                    raise FileNotFoundError(f"{self.file} was deleted or replaced")
+            self.runs_done += len(copies)
+            self.problem = None
+        except Exception as e:
+            if _is_about_the_file(e):
+                raise
+            self._forget()
+            if len(copies) == 1:
+                return self._lose(e)
+            while copies:                                        # one by one: a run that fails must not lose the others
+                self._save(copies[:1])
+                del copies[0]                                    # if the file fails now, only the rest is tried again
 
-    @staticmethod
-    def _keep_places(db, file: str, functions: list[tuple]) -> None:
-        """Several functions of one name: each stays itself when another is written above it, or deleted. Its code tells which one it is."""
-        many = {name for _, name, nth, _ in functions if nth > 1}
-        many |= {name for name, in db.execute("SELECT qualname FROM function WHERE file = ? AND nth > 1", (file,))}
-        for name in many:
-            before = db.execute("SELECT id, nth FROM function WHERE file = ? AND qualname = ?", (file, name)).fetchall()
-            marks = set(db.execute("SELECT function_id, code_hash FROM function_version WHERE function_id IN "
-                                   "(SELECT id FROM function WHERE file = ? AND qualname = ?)", (file, name)))
-            now = {nth: mark for _, q, nth, mark in functions if q == name}
-            db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(1_000_000 + i, i) for i, _ in before])
-            db.executemany("UPDATE function SET nth = ? WHERE id = ?", [(nth, i) for i, nth in places(before, marks, now).items()])
+    def _save_inside(self, copies: list[dict]) -> None:
+        self._add_new_files(copies)
+        ids = self.save.save(copies)
+        self.news.look_at(self.db, "f.first_run_id BETWEEN ? AND ?", (ids[0], ids[-1]))
+        self.save.make_room()
 
-    def _shown(self, path: str | None) -> str | None:
-        return self.files[path] if path else None
+    def _add_new_files(self, copies: list[dict]) -> None:
+        """The first time a file or a route is seen since the start: what was learned before the code changed is looked at again."""
+        for file in sorted({function[0] for copy in copies for function in copy["functions"]} - self.files_added):
+            self.code.function_at(file, 0)
+            if functions := self.code.functions_in(file):
+                self.save.add_file(file, functions, time.time_ns() // 1000)
+            self.news.look_at(self.db, "fn.file = ?", (file,))
+            self.files_added.add(file)
+        for route in {tuple(copy["route"]) for copy in copies} - self.routes_seen:
+            self.news.look_at(self.db, "t.method = ? AND t.path = ?", route)
+            self.routes_seen.add(route)
 
-    def _files_of(self, cls: str) -> list[tuple]:
-        """The project files that hold a class of this name, among the modules the app has imported."""
-        files = set()
-        for module in list(sys.modules.values()):
-            found = getattr(module, "__dict__", {}).get(cls)
-            if isinstance(found, type):
-                files.add(self._shown(getattr(sys.modules.get(found.__module__), "__file__", None)))
-        return [(file, tree) for file in sorted(files - {None}) if (tree := read(self.root / file))]
+    # -------------------------------------------------------------- opening, and what goes wrong
+    def _open(self) -> None:
+        self.file, self.opened, self.db = open_database(self.dir)
+        self._forget()
 
-    def _judge(self, db, which: str, args: tuple) -> None:
-        """Mark the facts that the code already says."""
-        rows = db.execute(f"""SELECT f.id, f.kind, f.place, f.type, f.number, f.declared, fn.file, fn.qualname, fn.nth, t.method,
-                              t.path FROM fact f
-                             LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN route t ON t.id = f.route_id
-                             WHERE {which}""", args).fetchall()
-        db.executemany("UPDATE fact SET declared = ? WHERE id = ?",
-                       [(new, r[0]) for r in rows if (new := int(self._said(db, *r[1:5], r[6:9], r[9:]))) != r[5]])
+    def _forget(self) -> None:
+        """What we know to be in the file. After a transaction that failed, it is not there."""
+        self.save = Save(self.db)
+        self.files_added: set[str] = set()
+        self.routes_seen: set[tuple] = set()
 
-    def _said(self, db, kind, place, type, number, function, route) -> bool:
-        if kind == "call":
-            return function[0] is None                             # a route runs its own function
-        if kind not in ("input", "output"):
-            return False
-        if type == "empty":
-            return True
-        root, path = re.match(r"([^.\[{<]*)(.*)", place, re.S).groups()
-        if function[0] is not None:
-            given, back = self.code.functions.get(tuple(function), ({}, []))
-            return self.code.says(back if kind == "output" else given.get(root, []), path, type)
-        about = self.about.get(tuple(route)) or {}
-        handler = self._handler(about)
-        bare = lambda p: re.sub(r"<[^<>]*>", "", p)                # noqa: E731
-        if root == "query":
-            return path[1:] in about.get("query", ()) or not path
-        if root == "body" and not about.get("input"):              # several values in one body: each is an argument
-            name, rest = re.match(r"\.?([^.\[{<]*)(.*)", path, re.S).groups()
-            if handler is None:
-                return False
-            return bool(name) and self.code.says(self._arguments(db, handler[0]).get(name, []), rest, type, True) or any(
-                bare(p) in (path[1:], re.match(r"[^.\[{<]*", p)[0] + path)
-                for p, in db.execute("SELECT place FROM fact WHERE function_id = ? AND kind = 'input'", (handler[0],)))
-        if text := about.get("input" if root == "body" else "output") if not number or number < 300 else None:
-            return self.code.says(types_of(ast.Constant(text)), path, type, True)
-        if root == "response" and handler and number < 300:        # the same data as what its function returned
-            return any(bare(p)[6:] == path for p, in db.execute("SELECT place FROM fact WHERE function_id = ? AND kind = 'output'", (handler[0],)))
-        return False
+    def _close(self) -> None:
+        if self.db:
+            with contextlib.suppress(sqlite3.Error):
+                self.db.close()
+        self.db = None
 
-    def _handler(self, about: dict) -> tuple | None:
-        file, line, _ = about.get("function") or (None, None, None)
-        return self.lines.get((self._shown(file), line))
+    def _lose(self, error: Exception) -> None:
+        """This run cannot be saved, the next ones can."""
+        self.lost += 1
+        self.runs_done += 1
+        self._tell(error)
 
-    def _arguments(self, db, function: int) -> dict:
-        return self.code.functions.get(db.execute("SELECT file, qualname, nth FROM function WHERE id = ?",
-                                                  (function,)).fetchone(), ({}, []))[0]
-
-    @staticmethod
-    def _function(db, file, name, nth, code, now) -> tuple[int, int]:
-        db.execute("INSERT INTO function(file, qualname, nth) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", (file, name, nth))
-        f = db.execute("SELECT id FROM function WHERE file = ? AND qualname = ? AND nth = ?", (file, name, nth)).fetchone()[0]
-        v = db.execute("INSERT INTO function_version(function_id, code_hash, is_current, first_seen_at) VALUES (?, ?, 1, ?) "
-                       "ON CONFLICT(function_id, code_hash) DO UPDATE SET is_current = 1 RETURNING id",
-                       (f, code, now)).fetchone()[0]
-        return f, v
-
-    def _prune(self, db) -> None:
-        last = db.execute("SELECT id FROM run ORDER BY id DESC LIMIT 1 OFFSET ?", (KEEP,)).fetchone()
-        while last and db.execute("DELETE FROM run WHERE id IN (SELECT id FROM run WHERE id <= ? ORDER BY id LIMIT 100)",
-                                  last).rowcount:
-            pass
-        if last:
-            db.execute("DELETE FROM payload WHERE NOT EXISTS (SELECT 1 FROM call WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE output_id = payload.id) AND NOT EXISTS (SELECT 1 FROM call WHERE detail_id = payload.id) "
-                       "AND NOT EXISTS (SELECT 1 FROM run WHERE input_id = payload.id) AND NOT EXISTS (SELECT 1 FROM run WHERE output_id = payload.id)")
+    def _tell(self, error: Exception) -> None:
+        self.problem = f"{type(error).__name__}: {error}"
+        if self.problem not in self.told:                        # once, not at every run
+            self.told.add(self.problem)
+            say(f"runs are not saved: {self.problem}")
 
 
-@contextlib.contextmanager
-def _writing(db):
-    """One transaction: all of it is written, or nothing."""
-    db.execute("BEGIN IMMEDIATE")
-    try:
-        yield
-        db.execute("COMMIT")
-    except BaseException:
-        if db.in_transaction:                                      # a full disk has already ended it
-            db.execute("ROLLBACK")
-        raise
+def _weight(run) -> int:
+    """About how many characters it holds."""
+    return run.characters + 200 * len(run.events)
 
 
-def _statements(sql: str) -> list[str]:
-    out, part = [], ""
-    for line in sql.splitlines():
-        part += line + "\n"
-        if sqlite3.complete_statement(part):
-            out.append(part)
-            part = ""
-    return out
+def _is_about_the_file(error: Exception) -> bool:
+    """Locked, full, damaged, deleted: any run would fail."""
+    about_the_run = sqlite3.IntegrityError, sqlite3.DataError, sqlite3.ProgrammingError, sqlite3.InterfaceError
+    return isinstance(error, (sqlite3.DatabaseError, OSError)) and not isinstance(error, about_the_run)
