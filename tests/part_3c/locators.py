@@ -158,31 +158,39 @@ class ApiPage:
 
 
 class Graph:
-    """The functions that a run called."""
+    """The functions that a run called: on the API page, or in a part of another page (see OpenRun and CompareHalf)."""
 
-    def __init__(self, page):
+    def __init__(self, page, area="#canvas", buttons="#rightctl"):
         self.page = page
-        self.area = page.locator("#canvas")
-        self.world = page.locator("#world")
-        self.cards = self.world.locator(".card")
-        self.links = page.locator("#edges path.ln")
+        self.place = area
+        self.area = page.locator(area)
+        self.cards = self.area.locator(".card")
+        self.links = self.area.locator("path.ln")
+        self.buttons = page.locator(buttons)
 
     def card(self, name):
         return self.cards.filter(has=self.page.get_by_text(name, exact=True))
 
+    def marked(self):
+        """The cards whose panel is open."""
+        return self.area.locator(".card.sel .nm")
+
     def button(self, title):
-        return self.page.locator("#rightctl").get_by_title(title, exact=True)
+        return self.buttons.get_by_title(title, exact=True)
 
     def read(self):
         """All the graph in one step. A link is (caller, called), found with the ends of its line."""
-        return self.page.evaluate(READ_GRAPH)
+        return self.page.evaluate(READ_GRAPH, self.place)
 
 
-WHAT_MOVES = "#world, #world .card, #tree .rr"  # the graph, its cards, and the lines of the list
+# The graphs, their cards, the panels, and the lines of the lists.
+WHAT_MOVES = "#side, .xside, #world, #world .card, .xw, .xw .card, #tree .rr, #runs .runrow"
 
-READ_GRAPH = """() => {
-    const area = document.querySelector("#canvas").getBoundingClientRect();
-    const cards = [...document.querySelectorAll("#world .card")].map(card => ({
+READ_GRAPH = """place => {
+    const area = document.querySelector(place);
+    if (!area) return {cards: [], links: []};
+    const edge = area.getBoundingClientRect();
+    const cards = [...area.querySelectorAll(".card")].map(card => ({
         name: card.querySelector(".nm") ? card.querySelector(".nm").textContent : card.innerText.split("\\n").pop(),
         library: card.classList.contains("libbox"),
         number: (card.querySelector(".num") || {textContent: ""}).textContent,
@@ -191,31 +199,37 @@ READ_GRAPH = """() => {
         left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight,
         box: (({x, y, width, height}) => ({x, y, width, height}))(card.getBoundingClientRect()),
         in_sight: (box => {
-            const inside = box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom;
+            const inside = box.left >= edge.left && box.right <= edge.right && box.top >= edge.top && box.bottom <= edge.bottom;
             if (box.height < 4) return inside;  // too small to be under the pointer
             const seen = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
             return inside && seen !== null && card.contains(seen);
         })(card.getBoundingClientRect()),
     }));
-    const at = (x, y) => (cards.find(card => x >= card.left - 8 && x <= card.left + card.width + 8
-        && y >= card.top - 8 && y <= card.top + card.height + 8) || {name: "nothing"}).name;
-    const links = [...document.querySelectorAll("#edges g")].map(link => {
-        const start = link.querySelector("path.ln").getPointAtLength(0);
-        const [x, y] = link.querySelector("path.head").getAttribute("d").match(/-?[\\d.]+/g).map(Number);
-        return [at(start.x, start.y), at(x, y)];
+    const at = point => {
+        const near = cards.find(({box, width}) => {
+            const margin = 8 * box.width / width;
+            return point.x >= box.x - margin && point.x <= box.x + box.width + margin
+                && point.y >= box.y - margin && point.y <= box.y + box.height + margin;
+        });
+        return near ? near.name : "nothing";
+    };
+    const links = [...area.querySelectorAll("path.ln")].map(line => {
+        const place = line.getScreenCTM();
+        const [x, y] = line.parentElement.querySelector("path.head").getAttribute("d").match(/-?[\\d.]+/g).map(Number);
+        return [at(line.getPointAtLength(0).matrixTransform(place)), at(new DOMPoint(x, y).matrixTransform(place))];
     });
     return {cards, links};
-}""".replace("\\\\", "\\")
+}"""
 
 
 class Panel:
-    """The panel of a function, on the right."""
+    """The panel of a function, on the right of a graph."""
 
-    def __init__(self, page):
+    def __init__(self, page, panel="#side.open", place="#s-sub", title_level=2):
         self.page = page
-        self.all = page.locator("#side.open")
-        self.title = self.all.get_by_role("heading", level=2)
-        self.place = self.all.locator("#s-sub")  # the time of the run, the file and the lines
+        self.all = page.locator(panel)
+        self.title = self.all.get_by_role("heading", level=title_level)
+        self.place = self.all.locator(place)  # the time of the run, the file and the lines
         self.back = self.all.get_by_title("Back")
         self.close = self.all.get_by_title("Close")
         self.lines = self.section("Code").locator("pre .l")
@@ -260,11 +274,86 @@ class MapPage:
 
 
 class RunsPage:
+    """The list of the runs. `read` gives the columns of each line, and the data that is under the pointer."""
+
     def __init__(self, page):
-        self.filter = page.locator("#runs .ihead .ichip.on")
-        self.picked_route = page.locator("#runs .rpick button").first
-        self.runs = page.locator("#runs .runrow[data-run-id]")
-        self.open_run = page.locator("#runs .runrow.open")
+        self.page = page
+        self.all = page.locator("#runs")
+        self.filter = self.all.locator(".ihead .ichip.on")
+        self.picker = self.all.locator(".rpick")  # the list of the routes
+        self.picked_route = self.picker.get_by_role("button").first
+        self.choices = self.picker.get_by_role("option")
+        self.runs = self.all.locator(".runrow[data-run-id]")
+        self.open_run = self.all.locator(".runrow.open")
+        self.older = self.all.get_by_role("button", name="Older runs")
+        self.nothing = self.all.get_by_text("No runs.")
+        self.names = self.runs.locator(".pill2:not(.others) > span")  # of the errors and of the outside addresses
+
+    def chip(self, name):
+        return self.all.locator(".ihead").get_by_role("button", name=re.compile(rf"^{name}\s*[\d,]*$"))
+
+    def choice(self, path):
+        return self.choices.filter(has=self.page.get_by_text(path, exact=True))
+
+    def run_of(self, called):
+        """The run of one path, as it was called: `/items/4`."""
+        return self.runs.filter(has=self.page.get_by_title(called, exact=True))
 
     def compare(self, run):
-        return run.get_by_role("button", name="Compare")
+        """The last button of a line: Compare, Compare with or Cancel."""
+        return run.get_by_role("button")
+
+    def errors_of(self, run):
+        """The labels of the column Errors of a line."""
+        return run.locator("> *").nth(5).locator(".pill2")
+
+    def read(self):
+        """All the lines in one step: between two steps the page can replace them by new ones."""
+        return self.page.evaluate(READ_RUNS)
+
+
+READ_RUNS = """() => [...document.querySelectorAll("#runs .runrow[data-run-id]")].map(line => {
+    const [time, route, input, status, returned, errors, external, duration] = line.children;
+    const names = cell => [...cell.querySelectorAll(".pill2")].map(pill => pill.innerText.replace(/\\s+/g, " "));
+    return {
+        time: time.innerText, method: route.children[0].innerText, route: route.children[1].innerText,
+        called: route.children[1].title, input: input.innerText, input_data: input.title, status: status.innerText,
+        returned: returned.innerText, returned_data: returned.title, errors: names(errors), external: names(external),
+        duration: duration.innerText, button: line.querySelector("button").innerText,
+    };
+})"""
+
+
+class OpenRun:
+    """What opens under the line of a run. It stays on this run when others come above."""
+
+    def __init__(self, page, line):
+        run = f"#runs .runrow[data-run-id='{line.get_attribute('data-run-id')}']"
+        self.page = page
+        self.line = page.locator(run)
+        self.all = page.locator(f"{run} + .rd2")
+        self.tabs = self.all.locator(".rmenu").get_by_role("button")
+        self.open_tab = self.all.locator(".rmenu").get_by_role("button", pressed=True)
+        self.content = self.all.locator(".rmenu + *")
+        self.values = self.content.locator("pre")
+        self.entries = self.content.locator(".fr")  # the lines of Errors, External calls and New
+        self.graph = Graph(page, f"{run} + .rd2 .xg", f"{run} + .rd2 .xctl")
+        self.panel = Panel(page, f"{run} + .rd2 .xside", "header small", title_level=5)
+
+    def tab(self, name):
+        return self.tabs.filter(has_text=re.compile(f"^{name}"))
+
+    def value(self, title):
+        """The data under a small title: Path, Query, Body, Message, Line, Raised in, Handled in."""
+        return self.content.get_by_text(title, exact=True).locator("xpath=following-sibling::pre[1]")
+
+
+class CompareHalf:
+    """One of the two runs of the Compare page: 0 is on top."""
+
+    def __init__(self, page, half):
+        place = f"#cmpv .chalf[data-half='{half}']"
+        self.all = page.locator(place)
+        self.head = self.all.locator(".chead")
+        self.graph = Graph(page, f"{place} .xg", f"{place} .xctl")
+        self.panel = Panel(page, f"{place} .xside", "header small", title_level=5)

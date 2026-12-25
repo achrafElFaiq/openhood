@@ -231,9 +231,9 @@ body.cv #cmpv { display: flex; } body.cv #overview, body.cv #runs, body.cv #mapv
 .runrow .two { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
 .runrow .tag { min-width: 44px; box-sizing: border-box; padding: 3px 7px; border-radius: 7px; text-align: center; font: 600 11px/16px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
 .runrow .tag { justify-self: start; } .runrow .none { color: var(--muted); opacity: .5; font-weight: 400; } .runrow .num2 { text-align: right; } .runrow.head .num2 { text-align: right; }
-.runrow .pills { display: flex; gap: 5px; overflow: hidden; } .runrow .pill2 { min-width: 0; box-sizing: border-box; display: inline-flex; gap: 7px; padding: 3px 9px; border-radius: 8px; font: 500 11.5px/16px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
-.runrow .pill2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .runrow .pill2 i { flex: none; font-style: normal; font-weight: 700; } .runrow .pill2.more { flex: none; color: var(--muted); background: var(--hover); }
-html[data-theme="light"] .runrow .tag, html[data-theme="light"] .runrow .pill2:not(.more) { color: color-mix(in srgb, var(--c) 58%, #000); }
+.runrow .pills { display: flex; flex-wrap: wrap; gap: 3px 5px; overflow: hidden; } .runrow .pills > div { display: flex; gap: 5px; min-width: 0; max-width: 100%; } .runrow .pill2 { min-width: 0; box-sizing: border-box; display: inline-flex; gap: 7px; padding: 1px 9px; border-radius: 8px; font: 500 11.5px/16px var(--mono); color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.runrow .pill2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .runrow .pill2 i { flex: none; font-style: normal; font-weight: 700; } .runrow .pill2.others { flex: none; color: var(--muted); background: var(--hover); }
+html[data-theme="light"] .runrow .tag, html[data-theme="light"] .runrow .pill2:not(.others) { color: color-mix(in srgb, var(--c) 58%, #000); }
 .nrow.two2 { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .nrow.two2 em { margin-left: 0; }
 .rd2 { border-top: 1px solid var(--line); padding: 14px 18px 18px; background: var(--dbg); }
 .xrow { display: flex; height: clamp(440px, 66vh, 760px); } .xg { flex: 1; min-width: 0; } .xside { flex: 0 0 430px; box-sizing: border-box; overflow: auto; padding: 0 16px 18px; border-left: 1px solid var(--line); }

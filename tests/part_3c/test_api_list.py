@@ -4,7 +4,7 @@ from playwright.sync_api import expect
 
 from apps import running_app
 from locators import ApiPage, Overview
-from looks import box, colour
+from looks import box, colour, texts
 from steps_api import open_api, open_route, run_route, wait_until_still
 from waiting import wait_for_runs
 
@@ -24,7 +24,7 @@ def page(documented, open_page):
 
 
 def lines(api):
-    return [line.split("\n") for line in api.route_lines.all_inner_texts()]
+    return [line.split("\n") for line in texts(api.route_lines)]
 
 
 def test_each_route_shows_its_method_path_summary_function_and_file(page):
@@ -42,7 +42,7 @@ def test_each_route_shows_its_method_path_summary_function_and_file(page):
 
 
 def test_routes_are_grouped_by_tag_in_the_order_of_the_app(page):
-    headings = [heading.split("\n") for heading in ApiPage(page).headings.all_inner_texts()]
+    headings = [heading.split("\n") for heading in texts(ApiPage(page).headings)]
     assert [[part for part in heading if part] for heading in headings[:4]] == [
         ["zoo", "Animals and their cages.", "4"],
         ["admin", "For <b>staff</b> only.", "3"],
@@ -57,7 +57,7 @@ def test_no_heading_when_no_route_has_a_tag(start_app, open_page):
     page = open_page(start_app("06_same_path").dashboard)
     api = open_api(page)
     expect(api.route_lines).to_have_count(5)
-    assert not any("No tag" in text for text in api.headings.all_inner_texts())
+    assert not any("No tag" in text for text in texts(api.headings))
 
 
 def test_a_deprecated_route_and_a_hidden_one_say_so(page):

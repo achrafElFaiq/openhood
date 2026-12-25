@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 
 from expected import clock_times, possible_agos
 from locators import PLUS, Overview, TopBar
-from looks import from_left_to_right
+from looks import from_left_to_right, texts
 from waiting import wait_for_runs, wait_until
 
 
@@ -21,7 +21,7 @@ def test_the_first_request_fills_an_empty_page(start_app, open_page):
         ("New", "Nothing new."),
     ]:
         expect(overview.section(section)).to_contain_text(text)
-    assert all("Never run" in line for line in overview.routes().all_inner_texts())
+    assert all("Never run" in line for line in texts(overview.routes()))
     app.get("/crash")
     wait_for_runs(overview, 1)
     expect(overview.number("Failed")).to_have_text("1")
@@ -56,7 +56,7 @@ def test_many_requests_at_the_same_time_are_each_counted_once(start_app, open_pa
     for path, failed in [("/items", 0), ("/items/{item_id}", 50), ("/crash", 50), ("/handled", 0)]:
         line = overview.route("GET", path).inner_text().split("\n")
         assert line[2:4] == ["50", str(failed)]
-    assert {line.rsplit("\n", 1)[1] for line in overview.errors().all_inner_texts()} == {"50"}
+    assert {line.rsplit("\n", 1)[1] for line in texts(overview.errors())} == {"50"}
 
 
 def test_two_pages_follow_and_do_not_disturb_each_other(start_app, open_page):
@@ -152,10 +152,10 @@ def test_the_page_follows_again_when_the_app_is_back(stopped, relay):
 def numbers_and_lists(overview):
     """All that is written, without the times: they go on when the app is stopped."""
     return {
-        "numbers": overview.numbers.locator("b").all_inner_texts()[:5],
-        "routes": [line.split("\n")[:4] for line in overview.routes().all_inner_texts()],
-        "errors": overview.errors().all_inner_texts(),
-        "news": [line.split("\n")[:2] for line in overview.news().all_inner_texts()],
+        "numbers": texts(overview.numbers.locator("b"))[:5],
+        "routes": [line.split("\n")[:4] for line in texts(overview.routes())],
+        "errors": texts(overview.errors()),
+        "news": [line.split("\n")[:2] for line in texts(overview.news())],
         "dots": overview.dots().count(),
     }
 

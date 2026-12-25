@@ -117,18 +117,15 @@ class _FairCopy:
                 given["body"] = hide_data(_fields(form))
                 seen.append(shape(dict(form), "body"))
             else:
-                given["body"] = f"<{request['size']:,} bytes, {kind or 'no content type'}>"
+                given["body"] = _as_text(request) or f"<{request['size']:,} bytes, {kind or 'no content type'}>"
                 seen.append(({("body", kind.split(";")[0] or "bytes")}, {}))
         return given, seen, sent
 
     def _sent_back(self, data: tuple | None) -> str | None:
         answer = self.run.answer
-        kind, body = answer["type"], answer["body"]
         if data is not None:
             return self.secrets.as_json(hide_data(data[0]))
-        if body and any(word in kind for word in ("json", "text", "xml", "yaml")):
-            return hide(body.decode("utf-8", "replace"))
-        return f"<{answer['size']:,} bytes, {kind or 'no content type'}>" if answer["size"] else None
+        return _as_text(answer) or (f"<{answer['size']:,} bytes, {answer['type'] or 'no content type'}>" if answer["size"] else None)
 
     def _class_returned(self) -> str | None:
         """The class of what the route's function gave back, when it describes data."""
@@ -256,6 +253,14 @@ def _fields(pairs: list[tuple[str, str]]) -> dict:
     for name, value in pairs:
         fields.setdefault(name, []).append(value)
     return {name: values[0] if len(values) == 1 else values for name, values in fields.items()}
+
+
+def _as_text(side: dict) -> str | None:
+    """A body that is not JSON, or is a wrong one, or was too long to be kept whole. None when it is not text."""
+    body, missing = side["body"], side["size"] - len(side["body"])
+    if not body or not any(word in side["type"] for word in ("json", "text", "xml", "yaml", "urlencoded")):
+        return None
+    return hide(body.decode("utf-8", "replace")) + (f"\n… +{missing:,} bytes" if missing else "")
 
 
 def _parsed(body: bytes) -> tuple | None:

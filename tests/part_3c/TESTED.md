@@ -145,6 +145,7 @@ The app says what it received: that is what is compared with what was typed.
 - a text, HTML, a stream: shown as they are, never run: projects/16_answers
 - 204, a redirection, an image: "No body", or a description: projects/16_answers
 - an answer of 1 MB: shown whole, or it says that it is cut, and the page stays usable: projects/16_answers
+- an answer of 200,000 bytes and one of 1,000,000: only the second says how many bytes are shown, out of how many: projects/17_every_kind
 - a big JSON answer: the page stays usable: projects/16_answers
 - a middleware that refuses: its answer is shown: projects/16_answers
 - an error whose text is HTML: shown under the answer: projects/16_answers
@@ -161,7 +162,8 @@ The app says what it received: that is what is compared with what was typed.
 - a graph, when other requests come and when another page is opened: it stays: projects/14_graph
 - 9 very fast clicks on ▶: the page still works: projects/14_graph
 - a route that waits 1 s: the time of the answer is at least 1 s: projects/02_pace
-- the app is stopped during a run, then comes back: the page says that the connection is lost, then works again: projects/14_graph
+- the app is stopped during a run, then comes back: the page says that the connection is lost, no card stays "running", then it works again: projects/14_graph
+- the app is stopped during a run: the card of the route says "not finished": projects/14_graph
 - a click on API while the page still waits for its first data: API opens: projects/14_graph
 
 ## The graph (test_api_graph.py)
@@ -190,9 +192,10 @@ The code and the line numbers are compared with the file of the project.
 - a generator of 5 items: Yielded, 5 items: projects/14_graph
 - a function called twice: a button for each call, which changes the whole panel: projects/14_graph
 - a function called 100 times: 60 buttons: projects/14_graph
+- a function called 150 times: 60 buttons, "of 150"; one called twice does not say it: projects/14_graph
 - outside calls: address, line, what was sent and what came back: projects/14_graph
 - the pointer on a variable: its value after this line: projects/14_graph
-- a loop of 5 and of 50 passes: a button for each (20 at most), the last one shown: projects/14_graph
+- a loop of 5 passes: a button for each, the last one shown; of 50 passes: "first 20 passes", the 20th shown: projects/14_graph
 - the pointer on a call that worked, that failed, and on a line that made 4 calls: received, returned, raised: projects/14_graph
 - a click on a call: that very call; ‹: the panel before: projects/14_graph
 - ‹ after a click on a recursive call: the call that was shown before: projects/14_graph
@@ -212,3 +215,100 @@ Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is
 - the panel with all its parts: projects/14_graph
 - a window that changes size: projects/14_graph
 - a path of 300 characters: projects/05_strange_texts
+
+# The page Runs
+
+## The list (test_runs_list.py)
+
+- an app with 13 runs of every kind: newest first, with method, route, status, kind of input and of answer: projects/17_every_kind
+- the same runs: the data and the path as called are under the pointer: projects/17_every_kind
+- a run that failed, one that handled its error, one with 5 classes of errors: red, grey, two names and +3: projects/17_every_kind
+- runs that called 1 and 5 outside addresses: each with its number of calls, two at most and +3: projects/17_every_kind
+- a run of 1 s: its time and its duration: projects/02_pace
+- a run seen two days later, after a reload and on a page that stayed open: it shows its day: projects/02_pace
+- the filters All, Errors, External: only their runs: projects/17_every_kind
+- the same failing requests several times: New keeps the first of each: projects/17_every_kind
+- the list of the routes: only those that ran, with how many runs; choosing one; it adds up with the filters: projects/17_every_kind
+- the list of the routes closed with Escape and with a click outside: nothing changes: projects/17_every_kind
+- two runs open at the same time, each closed by a second click: projects/17_every_kind
+- an app without any run: "No runs.", then the first one shows by itself: projects/02_pace
+- 250 runs: 100, 200, 250 with Older runs, each once, then no button: projects/17_every_kind
+- exactly 100 runs: no button Older runs: projects/17_every_kind
+- 1,050 runs, with new ones between two clicks on Older runs: each once, in order: projects/17_every_kind
+- 120 runs of one route among 240: Older runs gives this route only: projects/17_every_kind
+- 100 requests at the same moment: each once, with its own content: projects/17_every_kind
+- a long run that ends after shorter ones: it comes at the top: projects/17_every_kind
+- a run stopped from the API page: "–" and "Stopped": projects/17_every_kind
+- a client that leaves during a stream: "Stopped"; during a function that goes on: a complete run: projects/17_every_kind
+
+## An open run (test_runs_open.py)
+
+What each tab says is compared with what the test sent and with what the app does.
+
+- a JSON body: Input is open first and holds it: projects/17_every_kind
+- values in the path and in the query, also a path that holds slashes: projects/17_every_kind
+- a form, a file, nothing at all: projects/17_every_kind
+- a WebSocket: the path is not shown as a body: projects/17_every_kind
+- a request refused with 422: what was sent, what was refused, no graph: projects/17_every_kind
+- JSON with 6.0 and a number of 20 digits: as sent: projects/17_every_kind
+- a text, HTML, a stream, a 500, an image: shown as answered, or described: projects/17_every_kind
+- bodies of 100,000 and 1,000,000 characters: whole, or it says that they are cut, and the page does not get wider: projects/17_every_kind
+- names and values with HTML, emoji, Arabic, 2,000 letters: as sent, never run: projects/17_every_kind
+- an error not handled, handled, sent as an answer, and 5 errors: message, line, where: projects/17_every_kind
+- 3 calls to each of 2 outside addresses: address, function, how many: projects/17_every_kind
+- the first run of several routes, then the same again: New says what is new, then nothing: projects/17_every_kind
+- a run without error nor outside call: these tabs have 0 and can not be clicked: projects/17_every_kind
+- a password and tokens sent, passed to functions and returned: hidden everywhere: projects/17_every_kind
+- 100 runs of the same moment: each opens on its own content: projects/17_every_kind
+
+## The graph of a run (test_runs_graph.py)
+
+- 11 routes run from the API page: the same cards, numbers, times, links and colours on the page Runs: projects/14_graph
+- 200 functions: all are there, none at the place of another: projects/14_graph
+- a run that was stopped: what did not finish says so: projects/14_graph
+- the wheel scrolls the page; with Ctrl or ⌘ it zooms: projects/14_graph
+- +, −, drag, the whole graph: projects/14_graph
+- a card: its panel with the code, the lines that ran, each call, the values: projects/14_graph
+- the panel says the time, the file and the lines, as on the API page: projects/14_graph
+- the three ways to close a panel: projects/14_graph
+- a click on a call in the code: that very call, and its card is marked: projects/14_graph
+- a loop, an error, an outside call in the panel: projects/14_graph
+- two open runs: each has its own graph: projects/14_graph
+
+## While the app lives (test_runs_live.py)
+
+- 10 new runs while a run is open with its panel on the second call: they come at the top, all the rest stays: projects/14_graph
+- new runs while the list is scrolled: the line that is read does not move: projects/14_graph
+- new runs while a filter and a route are chosen: only those that match: projects/14_graph
+- a new run while the list of the routes is open: it stays open: projects/14_graph
+- two pages: both follow, each with its own filter and open run: projects/14_graph
+- another page, then Runs again: the filter and the open run are still there: projects/14_graph
+- the app stops: the list and the open run stay; it comes back: the list goes on: projects/14_graph
+- a filter clicked while the app is stopped: no error in the console: projects/14_graph
+- a run whose route and functions were removed from the code: it opens, with what was returned and received: projects/18_changing_code
+
+## They fit (test_runs_fit.py)
+
+Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is there, no text over another, a cut text is whole under the pointer.
+
+- the list, its buttons, the list of the routes: projects/17_every_kind
+- two names of errors or addresses and "+1": they can be read: projects/17_every_kind
+- long values, an error, an outside call: projects/17_every_kind
+- the graph and the panel of a run: projects/17_every_kind
+- a comparison with both panels open, and after the window changed size: projects/17_every_kind
+
+# The page Compare (test_compare_pages.py)
+
+- picking a run, then Cancel and Escape: as before: projects/14_graph
+- the second run picked with a click on its line, or found with a filter: projects/14_graph
+- a failed run and a good one: each half has the head, the graph and the colours of its run: projects/14_graph
+- two runs of the same route: each keeps its own values: projects/14_graph
+- two runs with the same content: projects/14_graph
+- the same two runs the other way round: projects/14_graph
+- a panel in each half, a click on a call: the other half does not change: projects/14_graph
+- drag, wheel, +, −, whole graph in one half, then in the other: only this half moves: projects/14_graph
+- each other page, then Compare: the same comparison: projects/14_graph
+- × on the page Compare and from another page: the tab goes away, the page Runs: projects/14_graph
+- new runs while a run is picked, and while two are compared: nothing changes, and another page compares nothing: projects/14_graph
+- a refused run, without function, and a good one: projects/17_every_kind
+- a run that was open before a comparison: it is still open after it: projects/14_graph

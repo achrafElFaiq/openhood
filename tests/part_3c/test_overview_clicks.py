@@ -8,7 +8,7 @@ from apps import running_app
 from expected import check_duration
 from locators import ApiPage, MapPage, Overview, RunsPage, TopBar
 from looks import from_left_to_right
-from waiting import wait_for_runs
+from waiting import wait_for_runs, wait_until
 
 
 @pytest.fixture(scope="module")
@@ -32,9 +32,8 @@ def page(shop, open_page):
 
 
 def routes_and_statuses(runs_page):
-    """The status and the route of each run listed, from the newest."""
-    lines = [text.split("\n") for text in runs_page.runs.all_inner_texts()]
-    return [(f"{method} {path}", status) for _, method, path, _, status, *_ in lines]
+    """The route and the status of each run listed, from the newest."""
+    return [(f"{run['method']} {run['route']}", run["status"]) for run in runs_page.read()]
 
 
 def check_runs_page(page, filter, route, runs):
@@ -43,7 +42,7 @@ def check_runs_page(page, filter, route, runs):
     expect(runs_page.filter.first).to_contain_text(filter)
     expect(runs_page.picked_route).to_have_text(route)
     expect(runs_page.runs).to_have_count(len(runs))
-    assert routes_and_statuses(runs_page) == runs
+    wait_until(page, lambda: routes_and_statuses(runs_page), lambda listed: listed == runs, f"the runs {runs}")
 
 
 @pytest.mark.parametrize("method, path", [("GET", "/items/{item_id}"), ("POST", "/orders"), ("DELETE", "/orders")])

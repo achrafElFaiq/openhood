@@ -33,6 +33,7 @@ class Answer:
     sent: float  # the time on the clock of the client, before and after
     received: float
     seconds: float  # how long the client waited: the run can not be longer
+    text: str = ""
 
 
 class App:
@@ -43,6 +44,7 @@ class App:
         self.data_folder = str(Path(data_folder).resolve())
         self.settings = settings
         self.process = None
+        self.answers = []  # one for each request that was answered
 
     def start(self, **settings):
         self.settings.update(settings)
@@ -100,11 +102,14 @@ class App:
         self.process.stdout.close()
         self.process = None
 
-    def send(self, method, path):
+    def send(self, method, path, **content):
+        """`content` is what httpx takes: json, data, files, headers, content."""
         # A new connection each time: uvicorn closes the connection after an error nobody handled.
         sent, start = time.time(), time.monotonic()
-        answer = httpx.request(method, self.url + path, timeout=LIMIT, trust_env=False, verify=NO_HTTPS)
-        return Answer(answer.status_code, sent, time.time(), time.monotonic() - start)
+        answer = httpx.request(method, self.url + path, timeout=LIMIT, trust_env=False, verify=NO_HTTPS, **content)
+        answer = Answer(answer.status_code, sent, time.time(), time.monotonic() - start, answer.text)
+        self.answers.append(answer)
+        return answer
 
     def get(self, path, times=1):
         """Sends the same request several times, one after the other. Returns the last answer."""
@@ -116,6 +121,24 @@ class App:
         """Sends many requests, several at the same time. Returns the answers in the order of the paths."""
         with ThreadPoolExecutor(at_once) as pool:
             return list(pool.map(self.get, paths))
+
+    @contextmanager
+    def in_background(self, path):
+        """Sends a request, and waits for its answer at the end of the `with`."""
+        with ThreadPoolExecutor(1) as pool:
+            answer = pool.submit(self.get, path)
+            yield answer
+            answer.result()
+
+    def leave(self, path):
+        """A client that goes away before the end: once the first bytes came, or once the function holds."""
+        address = self.url.removeprefix("http://").split(":")
+        with socket.create_connection((address[0], int(address[1])), timeout=LIMIT) as client:
+            client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
+            if path.startswith("/wait"):
+                self.printed(f"(holding {path.rpartition('/')[2]}\n)")
+            else:
+                client.recv(1000)
 
 
 @contextmanager

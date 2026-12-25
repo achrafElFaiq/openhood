@@ -1,6 +1,8 @@
 """Colours and places of what is on the page, as the browser drew them."""
 import colorsys
 
+from waiting import wait_until
+
 COLOUR = """(element, property) => {
     const canvas = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
     canvas.fillStyle = getComputedStyle(element)[property];
@@ -19,16 +21,28 @@ def colour(element, property="color"):
     return next((name for name, (low, high) in HUES.items() if low <= degrees < high), f"{degrees:.0f} degrees")
 
 
+def is_grey(element, property="color"):
+    parts = element.evaluate(COLOUR, property)
+    return max(parts) - min(parts) < 25
+
+
 def is_dark(page):
     return sum(page.locator("body").evaluate(COLOUR, "backgroundColor")) < 3 * 128
 
 
+def read_all(elements, what):
+    """Reads something of each element. Again when the page replaced them by new ones between finding and reading them."""
+    read = f"elements => elements.every(element => element.isConnected) ? elements.map({what}) : null"
+    return wait_until(elements.page, lambda: elements.evaluate_all(read), lambda values: values is not None, "a page to read")
+
+
+def texts(elements):
+    return read_all(elements, "element => element.innerText")
+
+
 def boxes(elements):
-    """Where each element is, read in one step: the page can draw them again between two steps."""
-    return elements.evaluate_all(
-        "elements => elements.map(element => element.getBoundingClientRect())"
-        ".map(({x, y, width, height}) => ({x, y, width, height}))"
-    )
+    """Where each element is."""
+    return read_all(elements, "e => (({x, y, width, height}) => ({x, y, width, height}))(e.getBoundingClientRect())")
 
 
 def box(element):
@@ -73,8 +87,12 @@ VISIBLE_TEXTS = """() => {
         cut ||= right > innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth;
         const titled = parent.closest("[title]");
         const explained = titled !== null && titled.title.includes(text);
-        const lineHeight = Math.min(...[...range.getClientRects()].map(line => line.height));
-        found.push({text, left, right, top, bottom, lineHeight, cut, explained});
+        // The part that is seen of each line of this text.
+        const lines = [...range.getClientRects()].map(line => ({
+            left: Math.max(line.left, left), right: Math.min(line.right, right),
+            top: Math.max(line.top, top), bottom: Math.min(line.bottom, bottom), height: line.height,
+        })).filter(line => line.right - line.left > 3 && line.bottom - line.top > 3);
+        found.push({text, left, right, top, bottom, lines, cut, explained});
     }
     return found;
 }"""
@@ -86,14 +104,23 @@ def visible_texts(page):
 
 def texts_over_another(page):
     """Pairs of texts that cover each other. A quarter of a line is free: fonts have empty margins."""
-    texts = [text for text in visible_texts(page) if text["right"] - text["left"] > 3 and text["bottom"] - text["top"] > 3]
+    texts = [text for text in visible_texts(page) if text["lines"]]
     return [(a["text"][:60], b["text"][:60]) for i, a in enumerate(texts) for b in texts[i + 1:] if cover(a, b)]
 
 
 def cover(a, b):
+    """Two texts can share a line: what counts is the box of each of their lines."""
+    return min(shared(a, b)) > 0 and any(
+        shared(one, other)[0] > 3 and shared(one, other)[1] > min(one["height"], other["height"]) / 4
+        for one in a["lines"]
+        for other in b["lines"]
+    )
+
+
+def shared(a, b):
+    """How wide and how high the part is that two boxes share."""
     across = min(a["right"], b["right"]) - max(a["left"], b["left"])
-    down = min(a["bottom"], b["bottom"]) - max(a["top"], b["top"])
-    return across > 3 and down > min(a["lineHeight"], b["lineHeight"]) / 4
+    return across, min(a["bottom"], b["bottom"]) - max(a["top"], b["top"])
 
 
 def cut_texts(page):

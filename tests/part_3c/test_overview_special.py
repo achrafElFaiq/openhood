@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 from websockets.sync.client import connect
 
 from locators import ApiPage, MapPage, Overview, RunsPage, TopBar
-from looks import box, boxes, colour, texts_over_another
+from looks import box, boxes, colour, texts, texts_over_another
 from waiting import wait_for_runs
 
 BOLD_PATH = "/<b>bold</b>"
@@ -81,7 +81,7 @@ def test_a_route_removed_since_keeps_its_runs_but_not_its_line(start_app, open_p
     expect(overview.dots()).to_have_count(5)
     expect(overview.number("Routes run")).to_have_text("1 of 2")
     expect(overview.count("Routes")).to_have_text("2")
-    assert [line.split("\n")[1] for line in overview.routes().all_inner_texts()] == ["/kept", "/new"]
+    assert [line.split("\n")[1] for line in texts(overview.routes())] == ["/kept", "/new"]
 
 
 def test_the_same_path_with_two_methods_is_two_lines(start_app, open_page):
@@ -91,7 +91,7 @@ def test_the_same_path_with_two_methods_is_two_lines(start_app, open_page):
     app.send("POST", "/baskets")
     overview = Overview(open_page(app.dashboard))
     wait_for_runs(overview, 5)
-    lines = [line.split("\n")[:4] for line in overview.routes().all_inner_texts()[:2]]
+    lines = [line.split("\n")[:4] for line in texts(overview.routes())[:2]]
     assert lines == [["POST", "/baskets", "2", "2"], ["GET", "/baskets", "3", "0"]]
     expect(overview.number("Routes run")).to_have_text("2 of 5")
 
@@ -150,7 +150,7 @@ def test_a_key_returned_is_shown_as_written_in_new(start_app, open_page, route, 
     overview = Overview(page)
     wait_for_runs(overview, 1)
     expect(overview.news().filter(has_text="returns name text")).to_have_count(1)
-    lines = names(overview.news().all_inner_texts())
+    lines = names(texts(overview.news()))
     assert any(f"returns {key} number" in line for line in lines), f"no line of New has the key {key}: {lines}"
     assert page.evaluate("window.attacked") is None
 

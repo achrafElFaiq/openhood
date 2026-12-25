@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 from apps import running_app
 from expected import check_duration, seconds_shown
 from locators import ApiPage, Overview, TopBar
-from looks import colour
+from looks import colour, texts
 from waiting import wait_for_runs
 
 # Route, how many times it is called, and the status the client gets
@@ -76,7 +76,7 @@ def test_six_numbers(failures_page):
 
 def test_routes_are_sorted_by_failures_then_runs_then_never_run(failures_page):
     expect(failures_page.count("Routes")).to_have_text("12")
-    lines = [line.split("\n") for line in failures_page.routes().all_inner_texts()]
+    lines = [line.split("\n") for line in texts(failures_page.routes())]
     assert [line[:4] for line in lines[:7]] == [
         ["GET", "/status/{code}", "7", "7"],
         ["GET", "/forbidden", "4", "4"],
@@ -106,7 +106,7 @@ def test_a_route_never_run_has_only_the_api_button(failures_page):
 def test_errors_are_the_six_most_frequent_and_all_are_counted(failures_page):
     # 4 statuses with no error (503, 404) or with one (403, 500), 3 classes, and 500 on two routes
     expect(failures_page.count("Errors")).to_have_text("8")
-    lines = [line.split("\n") for line in failures_page.errors().all_inner_texts()]
+    lines = [line.split("\n") for line in texts(failures_page.errors())]
     assert [line[-1] for line in lines] == ["5", "4", "4", "3", "3", "2"]
     assert sorted(lines) == sorted(
         [
@@ -123,7 +123,7 @@ def test_errors_are_the_six_most_frequent_and_all_are_counted(failures_page):
 def test_external_lists_the_six_most_called_addresses_and_counts_all(calls_page, outside):
     expect(calls_page.number("External")).to_have_text("8")
     expect(calls_page.count("External")).to_have_text("8")
-    lines = [line.split("\n") for line in calls_page.external().all_inner_texts()]
+    lines = [line.split("\n") for line in texts(calls_page.external())]
     assert [(line[0], line[-1]) for line in lines] == [
         (f"localhost:{port}", calls) for port, calls in zip(outside, ["9", "7", "6", "5", "4", "3"])
     ]
@@ -183,14 +183,14 @@ def test_new_lists_what_the_code_did_for_the_first_time(start_app, open_page, ou
     wait_for_runs(overview, 2)
     line = overview.news().filter(has_text="load_stock()").filter(has_text=f"calls outside localhost:{outside[0]}")
     expect(line).to_have_count(1)
-    texts = overview.news().all_inner_texts()
-    assert len(texts) <= 8
-    from_the_stock = [text for text in texts if "stock" in text]
-    assert texts[: len(from_the_stock)] == from_the_stock, "the newest are not first"
+    news = texts(overview.news())
+    assert len(news) <= 8
+    from_the_stock = [text for text in news if "stock" in text]
+    assert news[: len(from_the_stock)] == from_the_stock, "the newest are not first"
 
     app.get("/items")  # nothing new
     wait_for_runs(overview, 3)
-    assert names(overview.news().all_inner_texts()) == names(texts)
+    assert names(texts(overview.news())) == names(news)
 
 
 def names(news):
@@ -255,6 +255,6 @@ def test_colours_of_methods_and_statuses(start_app, open_page, failures_page):
 
 
 def test_durations_are_written_as_in_the_spec(failures_page):
-    shown = [line.split("\n")[4] for line in failures_page.routes().all_inner_texts()[:7]]
+    shown = [line.split("\n")[4] for line in texts(failures_page.routes())[:7]]
     for text in shown:
         seconds_shown(text)  # fails when it is not written as a duration

@@ -87,6 +87,20 @@ def test_an_answer_of_a_megabyte_is_whole_or_says_that_it_is_cut(answers_page):
     assert whole or says_so, "the end is missing, and nothing says it"
 
 
+def test_only_an_answer_over_the_limit_says_how_much_is_shown(start_app, open_page):
+    app = start_app("17_every_kind")
+    page = open_page(app.dashboard)
+    open_api(page)
+    around = len(app.get("/big?size=0").text)
+    api = run_route(page, "/big", size=str(200_000 - around))
+    expect(api.answer_body).to_contain_text(" end")
+    expect(api.answer).not_to_contain_text("bytes")
+    api.field("size").fill(str(1_000_000 - around))
+    api.run.click()
+    expect(api.answer).to_contain_text("bytes")
+    assert re.search(r"200,000\D+1,000,000 bytes", api.answer.text_content())
+
+
 def test_a_big_json_leaves_the_page_usable(answers_page):
     expect(run_route(answers_page, "/big-json").answer).to_contain_text("yyyy")
     expect(run_route(answers_page, "/text").answer_body).to_contain_text("second line")
@@ -281,16 +295,33 @@ def test_the_app_stops_during_a_run_and_comes_back(graph_app, open_page, relay):
     page = open_page(relay.address)
     open_api(page)
     api = start_and_hold(page, graph_app, "lost")
+    names = ["GET /wait/{gate}", "wait()", "price()", "hold()"]
+    wait_for_graph(page, names)
     graph_app.stop(at_once=True)
     relay.cut()
     expect(api.answer).to_contain_text(re.compile("connection", re.IGNORECASE))
     expect(api.answer).to_contain_text("lost")
     expect(api.run).to_be_visible()
     expect(api.field("gate")).to_have_value("lost")
+    drawn = cards_by_name(wait_for_graph(page, names))
+    assert not any("running" in card["line"] for card in drawn.values())
+    assert "not finished" in drawn["hold()"]["line"] and "not finished" in drawn["wait()"]["line"]
     graph_app.start()
     relay.point_to(graph_app)
     run_route(page, "/simple")
     wait_for_graph(page, ["GET /simple", "simple()", "price()", "discount()"])
+
+
+@pytest.mark.app_stops
+def test_the_route_is_not_finished_when_the_app_stops_during_its_run(graph_app, open_page):
+    page = open_page(graph_app.dashboard)
+    open_api(page)
+    api = start_and_hold(page, graph_app, "lost")
+    names = ["GET /wait/{gate}", "wait()", "price()", "hold()"]
+    wait_for_graph(page, names)
+    graph_app.stop(at_once=True)
+    expect(api.run).to_be_visible()
+    assert "not finished" in cards_by_name(wait_for_graph(page, names))["GET /wait/{gate}"]["line"]
 
 
 def test_a_tab_clicked_while_the_page_loads_opens(graph_app, new_visitor):

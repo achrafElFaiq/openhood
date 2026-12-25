@@ -9,7 +9,7 @@ from apps import running_app
 from expected import check_duration, clock_times_between
 from locators import ApiPage, Graph, Panel, ValueBox
 from looks import box, colour
-from steps_api import open_api, run_route, source_of, wait_until_in_sight, wait_until_still
+from steps_api import open_api, point_at, run_route, source_of, wait_until_in_sight
 
 PROJECT = "14_graph"
 
@@ -37,19 +37,6 @@ def open_panel(page, path, card, title=None, status=200, **values):
     return panel
 
 
-def point_at(page, panel, line, name):
-    """Puts the pointer on a word of the code. The one that was there before is closed first."""
-    panel.title.hover()
-    expect(ValueBox(page).all).to_have_count(0)
-    word = panel.word(line, name)
-    word.scroll_into_view_if_needed()
-    wait_until_still(page)  # a box closes when the code scrolls
-    word.hover()
-    value_box = ValueBox(page)
-    expect(value_box.all).to_be_visible()
-    return value_box
-
-
 # The parts
 
 
@@ -57,6 +44,7 @@ def test_the_title_the_place_and_the_code(page):
     panel = open_panel(page, "/cart/{quantity}", "total()", "Cart.total()", quantity="4")
     first, code = source_of(PROJECT, "Cart.total")
     expect(panel.place).to_contain_text(f"app.py:{first}–{first + len(code) - 1}")
+    expect(panel.lines).to_have_count(len(code))
     assert panel.lines.all_text_contents() == code
     assert panel.first_line_number() == first
     expect(panel.fact("Function calls")).to_have_text("2")
@@ -121,6 +109,17 @@ def test_at_most_60_buttons_for_the_calls(page):
     expect(panel.value("Returned")).to_have_text("10")  # the tenth call gets 9
 
 
+def test_the_panel_says_how_many_calls_there_are_past_60(page):
+    panel = open_panel(page, "/many-calls", "one_step()", times="150")
+    expect(panel.call_buttons).to_have_count(60)
+    expect(panel.section("Execution")).to_contain_text("of 150")
+    run_route(page, "/twice")
+    wait_until_in_sight(page)
+    Graph(page).card("price()").click()
+    expect(panel.fact("Ran")).to_have_text("2 times")
+    expect(panel.section("Execution")).not_to_contain_text("of 2")
+
+
 def test_the_outside_calls_what_was_sent_and_what_came_back(page, outside):
     panel = open_panel(page, "/outside", "fetch()")
     address = f"localhost:{outside[0]}"
@@ -154,6 +153,7 @@ def test_each_pass_of_a_loop_has_a_button_and_the_last_is_shown(page):
     value_box = point_at(page, panel, 3, "square")  # square = number * number
     expect(value_box.passes).to_have_text(["1", "2", "3", "4", "5"])
     expect(value_box.chosen_pass).to_have_text("5")
+    expect(value_box.all).not_to_contain_text("first")
     expect(value_box.values).to_have_text("16")
     value_box.passes.nth(2).click()
     expect(value_box.values).to_have_text("4")
@@ -164,11 +164,10 @@ def test_each_pass_of_a_loop_has_a_button_and_the_last_is_shown(page):
 def test_at_most_20_buttons_for_the_passes(page):
     panel = open_panel(page, "/loop", "loop()", times="50")
     value_box = point_at(page, panel, 3, "square")
-    count = value_box.passes.count()
-    assert 1 < count <= 20
-    expect(value_box.chosen_pass).to_have_text(value_box.passes.last.inner_text())
-    chosen = int(value_box.chosen_pass.inner_text())
-    expect(value_box.values).to_have_text(str((chosen - 1) ** 2))
+    expect(value_box.passes).to_have_count(20)
+    expect(value_box.chosen_pass).to_have_text("20")
+    expect(value_box.values).to_have_text(str(19 * 19))
+    expect(value_box.all).to_contain_text("first 20 passes")
 
 
 def test_a_call_in_the_code_shows_what_it_received_and_returned(page):

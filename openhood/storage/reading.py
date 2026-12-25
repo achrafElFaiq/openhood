@@ -54,12 +54,18 @@ class Reading:
 
     @_at_one_moment
     def list(self, before: int = 0, after: int = 0, only: str = "", route: int = 0) -> dict:
+        """100 runs, the last ended first: the last ones, or those just before the run `before`, or those just after `after`.
+        `last`: the `after` to ask next, to miss none."""
         if not self._ready():
-            return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self._why(), "lost": self.lost}
+            return {"runs": [], "more": False, "last": 0, "total": 0, "routes": [], "file": str(self.file), "failed": self._why(), "lost": self.lost}
         where = ["r.id > :after", "(:before = 0 OR r.id < :before)", "(:route = 0 OR r.route_id = :route)"]
         where += {"new": ["EXISTS (SELECT 1 FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared)"],
                   "errors": ["(r.status >= 400 OR EXISTS (SELECT 1 FROM error e WHERE e.run_id = r.id))"],
                   "external": ["EXISTS (SELECT 1 FROM external_call x WHERE x.run_id = r.id)"]}.get(only, [])
+        found = [r["id"] for r in self._read(f"SELECT r.id FROM run r WHERE {' AND '.join(where)} ORDER BY r.id {'' if after else 'DESC'} LIMIT 101",
+                                             {"before": before, "after": after, "route": route})]
+        more, found = len(found) > 100, found[:100]
+        last = found[-1] if after and more else self._read("SELECT ifnull(max(id), 0) AS id FROM run")[0]["id"]
         runs = self._read(f"""SELECT r.id, r.source, t.method, t.path AS route, r.path, r.started_at, r.duration_us, r.status,
                               r.stopped, r.traced, r.output_type, r.output_size, r.input_label, r.output_label,
               substr(i.body, 1, 2000) AS input, substr(o.body, 1, 2000) AS output, (SELECT count(*) FROM call c
@@ -77,10 +83,10 @@ class Reading:
               FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared GROUP BY 1)) AS new
             FROM run r JOIN route t ON t.id = r.route_id LEFT JOIN payload i ON i.id = r.input_id
             LEFT JOIN payload o ON o.id = r.output_id
-            WHERE {' AND '.join(where)} ORDER BY r.id DESC LIMIT 100""", {"before": before, "after": after, "route": route})
+            WHERE r.id IN ({', '.join(map(str, found))}) ORDER BY r.id DESC""")
         for r in runs:
             r.update({k: json.loads(r[k]) for k in ("errors", "external", "new")})
-        return {"runs": runs, "total": self._read("SELECT count(*) AS n FROM run")[0]["n"], "file": str(self.file),
+        return {"runs": runs, "more": more, "last": last, "total": self._read("SELECT count(*) AS n FROM run")[0]["n"], "file": str(self.file),
                 "failed": self._why(), "lost": self.lost,
                 "routes": self._read("SELECT t.id, t.method, t.path, count(*) AS runs FROM route t JOIN run r ON r.route_id = t.id GROUP BY t.id ORDER BY t.path, t.method")}
 
@@ -92,6 +98,7 @@ class Reading:
                             WHERE r.id = ?""", (rid,))
         if not run:
             return None
+        run[0]["given"] = _parts(run[0]["input"])
         calls = self._read("""SELECT c.step, c.parent_step, c.order_no, v.function_id, fn.file, fn.qualname, fn.nth, v.is_current,
                               c.via_package, c.via_name, c.start_us, c.duration_us, c.items, i.body AS input, o.body AS output,
                               c.error_no, d.body AS detail
@@ -275,3 +282,12 @@ _ERRORS = """SELECT v.function_id AS f, e.exception, e.code, e.caught_step IS NO
 _PLACES = """SELECT v.function_id AS f, x.host, x.port, sum(x.times) AS count FROM external_call x {1}
                JOIN call c ON c.run_id = x.run_id AND c.step = x.step
                JOIN function_version v ON v.id = c.version_id {0} GROUP BY 1, 2, 3 ORDER BY 4 DESC"""
+
+
+def _parts(given: str | None) -> dict[str, str]:
+    """What a request held: {"path": ..., "query": ..., "body": ...}, each as text. Its numbers would change in the page: 6.0 is 6 there."""
+    held = json.loads(given) if given else {}
+    if not isinstance(held, dict):
+        return {"body": given}
+    return {name: held[name] if isinstance(held[name], str) else json.dumps(held[name], ensure_ascii=False)
+            for name in ("path", "query", "body") if name in held}
