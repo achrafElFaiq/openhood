@@ -67,19 +67,38 @@ body.mv #runs {
 #mapv .xrow[hidden] {
   display: none;
 }
-.card .erx {
+/* the tags over a card of the Map: they share its width */
+.card .tags {
   position: absolute;
-  right: 8%;
+  left: 6%;
+  right: 6%;
   bottom: calc(100% - 4px);
+  display: flex;
+  gap: 4px;
+}
+.card .tags > span {
+  position: static;
+  display: flex;
+  min-width: 0;
   height: 18px;
   padding: 0 7px;
   border-radius: 9px;
-  background: #ef4444;
-  color: #fff;
   font: 600 10.5px/18px var(--font);
-  max-width: 100px;
+}
+.card .tags b {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: inherit;
+}
+.card .tags i {
+  flex: none;
+  font-style: normal;
+}
+.card .tags .erx {
+  margin-left: auto;
+  background: #ef4444;
+  color: #fff;
 }
 .xw .card.pill:has(.erx) {
   overflow: visible;

@@ -274,6 +274,12 @@ function mapPanel(graph) {
     ${card("runs", "Last calls", null, runs)}</aside>`;
 }
 
+// the first name, and how many others: all of them under the pointer
+const tagOf = (kind, names) =>
+  names.length
+    ? `<span class="${kind}" title="${esc(names.join(", "))}"><b>${esc(names[0])}</b>${names.length > 1 ? `<i>&nbsp;+${names.length - 1}</i>` : ""}</span>`
+    : "";
+
 function renderMap() {
   const el = $("#mapv"),
     graph = mapGraph(),
@@ -290,7 +296,7 @@ function renderMap() {
     const f = node.fn,
       nets = [...new Set((f?.external || []).map(place))],
       errs = [...new Set((f?.errors || []).map(shortErr))];
-    return `<div class="card pill${mapPage.pick?.id === node.id ? " sel" : ""}" data-mid="${esc(node.id)}" title="${esc(`${node.full}()\n${node.file}`)}" data-t="${f ? `${f.runs.toLocaleString()} run${f.runs === 1 ? "" : "s"}` : ""}" ${at}>${nets.length ? `<span class="ext">${esc(nets[0])}${nets.length > 1 ? ` +${nets.length - 1}` : ""}</span>` : ""}${errs.length ? `<span class="erx" title="${esc(errs.join(", "))}">${esc(errs[0])}${errs.length > 1 ? ` +${errs.length - 1}` : ""}</span>` : ""}<span class="nm">${esc(node.name)}()</span></div>`;
+    return `<div class="card pill${mapPage.pick?.id === node.id ? " sel" : ""}" data-mid="${esc(node.id)}" title="${esc(`${node.full}()\n${node.file}`)}" data-t="${f ? `${f.runs.toLocaleString()} run${f.runs === 1 ? "" : "s"}` : ""}" ${at}><span class="tags">${tagOf("ext", nets)}${tagOf("erx", errs)}</span><span class="nm">${esc(node.name)}()</span></div>`;
   };
   const curve = (link) => {
     const from = graph.nodes.get(link.a),

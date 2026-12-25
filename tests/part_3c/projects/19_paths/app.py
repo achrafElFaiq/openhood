@@ -192,7 +192,11 @@ async def never():
     return {}
 
 
-# Six functions, one above the other, each with an error and an outside call
+# Six functions, one above the other, each with an error and an outside call. Two of the errors have a long name
+
+
+class AuthenticationRefusedByTheServer(ValueError):
+    pass
 
 
 @app.get("/tags")
@@ -212,7 +216,7 @@ def tagged_0(port):
 
 def tagged_1(port):
     httpx.get(f"http://localhost:{port}/stock", timeout=None, trust_env=False)
-    raise ValueError("after the call")
+    raise AuthenticationRefusedByTheServer("after the call")
 
 
 def tagged_2(port):
@@ -227,7 +231,7 @@ def tagged_3(port):
 
 def tagged_4(port):
     httpx.get(f"http://localhost:{port}/stock", timeout=None, trust_env=False)
-    raise ValueError("after the call")
+    raise AuthenticationRefusedByTheServer("after the call")
 
 
 def tagged_5(port):

@@ -109,8 +109,10 @@ def test_tags_of_errors_and_addresses_fit(paths, open_page, window):
     map_page = open_route_map(page, "/tags", names)
     check_texts(page)
     for number in range(6):
-        for tag in [map_page.error_tag(f"tagged_{number}()"), map_page.address_tag(f"tagged_{number}()")]:
+        address, error = map_page.address_tag(f"tagged_{number}()"), map_page.error_tag(f"tagged_{number}()")
+        for tag in [address, error]:
             assert is_across(page, tag) and box(tag)["width"] > 10
+        assert box(address)["x"] + box(address)["width"] <= box(error)["x"], "a tag over the other one"
 
 
 def test_strange_and_very_long_names(strange, open_page, window):

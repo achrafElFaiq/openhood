@@ -380,7 +380,7 @@ Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is
 
 - the routes, the map and its buttons: projects/19_paths
 - the panel with all its parts, unfolded: projects/19_paths
-- functions with a red and a yellow tag: projects/19_paths
+- functions with a red and a yellow tag, also with a long error name: side by side: projects/19_paths
 - names that are very long, in Arabic, with HTML: projects/21_strange_functions
 - a very long line of code in an error: it can be read to its end: projects/21_strange_functions
 - the window changes size: projects/19_paths

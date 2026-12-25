@@ -22,7 +22,8 @@ All the routes of the app, grouped as on the API page. Click one: its map. The p
 | Pink card | The route |
 | Card | A function, `load()`, and in how many runs of this route it ran: `12 runs`. Under the pointer: its full name and its file |
 | Red tag | An error class it raised at least once. `+2`: two more. Under the pointer: all of them |
-| Yellow tag | An outside address it called. `+1`: one more |
+| Yellow tag | An outside address it called. `+1`: one more. Under the pointer: all of them |
+| Both tags | Side by side, never one over the other. A long name ends with `…`; the `+2` stays in sight |
 | **library** box | Functions called through this library |
 | Arrow | A call. Back to the left, or to itself: recursion, or two functions calling each other |
 
