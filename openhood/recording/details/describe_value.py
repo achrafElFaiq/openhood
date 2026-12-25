@@ -110,13 +110,13 @@ class _Description:
         self._fields(place, list(islice(fields.items(), MAX_ITEMS)), around)
 
     def _fields(self, place: str, items: list, around: Around) -> None:
-        names = {_in_path(name) for name, _ in items}
+        names = {name_in_path(name) for name, _ in items}
         if place in self.names:                                  # several items of a list: a name that not all have is optional
             self.facts.update((f"{place}.{name}", ABSENT) for name in self.names[place] ^ names)
             names |= self.names[place]
         self.names[place] = names
         for name, held in items:
-            self.look_at(held, f"{place}.{_in_path(name)}", around)
+            self.look_at(held, f"{place}.{name_in_path(name)}", around)
 
 
 def _simple(value) -> str | None:
@@ -138,8 +138,9 @@ def _name(kind: type) -> str:
     return kind.__qualname__.replace("<locals>.", "")
 
 
-def _in_path(name) -> str:
-    return str(name).replace(".", "_")
+def name_in_path(name) -> str:
+    """The name of a field, without the characters that separate the parts of a path: `a.b` is `a%2Eb`. The page writes it back."""
+    return re.sub(r"[%.\[\]{}<>]", lambda found: f"%{ord(found[0]):02X}", str(name))
 
 
 def _names_are_data(keys: list) -> bool:

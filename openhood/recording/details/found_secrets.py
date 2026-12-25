@@ -7,6 +7,7 @@ import json
 import re
 from urllib.parse import parse_qsl
 
+from .describe_value import name_in_path
 from .hide_secrets import MASK, is_secret_name
 
 MAX_SECRETS = 200                                                # of one request
@@ -110,4 +111,4 @@ def _ways_to_write(text: str) -> set[str]:
     """As it is, inside JSON, inside the text of a Python value, and in the path of a field (describe_value.py)."""
     inside_both_quotes = repr(text + "'\"")[1:-4]
     return {text, json.dumps(text)[1:-1], json.dumps(text, ensure_ascii=False)[1:-1], repr(text)[1:-1], inside_both_quotes,
-            text.replace(".", "_")}
+            name_in_path(text)}
