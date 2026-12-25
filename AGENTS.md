@@ -31,8 +31,12 @@ Paths are in `openhood/`.
 | What the annotations say, for "New" | `storage/news.py`, `storage/declared.py` |
 | What the pages ask the database | `storage/reading.py` |
 | Dashboard addresses (`/api/...`) | `dashboard/server.py` |
-| The pages: Overview, API, Map, Runs, Compare | `dashboard/static/page.js`, one section per page |
-| Colours, sizes, layout | `dashboard/static/style.css` |
+| A page | `dashboard/static/js/`: `overview.js`, `routes.js` (API), `map.js`, `runs.js`, `compare.js` |
+| The form of a route, and the run it starts | `dashboard/static/js/send.js` |
+| What is inside a run, and the panel of a function | `dashboard/static/js/run_details.js`, `function_panel.js`, `value_box.js` |
+| The graphs | `dashboard/static/js/live_graph.js` (API), `saved_graph.js` (Runs, Compare), `layered.js` (Map) |
+| What several pages share: what is open, words, small pieces | `dashboard/static/js/state.js`, `words.js`, `html.js` |
+| Colours, sizes, layout | `dashboard/static/css/`, one file per page |
 | The app's name, routes and documentation | `read_app.py` |
 | Which route a request is for, what it receives and returns | `frameworks/served.py` |
 

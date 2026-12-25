@@ -29,6 +29,9 @@ tests = [                                                        # the oldest ve
     "uvicorn>=0.58.0",
     "websockets>=17.4",
 ]
+browser = [                                                      # opens the pages of the dashboard
+    "playwright>=1.62.0",
+]
 servers = [                                                      # the other servers the watcher is tested on
     "httptools>=0.9.0",
     "hypercorn>=0.18.0",
@@ -48,4 +51,4 @@ packages = ["openhood", "openhood.recording", "openhood.recording.details", "ope
 
 [tool.setuptools.package-data]
 "openhood.storage" = ["*.sql"]
-"openhood.dashboard" = ["static/*.html", "static/*.css", "static/*.js", "static/fonts/*.woff2", "static/fonts/OFL.txt"]
+"openhood.dashboard" = ["static/*.html", "static/*.css", "static/css/*.css", "static/js/*.js", "static/fonts/*.woff2", "static/fonts/OFL.txt"]

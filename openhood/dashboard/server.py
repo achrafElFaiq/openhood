@@ -15,7 +15,8 @@ from ..say import say
 
 STATIC = Path(__file__).parent / "static"
 PAGE = {"/": ("index.html", "text/html"), "/index.html": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
-        "/page.js": ("page.js", "text/javascript")}
+        **{f"/css/{file.name}": (f"css/{file.name}", "text/css") for file in (STATIC / "css").glob("*.css")},
+        **{f"/js/{file.name}": (f"js/{file.name}", "text/javascript") for file in (STATIC / "js").glob("*.js")}}
 NETWORK = ("0.0.0.0", "::", "")                                  # hosts that open the dashboard to other machines
 LOCAL = {"127.0.0.1", "localhost", "[::1]"}
 
