@@ -313,13 +313,15 @@ def test_the_app_stops_during_a_run_and_comes_back(graph_app, open_page, relay):
 
 
 @pytest.mark.app_stops
-def test_the_route_is_not_finished_when_the_app_stops_during_its_run(graph_app, open_page):
-    page = open_page(graph_app.dashboard)
+def test_the_route_is_not_finished_when_the_app_stops_during_its_run(graph_app, open_page, relay):
+    relay.point_to(graph_app)
+    page = open_page(relay.address)
     open_api(page)
     api = start_and_hold(page, graph_app, "lost")
     names = ["GET /wait/{gate}", "wait()", "price()", "hold()"]
     wait_for_graph(page, names)
     graph_app.stop(at_once=True)
+    relay.cut()
     expect(api.run).to_be_visible()
     assert "not finished" in cards_by_name(wait_for_graph(page, names))["GET /wait/{gate}"]["line"]
 

@@ -155,14 +155,16 @@ def test_the_app_stops_then_comes_back(app, open_page, relay):
 
 
 @pytest.mark.app_stops
-def test_clicks_while_the_app_is_stopped_break_nothing(app, open_page):
+def test_clicks_while_the_app_is_stopped_break_nothing(app, open_page, relay):
+    relay.point_to(app)
     app.get("/road/left")
     app.get("/same-name")
-    page = open_page(app.dashboard)
+    page = open_page(relay.address)
     wait_for_runs(Overview(page), 2)
     map_page = open_route_map(page, "/road/{word}", LEFT)
+    app.stop()
     with page.expect_event("requestfailed"):
-        app.stop()
+        relay.cut()
     for click in [
         lambda: map_page.graph.card("left()").click(),
         lambda: map_page.route("GET", "/same-name").click(),
