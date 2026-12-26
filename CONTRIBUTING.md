@@ -49,9 +49,10 @@ GitHub runs these on each pull request and every night:
 | Test that every request is caught | each request for a route is listed once and described correctly, and the app is not changed; also on hypercorn and uvloop | `requests.yml` |
 | Test that every function is recorded | every function that ran is in the graph of its request, under its caller; also on uvloop | `functions.yml` |
 | Test that every request is saved | every request that ended is kept as it was recorded: rushes, kills, full disk, damaged file, several workers | `saving.yml` |
+| Test the pages of the dashboard | each page shows what the app did, and every button does what it says, in three window sizes | `dashboard.yml` |
 | Dashboard pages in a browser | what the pages show for 14 projects | `pages.yml` |
 
-The first five run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green`, `Requests: all green`, `Functions: all green` and `Pages: 14 projects in a browser`.
+The first six run on Linux with Python 3.12 to 3.15, and with the oldest and the newest FastAPI. A merge requires `Projects: all green`, `Setup: all green`, `Requests: all green`, `Functions: all green`, `Saving: all green` and `Pages: 14 projects in a browser`.
 
 Two more run when what they test changes: `Read 88 projects on every FastAPI version` with `pyproject.toml`, and `Security of the workflows` with `.github/`.
 

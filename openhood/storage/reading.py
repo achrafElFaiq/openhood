@@ -54,12 +54,18 @@ class Reading:
 
     @_at_one_moment
     def list(self, before: int = 0, after: int = 0, only: str = "", route: int = 0) -> dict:
+        """100 runs, the last ended first: the last ones, or those just before the run `before`, or those just after `after`.
+        `last`: the `after` to ask next, to miss none."""
         if not self._ready():
-            return {"runs": [], "total": 0, "routes": [], "file": str(self.file), "failed": self._why(), "lost": self.lost}
+            return {"runs": [], "more": False, "last": 0, "total": 0, "routes": [], "file": str(self.file), "failed": self._why(), "lost": self.lost}
         where = ["r.id > :after", "(:before = 0 OR r.id < :before)", "(:route = 0 OR r.route_id = :route)"]
         where += {"new": ["EXISTS (SELECT 1 FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared)"],
                   "errors": ["(r.status >= 400 OR EXISTS (SELECT 1 FROM error e WHERE e.run_id = r.id))"],
                   "external": ["EXISTS (SELECT 1 FROM external_call x WHERE x.run_id = r.id)"]}.get(only, [])
+        found = [r["id"] for r in self._read(f"SELECT r.id FROM run r WHERE {' AND '.join(where)} ORDER BY r.id {'' if after else 'DESC'} LIMIT 101",
+                                             {"before": before, "after": after, "route": route})]
+        more, found = len(found) > 100, found[:100]
+        last = found[-1] if after and more else self._read("SELECT ifnull(max(id), 0) AS id FROM run")[0]["id"]
         runs = self._read(f"""SELECT r.id, r.source, t.method, t.path AS route, r.path, r.started_at, r.duration_us, r.status,
                               r.stopped, r.traced, r.output_type, r.output_size, r.input_label, r.output_label,
               substr(i.body, 1, 2000) AS input, substr(o.body, 1, 2000) AS output, (SELECT count(*) FROM call c
@@ -71,16 +77,16 @@ class Reading:
                  WHERE e.run_id = r.id) AS errors,
               (SELECT json_group_array(json_object('host', h, 'port', p, 'count', n)) FROM
               (SELECT x.host AS h, x.port AS p, sum(x.times) AS n FROM external_call x WHERE x.run_id = r.id GROUP BY 1, 2
-              ORDER BY 3 DESC)) AS external,
+              ORDER BY 3 DESC, min(x.step), min(x.line_offset))) AS external,
               (SELECT json_group_object(k, n) FROM (SELECT f.kind AS k,
               count(DISTINCT CASE WHEN f.kind IN ('input', 'output') THEN coalesce(f.function_id, -f.route_id) ELSE f.id END) AS n
               FROM fact f WHERE f.first_run_id = r.id AND NOT f.declared GROUP BY 1)) AS new
             FROM run r JOIN route t ON t.id = r.route_id LEFT JOIN payload i ON i.id = r.input_id
             LEFT JOIN payload o ON o.id = r.output_id
-            WHERE {' AND '.join(where)} ORDER BY r.id DESC LIMIT 100""", {"before": before, "after": after, "route": route})
+            WHERE r.id IN ({', '.join(map(str, found))}) ORDER BY r.id DESC""")
         for r in runs:
             r.update({k: json.loads(r[k]) for k in ("errors", "external", "new")})
-        return {"runs": runs, "total": self._read("SELECT count(*) AS n FROM run")[0]["n"], "file": str(self.file),
+        return {"runs": runs, "more": more, "last": last, "total": self._read("SELECT count(*) AS n FROM run")[0]["n"], "file": str(self.file),
                 "failed": self._why(), "lost": self.lost,
                 "routes": self._read("SELECT t.id, t.method, t.path, count(*) AS runs FROM route t JOIN run r ON r.route_id = t.id GROUP BY t.id ORDER BY t.path, t.method")}
 
@@ -92,6 +98,7 @@ class Reading:
                             WHERE r.id = ?""", (rid,))
         if not run:
             return None
+        run[0]["given"] = _parts(run[0]["input"])
         calls = self._read("""SELECT c.step, c.parent_step, c.order_no, v.function_id, fn.file, fn.qualname, fn.nth, v.is_current,
                               c.via_package, c.via_name, c.start_us, c.duration_us, c.items, i.body AS input, o.body AS output,
                               c.error_no, d.body AS detail
@@ -137,7 +144,7 @@ class Reading:
                            "last_failed_at": max((r["started_at"] for r in mine if bad(r)), default=None)})
         errors = self._read("""SELECT r.route_id, e.exception, e.code, count(*) AS n, max(r.started_at) AS last_at FROM error e
                               JOIN run r ON r.id = e.run_id
-                               WHERE e.caught_step IS NULL GROUP BY 1, 2, 3 ORDER BY n DESC""")
+                               WHERE e.caught_step IS NULL GROUP BY 1, 2, 3 ORDER BY n DESC, min(e.run_id), min(e.no)""")
         failing = []
         for t in routes:
             if t["failed"]:
@@ -160,7 +167,8 @@ class Reading:
               (SELECT json_group_array(json_object('id', t.id, 'method', t.method, 'path', t.path)) FROM
               (SELECT DISTINCT r2.route_id AS rid FROM external_call y JOIN run r2 ON r2.id = y.run_id
                  WHERE y.host = x.host AND y.port = x.port) JOIN route t ON t.id = rid) AS routes
-            FROM external_call x JOIN run r ON r.id = x.run_id GROUP BY x.host, x.port ORDER BY times DESC""")
+            FROM external_call x JOIN run r ON r.id = x.run_id GROUP BY x.host, x.port
+            ORDER BY times DESC, min(x.run_id), min(x.step), min(x.line_offset)""")
         for x in external:
             x["functions"], x["routes"] = json.loads(x["functions"]), json.loads(x["routes"])
         warn = {"dropped": [r["id"] for r in runs if r["dropped"]], "untraced": [r["id"] for r in runs if not r["traced"]]}
@@ -209,7 +217,7 @@ class Reading:
         """What all the runs proved, for one route or all: each function once, and who called it. Built from facts, so it outlives the runs."""
         if not self._ready():
             return {"routes": [], "functions": [], "calls": []}
-        n, mine = {"route": route}, "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))" if route else ""
+        n, mine = {"route": route}, _SEEN_ON_ROUTE if route else ""
         functions, now, calls = self._calls(mine, n)
         ids = {i for c in calls for i in (c["a"], c["b"]) if i}
         out = {r["id"]: {**r, "line": now[r["id"]][0], "runs": 0, "errors": [], "external": []} for r in functions if r["id"] in ids}
@@ -225,10 +233,13 @@ class Reading:
 
     @_at_one_moment
     def function(self, id: int, route: int = 0) -> dict | None:
-        found = self._read("SELECT id, file, qualname, (SELECT max(c.items) FROM call c JOIN function_version v ON v.id = c.version_id WHERE v.function_id = function.id) AS items FROM function WHERE id = ?", (id,))
+        """One function, from the runs of one route or of all."""
+        found = self._read("SELECT id, file, qualname, (SELECT max(c.items) FROM call c JOIN function_version v ON v.id = c.version_id JOIN run r ON r.id = c.run_id "
+                           "WHERE v.function_id = function.id AND (:route = 0 OR r.route_id = :route)) AS items FROM function WHERE id = :id", {"id": id, "route": route})
         if not found:
             return None
         n, on = {"id": id, "route": route}, "JOIN run r ON r.id = {}.run_id AND r.route_id = :route" if route else ""
+        mine = _SEEN_ON_ROUTE if route else ""
         recent = self._read("""SELECT c.run_id, c.step, t.method, t.path AS route, r.started_at + c.start_us AS at, c.duration_us,
                               i.body AS input, o.body AS output, e.exception, e.code, e.message FROM call c
                                JOIN function_version v ON v.id = c.version_id AND v.function_id = :id
@@ -250,28 +261,41 @@ class Reading:
                  "median_us": done[len(done) // 2] if done else None, "max_us": done[-1] if done else None,
                  "first_at": times[0]["at"] if times else None, "last_at": max(t["at"] for t in times) if times else None,
                  "last": [[t["run_id"], t["step"], t["us"], t["raised"]] for t in times[-60:]]}
-        made = {(c["a"], c["b"]) for c in self._calls()[2] if not c["old"]}      # as on the Map, for every route
-        facts = self._read("""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee, f.callee_id AS b
+        made = {(c["a"], c["b"]) for c in self._calls(mine, n)[2] if not c["old"]}      # as on the Map
+        facts = self._read(f"""SELECT f.kind, f.place, f.type, f.number, fn.file, fn.qualname, g.qualname AS callee, f.callee_id
                               FROM fact f JOIN function fn ON fn.id = f.function_id
-                                       LEFT JOIN function g ON g.id = f.callee_id WHERE f.function_id = ?
-                                       ORDER BY f.id""", (id,))
-        callers = self._read("""SELECT DISTINCT f.function_id AS a, fn.qualname, t.method, t.path AS route FROM fact f
+                                       LEFT JOIN function g ON g.id = f.callee_id WHERE f.function_id = :id {mine}
+                                       ORDER BY f.id""", n)
+        callers = self._read(f"""SELECT DISTINCT f.function_id AS id, fn.qualname, t.method, t.path AS route FROM fact f
                               LEFT JOIN function fn ON fn.id = f.function_id LEFT JOIN route t ON t.id = f.route_id
-                                         WHERE f.kind = 'call' AND f.callee_id = ? ORDER BY f.id""", (id,))
+                                         WHERE f.kind = 'call' AND f.callee_id = :id {mine} ORDER BY f.id""", n)
         return {**found[0], "recent": recent, "stats": stats,
-                "facts": [f for f in facts if (id, f.pop("b")) in made or f["kind"] != "call"],
-                "callers": [c for c in callers if (c.pop("a"), id) in made],
+                "facts": [f for f in facts if f["kind"] != "call" or (id, f["callee_id"]) in made],
+                "callers": [c for c in callers if (c["id"], id) in made],
                 "errors": self._read(_ERRORS.format(", e.statement, max(e.message) AS message, max(h.qualname) AS handler", "f, 2, 3, 4, e.statement", "AND v.function_id = :id", on.format("e")), n),
                 "external": self._read(_PLACES.format("AND v.function_id = :id", on.format("x")), n)}
 
 
-# what the calls of a function raised, and the addresses they called
+# a fact `f` that a run of the route showed: about the route, or about a function while serving it
+_SEEN_ON_ROUTE = "AND (f.route_id = :route OR EXISTS (SELECT 1 FROM route_fact x WHERE x.fact_id = f.id AND x.route_id = :route))"
+
+# what the calls of a function raised, and the addresses they called: the most frequent first, then the one that came first
 _ERRORS = """SELECT v.function_id AS f, e.exception, e.code, e.caught_step IS NOT NULL AS caught, max(e.escaped) AS escaped,
                count(*) AS n{0} FROM error e {3}
                JOIN call c ON c.run_id = e.run_id AND c.step = e.raised_step JOIN function_version v ON v.id = c.version_id {2}
                LEFT JOIN call k ON k.run_id = e.run_id AND k.step = e.caught_step
                LEFT JOIN function_version w ON w.id = k.version_id LEFT JOIN function h ON h.id = w.function_id
-             GROUP BY {1} ORDER BY n DESC"""
+             GROUP BY {1} ORDER BY n DESC, min(e.run_id), min(e.no)"""
 _PLACES = """SELECT v.function_id AS f, x.host, x.port, sum(x.times) AS count FROM external_call x {1}
                JOIN call c ON c.run_id = x.run_id AND c.step = x.step
-               JOIN function_version v ON v.id = c.version_id {0} GROUP BY 1, 2, 3 ORDER BY 4 DESC"""
+               JOIN function_version v ON v.id = c.version_id {0} GROUP BY 1, 2, 3
+             ORDER BY 4 DESC, min(x.run_id), min(x.step), min(x.line_offset)"""
+
+
+def _parts(given: str | None) -> dict[str, str]:
+    """What a request held: {"path": ..., "query": ..., "body": ...}, each as text. Its numbers would change in the page: 6.0 is 6 there."""
+    held = json.loads(given) if given else {}
+    if not isinstance(held, dict):
+        return {"body": given}
+    return {name: held[name] if isinstance(held[name], str) else json.dumps(held[name], ensure_ascii=False)
+            for name in ("path", "query", "body") if name in held}

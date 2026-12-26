@@ -190,4 +190,5 @@ def readable(sent: dict) -> dict:
     kind = next((value for name, value in sent["headers"] if name.lower() == "content-type"), "")
     if sent["body"] and not any(x in kind for x in ("json", "text", "xml", "javascript", "form", "yaml")):
         return {"body": f"<{sent['size']:,} bytes, {kind or 'no content type'}>"}
-    return {"body": sent["body"].decode("utf-8", "replace")}
+    kept = len(sent["body"])
+    return {"body": sent["body"].decode("utf-8", "replace"), **({"kept": kept} if kept < sent["size"] else {})}

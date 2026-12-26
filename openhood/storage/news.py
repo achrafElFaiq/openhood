@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from ..parse import parse
+from ..recording.details.describe_value import name_in_path
 from .declared import Declared, types_of
 from .source import functions_of, read
 
@@ -82,7 +83,7 @@ class News:
     def _said_by_route(self, db, about: dict, name: str, path: str, type: str, number: int) -> bool:
         says = self.code.declared.says
         if name == "query":
-            return path[1:] in about.get("query", ()) or not path
+            return not path or path[1:] in map(name_in_path, about.get("query", ()))
         handler = self._handler(about)
         if name == "body" and not about.get("input"):            # several values in one body: each is an argument
             return handler is not None and self._said_by_an_argument(db, handler, path, type)
