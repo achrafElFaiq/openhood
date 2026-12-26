@@ -3,10 +3,9 @@
 This page lists the arguments of `openhood(app)` and the environment variables that control OpenHood.
 
 ```python
+app = FastAPI()
 openhood(app, port=8770, host="127.0.0.1", root=None)
 ```
-
-Call it before the app starts. Later, it raises an error.
 
 | Option | Default | Use it to |
 |---|---|---|
