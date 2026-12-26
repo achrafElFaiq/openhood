@@ -91,14 +91,16 @@ def test_one_dot_for_each_run_with_its_time_its_duration_and_its_status(overview
 
 def test_a_longer_run_is_higher(start_app, open_page):
     app = start_app("02_pace")
-    for seconds in [0, 3, 0.2]:
-        app.get(f"/wait?seconds={seconds}")
+    first = app.get("/wait")
+    app.get("/wait?seconds=0.2")
     app.get("/fail")
     overview = Overview(open_page(app.dashboard))
+    wait_for_runs(overview, 3)
+    app.get(f"/wait?seconds={2 * first.age}")  # longer than the three others on any machine: they are all over
     wait_for_runs(overview, 4)
     expect(overview.dots()).to_have_count(4)
     heights = [-y for _, y in sorted(centers(overview.dots()))]
-    assert heights[1] == max(heights)
+    assert heights[3] == max(heights) and heights.count(heights[3]) == 1
     assert all_dots_in_plot(overview)
 
 
@@ -206,7 +208,7 @@ def test_the_period_stays_when_runs_come_and_follows_when_all_is_shown(start_app
     assert period(overview) == near
     overview.chart_button(ALL_RUNS).click()
     longer = wait_for_period(overview, lambda now: now[1] > whole[1], f"a period that ends after {whole}")
-    assert abs(longer[0] - whole[0]) <= 1  # the margin before the first run grows with the period
+    assert longer[0] <= whole[0]  # the first run is still there; the margin before it grows with the period
     app.get("/wait?seconds=2")
     app.get("/wait")
     wait_for_runs(overview, 12)
