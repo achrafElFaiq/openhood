@@ -9,7 +9,7 @@ Library code is skipped, which keeps the cost low.
 
 **Outside calls.** Network connections used during a request are noted with their address, and what was sent and received.
 
-**Saving.** Each finished request is written to a SQLite file by one background thread, so your request never waits for the disk.
+**Saving.** Finished requests wait in memory, and one background thread writes them together to a SQLite file. Your request never waits for the disk.
 
 **The dashboard.** A small server on its own port, in the same process. It reads that file and what is in memory.
 

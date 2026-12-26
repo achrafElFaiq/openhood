@@ -3,8 +3,11 @@
 This page lists the arguments of `openhood(app)` and the environment variables that control OpenHood.
 
 ```python
-openhood(app, port=8770, host="127.0.0.1", root=None)
+app = FastAPI()
+openhood(app)
 ```
+
+Nothing else is needed. These options are for special cases:
 
 | Option | Default | Use it to |
 |---|---|---|

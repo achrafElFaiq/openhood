@@ -17,6 +17,7 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 - Requests and answers of libraries written in C, such as `psycopg` talking to Postgres: the address is shown, not the content.
 - With `uvloop`: the address of each call, not its content.
 - Some connections opened by C libraries (gRPC, for example) can be missed.
+- A request whose address is changed by one middleware, then refused by another: it is not listed.
 - WebSocket routes cannot be run from the dashboard. Their runs appear when they close, without their messages.
 - A file the app loads again by itself, with `importlib.reload` for example: restart the app to update the Map. `uvicorn --reload` and `fastapi dev` restart it.
 - A file edited while the app runs, without a restart: the panel of a function shows the new code, next to the values of the code that ran.
@@ -33,6 +34,8 @@ This page lists what OpenHood keeps, what it cannot see, and what has not been t
 
 ## Not tested yet
 
-Linux, Windows, Python 3.13 and later, Firefox and Safari, HTTPS, reverse proxies and Docker.
+Windows, Firefox and Safari, HTTPS, reverse proxies and Docker.
+
+Each change is tested on Linux with Python 3.12 to 3.15, and the dashboard in Chromium.
 
 Every test and every bug found: [`docs/testing.md`](https://github.com/achrafElFaiq/openhood/blob/master/docs/testing.md).
