@@ -49,6 +49,33 @@ Not released yet.
 - Fixed: on a slow disk, runs were lost when the app stopped. The runs that wait are now written together.
 - Fixed: when the dashboard could not answer, it closed the connection. It now gives the reason.
 
+**Requests**
+
+- `openhood(app)` must be called before the app starts. Later, it raises an error.
+- Fixed: requests answered by a middleware added after `openhood(app)`, and `HEAD` requests, were missed.
+- Fixed: the route was wrong when one function serves two similar addresses.
+- The status shown is the one the client received.
+
+**Functions**
+
+- Fixed: functions were missing, or in the graph of another request, when threads or workers were shared between requests.
+- Fixed: an input that raises when it is read made the whole run disappear.
+- Fixed: some secrets were shown: after a line end, in a cookie, or as the key of a dictionary.
+
+**Saving**
+
+- Saving a run takes about half the time.
+- Fixed: runs were lost under many requests, and while the disk was full or the file locked. They now wait in memory.
+- Fixed: `?q=a&q=b` kept only `b`.
+
+**Dashboard**
+
+- Runs: one error and one address per row, then how many others.
+- Fixed: runs were missing from the list after more than 100 requests between two updates, and new runs moved what was being read.
+- Fixed: on the Map, a long error name covered the address of the same function, and the panel of a function used by two routes mixed both.
+- Fixed: `6.0` was shown as `6`, large numbers lost their last digits, and a long answer was cut without saying so.
+- The pages keep their content when the app stops, and catch up when it is back.
+
 ## 0.2.0
 
 First release on PyPI.

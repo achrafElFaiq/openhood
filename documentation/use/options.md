@@ -6,6 +6,8 @@ This page lists the arguments of `openhood(app)` and the environment variables t
 openhood(app, port=8770, host="127.0.0.1", root=None)
 ```
 
+Call it before the app starts. Later, it raises an error.
+
 | Option | Default | Use it to |
 |---|---|---|
 | `port` | `8770` | Serve the dashboard on another port. If the port is taken, a free one is used and printed. With `host="0.0.0.0"`, the dashboard does not start and the reason is printed: a container would not publish another port. |
