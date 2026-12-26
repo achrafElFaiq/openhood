@@ -342,6 +342,7 @@ Windows of 1024 x 768, 1440 x 900 and 2560 x 1440, light and dark: everything is
 ## The panel of a function (test_map_panel.py)
 
 - calls that failed and calls that did not: the four numbers: projects/19_paths
+- the four numbers have the same size and colour: projects/19_paths
 - three calls of known times: the median: projects/19_paths
 - minutes, hours and days go by without a request: `Last call` gets older: projects/19_paths
 - a short call, a long one, a failed one: the bars: projects/19_paths

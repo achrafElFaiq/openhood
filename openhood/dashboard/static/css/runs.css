@@ -246,7 +246,7 @@ body.cv #mapv {
   border-radius: 14px;
   border: 1px solid var(--line);
 }
-.mtile span {
+.mtile > span {
   font: 500 12px var(--font);
   color: var(--muted);
 }

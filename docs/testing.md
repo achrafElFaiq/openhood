@@ -458,7 +458,7 @@ The last line is slower: the runs are now saved during the rush, and no longer a
 
 ## Block 3c: the dashboard (2026-12-25)
 
-A subagent that had not seen the code wrote the tests from a description of each page (`tests/part_3c/spec/`): 497 tests, in a real browser. What they found, all fixed:
+A subagent that had not seen the code wrote the tests from a description of each page (`tests/part_3c/spec/`): 498 tests, in a real browser. What they found, all fixed:
 
 | Page | Bug | Example |
 |---|---|---|

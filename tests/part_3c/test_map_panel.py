@@ -46,6 +46,18 @@ def test_the_four_numbers(look):
     expect(panel.number("Last call")).to_have_text("just now")
 
 
+def test_the_four_numbers_are_written_alike(look):
+    panel = look(["/fail/ok"], *FAIL)
+    looks = [
+        panel.number(name).evaluate("""number => {
+            const {fontSize, fontWeight, color} = getComputedStyle(number.querySelector("*") || number);
+            return [fontSize, fontWeight, color];
+        }""")
+        for name in ["Calls", "Raised", "Median time", "Last call"]
+    ]
+    assert looks == [looks[0]] * 4
+
+
 def test_the_median_time(app, look):
     answers = [app.get(f"/slow?seconds={seconds}") for seconds in [0.4, 0.1, 0.2]]
     panel = look([], "/slow", ["slow()", "rest()"], "rest()")
