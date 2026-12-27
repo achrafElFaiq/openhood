@@ -2,6 +2,8 @@
 
 OpenHood is a development tool for FastAPI applications. It shows every request your app handles as a graph of the functions it ran, the values they passed and the outside calls they made. It helps you monitor and debug your API while it runs, and builds a map of your API automatically.
 
+<p align="center"><img src="https://raw.githubusercontent.com/achrafElFaiq/openhood/master/documentation/assets/demo.gif" alt="A request run from the dashboard, its execution graph, the error of a function, two runs compared, the overview and the map"></p>
+
 **Documentation:** https://achrafelfaiq.github.io/openhood/
 
 ## Getting started
