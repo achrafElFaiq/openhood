@@ -4,8 +4,6 @@ The changes in each version of OpenHood.
 
 ## 0.3.0
 
-Not released yet.
-
 - Requires FastAPI 0.143.5 or later. `pip` updates an older one when it installs OpenHood.
 - Removed: `OPENHOOD=0` and `OPENHOOD=1` in the environment. **If you use `OPENHOOD=0` on a server, OpenHood starts there after the upgrade**: call it from your own settings, `if settings.debug: openhood(app)`.
 - Removed: `openhood(app, enabled=False)`. Use `if ...: openhood(app)`.
@@ -58,6 +56,7 @@ Not released yet.
 
 **Functions**
 
+- A request that calls many functions takes longer to follow: about 37 ms for 1,000 calls, 30 ms with 0.2.0.
 - Fixed: functions were missing, or in the graph of another request, when threads or workers were shared between requests.
 - Fixed: an input that raises when it is read made the whole run disappear.
 - Fixed: some secrets were shown: after a line end, in a cookie, or as the key of a dictionary.

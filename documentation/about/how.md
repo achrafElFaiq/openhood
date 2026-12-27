@@ -15,13 +15,13 @@ Library code is skipped, which keeps the cost low.
 
 ## What it costs
 
-Measured on one machine, per request:
+Measured on one machine, per request, through uvicorn:
 
 | Request | Without | With |
 |---|---|---|
-| No function calls | 0.29 ms | 0.56 ms |
-| 100 calls | 0.37 ms | 2.8 ms |
-| 1,000 calls | 1.1 ms | 23 ms |
+| No function calls | 1 ms | 3 ms |
+| 100 calls | 1 ms | 5 ms |
+| 1,000 calls | 1.5 ms | 37 ms |
 | Waiting 50 ms on a database or API | 53 ms | 56 ms |
 
 Requests that mostly wait on databases and APIs, as most do, barely change. Requests that run heavy Python loops get much slower.
