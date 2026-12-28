@@ -1,0 +1,17 @@
+{
+  "title": "The app calls itself without the network or with it: each inner request is listed, and so is the one that caused it",
+  "steps": [
+    {"send": "GET /one/1", "route": "/one/{n}", "also": [["GET", "/inner/1", "/inner/{n}", 200]]},
+    {"send": "GET /five/2", "route": "/five/{n}", "also": [["GET", "/inner/20", "/inner/{n}", 200], ["GET", "/inner/21", "/inner/{n}", 200], ["GET", "/inner/22", "/inner/{n}", 200], ["GET", "/inner/23", "/inner/{n}", 200], ["GET", "/inner/24", "/inner/{n}", 200]]},
+    {"send": "GET /deep/3", "route": "/deep/{n}", "also": [["GET", "/deep/2", "/deep/{n}", 200], ["GET", "/deep/1", "/deep/{n}", 200], ["GET", "/deep/0", "/deep/{n}", 200]]},
+    {"send": "GET /unknown-inside/4", "route": "/unknown-inside/{n}"},
+    {"send": "GET /network/5", "route": "/network/{n}", "also": [["GET", "/inner/5", "/inner/{n}", 200]]},
+    {"send": "GET /network-sync/6", "route": "/network-sync/{n}", "also": [["GET", "/inner/6", "/inner/{n}", 200]]},
+    {"send": "GET /background/7", "route": "/background/{n}", "also": [["GET", "/inner/7", "/inner/{n}", 200]]},
+    {"send": "GET /forward/8", "route": "/forward/{n}", "also": [["GET", "/inner/8", "/inner/{n}", 200]]},
+    {"send": "GET /crash-inside/9", "route": "/crash-inside/{n}", "also": [["GET", "/crash/9", "/crash/{n}", 500]]},
+    {"send": "GET /from-middleware/10", "headers": {"x-ask": "10"}, "route": "/from-middleware/{n}", "also": [["GET", "/inner/10", "/inner/{n}", 200]]},
+    {"send": "GET /while-streaming/11", "route": "/while-streaming/{n}", "also": [["GET", "/inner/11", "/inner/{n}", 200]]},
+    {"send": "GET /task/12", "route": "/task/{n}", "also": [["GET", "/inner/12", "/inner/{n}", 200]]}
+  ]
+}

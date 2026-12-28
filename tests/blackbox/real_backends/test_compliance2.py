@@ -22,8 +22,8 @@ for rid, *_ in Qs:
 check("8 at once: requests to the LLM (the documentation warns that some can be missed)", want, hit, unspecified=True)
 # from the dashboard
 def dash(method, path, body):
-    rt = next(r for r in http(20313, "GET", "/api/routes")[1]["routes"] if r["full_path"] == path and r["method"] == method); h = [["content-type", "application/json"]] if body else []
-    i = http(20313, "POST", "/api/run", {"route": rt.get("id") or f"{method} {path}", "method": method, "path": path, "query": "", "headers": h, "body": base64.b64encode(json.dumps(body).encode() if body else b"").decode()})[1]["id"]; ev = []
+    rt = next(i for i, r in enumerate(http(20313, "GET", "/api/app")[1]["routes"]) if r["path"] == path and r["method"] == method); h = [["content-type", "application/json"]] if body else []
+    i = http(20313, "POST", "/api/run", {"route": f"route:{rt}", "method": method, "path": path, "query": "", "headers": h, "body": base64.b64encode(json.dumps(body).encode() if body else b"").decode()})[1]["id"]; ev = []
     for _ in range(300):
         x = http(20313, "GET", f"/api/run?id={i}&since={len(ev)}")[1]; ev += x["events"]
         if x["done"]: return ev

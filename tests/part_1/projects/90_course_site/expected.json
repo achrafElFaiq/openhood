@@ -1,0 +1,494 @@
+{
+  "title": "Course site with controllers in classes",
+  "category": "large",
+  "covers": [
+    "15 routes or more",
+    "openhood called inside a FastAPI subclass",
+    "routes read from marked methods, inherited and overridden",
+    "startup handler",
+    "lambda",
+    "one function on two paths, with a parameter that is in the path or in the query",
+    "annotations kept as text"
+  ],
+  "apps": [
+    {
+      "start": [
+        "courses.web.site:site"
+      ],
+      "name": "Courses",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "**Learn** here.",
+      "tags": [
+        {
+          "name": "Exams",
+          "description": "Every June."
+        }
+      ],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/lessons/{lesson_id}/answers",
+          "function": "answer",
+          "file": "courses/web/lessons.py",
+          "line": 41,
+          "summary": "Send the answers",
+          "description": "",
+          "tags": [
+            "Lessons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "lesson_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "student",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "choices",
+              "type": "list[int]",
+              "required": false,
+              "default": "[]",
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/lessons/count",
+          "function": "count",
+          "file": "courses/web/controllers.py",
+          "line": 25,
+          "summary": null,
+          "description": "How many there are.",
+          "tags": [
+            "Lessons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/lessons",
+          "function": "create",
+          "file": "courses/web/lessons.py",
+          "line": 33,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "Lessons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "lesson",
+              "type": "Lesson",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/exams/{lesson_id}/answers",
+          "function": "answer",
+          "file": "courses/web/lessons.py",
+          "line": 41,
+          "summary": "Send the answers",
+          "description": "",
+          "tags": [
+            "Exams"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "lesson_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "student",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "choices",
+              "type": "list[int]",
+              "required": false,
+              "default": "[]",
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/exams/count",
+          "function": "count",
+          "file": "courses/web/controllers.py",
+          "line": 25,
+          "summary": null,
+          "description": "How many there are.",
+          "tags": [
+            "Exams"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/exams",
+          "function": "create",
+          "file": "courses/web/lessons.py",
+          "line": 33,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "Exams"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "lesson",
+              "type": "Lesson",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/lessons",
+          "function": "index",
+          "file": "courses/web/lessons.py",
+          "line": 29,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "Lessons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "level",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "search",
+              "type": {
+                "any_of": [
+                  "str | None",
+                  "Optional[str]"
+                ]
+              },
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/exams",
+          "function": "index",
+          "file": "courses/web/lessons.py",
+          "line": 49,
+          "summary": null,
+          "description": "Exams of one year.",
+          "tags": [
+            "Exams"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "year",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/lessons/{lesson_id}/video",
+          "function": "video",
+          "file": "courses/web/lessons.py",
+          "line": 37,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "Lessons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "lesson_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "video",
+              "type": "UploadFile",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "subtitles",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/",
+          "function": "home",
+          "file": "courses/web/site.py",
+          "line": 17,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/news",
+          "function": "news",
+          "file": "courses/web/site.py",
+          "line": 24,
+          "summary": null,
+          "description": "Added when the site opens.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "since",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/old-news",
+          "function": "<lambda>",
+          "file": "courses/web/site.py",
+          "line": 22,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": true,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/contact",
+          "function": "contact",
+          "file": "courses/web/site.py",
+          "line": 32,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "message",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "copy",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/students/{student}",
+          "function": "person",
+          "file": "courses/web/site.py",
+          "line": 37,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "student",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "teacher",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/teachers/{teacher}",
+          "function": "person",
+          "file": "courses/web/site.py",
+          "line": 37,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "teacher",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "student",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/lessons/{lesson_id}/next",
+          "function": "next_lesson",
+          "file": "courses/web/site.py",
+          "line": 43,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "Lessons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "lesson_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

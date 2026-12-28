@@ -8,7 +8,7 @@ def once(a):
         for u in ("/reuse?q=one", "/reuse?q=two", "/reuse?q=three", "/two?q=x", "/two?q=x&plain=1", "/local", "/stream?q=MKs a b"): assert c.get(U + u).status_code == 200
         big = c.get(U + "/reuse?q=MKbig [long=30000]").text
         D = f"http://127.0.0.1:{e.dash}"; live = []            # the same call, started from the dashboard
-        rt = [r["full_path"] for r in c.get(D + "/api/routes").json()["routes"]].index("/reuse")
+        rt = [r["path"] for r in c.get(D + "/api/app").json()["routes"]].index("/reuse")
         j = c.post(D + "/api/run", json={"route": f"route:{rt}", "method": "GET", "path": "/reuse", "query": "q=MKbig+[long=30000]", "headers": [], "body": ""}).json()["id"]
         while True:
             x = c.get(D + f"/api/run?id={j}&since={len(live)}").json(); live += x["events"]

@@ -1,0 +1,12 @@
+{
+  "title": "Middlewares that change the path or the method: what was sent is said, with the route that was reached",
+  "steps": [
+    {"send": "GET /new/1", "route": "/new/{n}"},
+    {"send": "GET /old/2", "route": "/new/{n}"},
+    {"send": "GET /ancient/3", "route": "/new/{n}"},
+    {"send": "POST /new/4", "headers": {"X-HTTP-Method-Override": "DELETE"}, "route": "/new/{n}"},
+    {"send": "POST /ancient/5", "headers": {"X-HTTP-Method-Override": "DELETE"}, "route": "/new/{n}"},
+    {"send": "GET /older/6"},
+    {"send": "POST /new/7"}
+  ]
+}

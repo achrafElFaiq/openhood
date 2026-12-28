@@ -11,13 +11,13 @@ description: Change the OpenHood package - fix a bug, add, change or remove a fe
 
 1. Read `CONTRIBUTING.md` and the issue: `gh issue view NUMBER`.
 2. No issue? Write one with **Change**, **Why** and **Done when**, show it to the maintainer, and create it once they agree.
-3. Read the code concerned and everything that uses it. Search the whole repository for each name you will change, `dashboard/static/page.js` included.
+3. Read the code concerned and everything that uses it. Search the whole repository for each name you will change, `dashboard/static/js/` included.
 4. Say in a few lines what you will change, what could break, and what you are unsure of. If the issue is wrong or incomplete, say so before writing code.
 
 ## 2. Prepare
 
 1. Check that `git status` is clean. If it is not, ask: the changes may be the maintainer's.
-2. Create the branch from `master`: `git switch -c NUMBER-few-words`.
+2. Create the branch from the one of the version (the issue's milestone): `git switch -c NUMBER-few-words 0.3.0`.
 
 ## 3. Change
 
@@ -37,5 +37,5 @@ description: Change the OpenHood package - fix a bug, add, change or remove a fe
 ## 5. Hand over
 
 1. Show the maintainer what changed, what was checked and how, and what was not checked.
-2. Ask before pushing and opening the pull request. It starts with `Closes #NUMBER`.
+2. Ask before pushing and opening the pull request. It goes into the branch of the version, and starts with `Closes #NUMBER`.
 3. Leave the merge and the release to the maintainer.

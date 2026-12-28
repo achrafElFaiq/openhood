@@ -1,0 +1,711 @@
+{
+  "title": "Clinic platform",
+  "category": "large",
+  "covers": [
+    "15 routes or more",
+    "routes made by a shared function",
+    "tags declared in another order than the routes",
+    "nested routers",
+    "mounted operations app",
+    "query model, generic response, files, WebSocket, wraps",
+    "line in the middle"
+  ],
+  "apps": [
+    {
+      "start": [
+        "clinic.main:app"
+      ],
+      "name": "Clinic",
+      "version": "3.2.0",
+      "summary": "Patients and visits",
+      "description": "",
+      "tags": [
+        {
+          "name": "visits",
+          "description": "Planned and past."
+        },
+        {
+          "name": "patients",
+          "description": "People."
+        }
+      ],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/api/patients/search",
+          "function": "search",
+          "file": "clinic/patients.py",
+          "line": 18,
+          "summary": null,
+          "description": "Search patients.\n\nNames are compared without accents.",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "born_after",
+              "type": "date | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/api/patients",
+          "function": "list_all",
+          "file": "clinic/core.py",
+          "line": 51,
+          "summary": "List patients",
+          "description": "",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "cursor",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "limit",
+              "type": "int",
+              "required": false,
+              "default": "25",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/api/patients/{item_id}",
+          "function": "get_one",
+          "file": "clinic/core.py",
+          "line": 55,
+          "summary": "One patient",
+          "description": "",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/patients",
+          "function": "create_patient",
+          "file": "clinic/patients.py",
+          "line": 29,
+          "summary": null,
+          "description": "Register a new patient.",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "patient",
+              "type": "Patient",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/patients/{item_id}",
+          "function": "change_patient",
+          "file": "clinic/patients.py",
+          "line": 36,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "patient",
+              "type": "dict",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "body",
+              "name": "reason",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/patients/{item_id}",
+          "function": "forget",
+          "file": "clinic/patients.py",
+          "line": 42,
+          "summary": null,
+          "description": "Use the archive instead.",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": true,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/patients/{item_id}/documents",
+          "function": "add_document",
+          "file": "clinic/patients.py",
+          "line": 47,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "patients"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "document",
+              "type": "UploadFile",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "body",
+              "name": "kind",
+              "type": "str",
+              "required": false,
+              "default": "'scan'",
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/api/visits/today",
+          "function": "today",
+          "file": "clinic/visits.py",
+          "line": 23,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "visits",
+            "agenda"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "doctor",
+              "type": "list[int] | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/api/visits",
+          "function": "list_all",
+          "file": "clinic/core.py",
+          "line": 51,
+          "summary": "List visits",
+          "description": "",
+          "tags": [
+            "visits"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "cursor",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "limit",
+              "type": "int",
+              "required": false,
+              "default": "25",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/api/visits/{item_id}",
+          "function": "get_one",
+          "file": "clinic/core.py",
+          "line": 55,
+          "summary": "One visit",
+          "description": "",
+          "tags": [
+            "visits"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/visits",
+          "function": "plan",
+          "file": "clinic/visits.py",
+          "line": 31,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "visits"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "visit",
+              "type": "Visit",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "query",
+              "name": "notify",
+              "type": "bool",
+              "required": false,
+              "default": "True",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/api/visits/{item_id}/notes",
+          "function": "notes",
+          "file": "clinic/visits.py",
+          "line": 36,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "visits",
+            "notes"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/api/visits/{item_id}/notes",
+          "function": "add_note",
+          "file": "clinic/visits.py",
+          "line": 41,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "visits",
+            "notes"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "header",
+              "name": "x-clinic",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "item_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "note",
+              "type": "Note",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "WEBSOCKET",
+          "path": "/api/visits/live",
+          "function": "live",
+          "file": "clinic/visits.py",
+          "line": 46,
+          "summary": null,
+          "description": "Arrivals in the waiting room.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "room",
+              "type": "str",
+              "required": false,
+              "default": "'all'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/ops/ready",
+          "function": "ready",
+          "file": "clinic/ops.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/ops/cache/{name}/clear",
+          "function": "clear",
+          "file": "clinic/ops.py",
+          "line": 11,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "name",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "force",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/version",
+          "function": "version",
+          "file": "clinic/main.py",
+          "line": 32,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/",
+          "function": "index",
+          "file": "clinic/main.py",
+          "line": 37,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

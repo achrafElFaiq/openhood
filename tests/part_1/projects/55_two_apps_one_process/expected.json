@@ -1,0 +1,107 @@
+{
+  "title": "Radio with a public and a studio app in one process",
+  "category": "setup",
+  "covers": [
+    "two apps with their own call in one process",
+    "same path in both",
+    "two ports"
+  ],
+  "apps": [
+    {
+      "start": {
+        "python": "run.py"
+      },
+      "name": "Radio",
+      "version": "3",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/now",
+          "function": "now_playing",
+          "file": "radio/public.py",
+          "line": 8,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/status",
+          "function": "status",
+          "file": "radio/public.py",
+          "line": 13,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    },
+    {
+      "start": {
+        "python": "run.py"
+      },
+      "port": "SECOND_PORT",
+      "name": "Radio studio",
+      "version": "4",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/status",
+          "function": "status",
+          "file": "radio/internal.py",
+          "line": 8,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "studio",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/skip",
+          "function": "skip",
+          "file": "radio/internal.py",
+          "line": 13,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

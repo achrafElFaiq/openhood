@@ -1,0 +1,10 @@
+{
+  "title": "Hundreds of routes added while the app runs, at once and one by one",
+  "steps": [
+    {"send": "POST /add/1/300", "route": "/add/{first}/{last}"},
+    {"repeat": [1, 300], "steps": [{"send": "GET /route-$n/$n", "route": "/route-$n/{n}"}]},
+    {"repeat": [301, 360], "steps": [{"send": "GET /route-$n/$n"}, {"send": "POST /add/$n/$n", "route": "/add/{first}/{last}"}, {"send": "GET /route-$n/$n", "route": "/route-$n/{n}"}]},
+    {"send": "GET /route-1/1", "route": "/route-1/{n}"},
+    {"send": "GET /route-361/1"}
+  ]
+}

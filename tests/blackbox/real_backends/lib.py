@@ -47,7 +47,7 @@ def pg_start(port, d):
 def app(name, mode, port, d, env, oh=None, tag=None):
     tag = tag or mode; must_be_free(port, oh)
     e = {**BASE, **env, "PYTHONPATH": os.path.join(HERE, "ohpath"), "OH_PORT": str(oh or 0), "OPENHOOD_DATA": os.path.join(d, "oh_data"), "TRUTH": os.path.join(d, "truth.jsonl")}
-    if mode != "openhood": e["OPENHOOD"] = "0"
+    if mode != "openhood": e["PYTEST_VERSION"] = "0"
     p = subprocess.Popen(["/usr/bin/sandbox-exec", "-p", SB, PY[name], "-B", os.path.join(HERE, "launch.py"), name, mode, str(port)], env=e, stdout=open(os.path.join(d, tag + ".log"), "w"), stderr=subprocess.STDOUT)
     procs.append(p); wait_port(port, p, 90); return p
 def http(port, method, path, body=None, headers=None, timeout=60, raw=False):

@@ -1,0 +1,343 @@
+{
+  "title": "City with every kind of mounted app",
+  "category": "routes",
+  "covers": [
+    "FastAPI in FastAPI in FastAPI",
+    "same app mounted three times",
+    "mount with a parameter in its path",
+    "mount on a router: the prefix of the include counts, the one of the router does not",
+    "Starlette app: function, class, object, nested Mount, WebSocket class",
+    "static files, frontend and raw ASGI app left out",
+    "docs of the mounted apps left out"
+  ],
+  "apps": [
+    {
+      "start": [
+        "city.main:app"
+      ],
+      "name": "City",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/",
+          "function": "home",
+          "file": "city/main.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/garden/{tree_id}",
+          "function": "tree",
+          "file": "city/trees.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tree_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v2/garden/{tree_id}",
+          "function": "tree",
+          "file": "city/trees.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tree_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/parks/trees/{tree_id}",
+          "function": "tree",
+          "file": "city/trees.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tree_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/parks/{park}",
+          "function": "park",
+          "file": "city/parks.py",
+          "line": 13,
+          "summary": "One park",
+          "description": "",
+          "tags": [
+            "parks"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "park",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "x-key",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "detail",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/districts/{district}/parks/trees/{tree_id}",
+          "function": "tree",
+          "file": "city/trees.py",
+          "line": 6,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "tree_id",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/districts/{district}/parks/{park}",
+          "function": "park",
+          "file": "city/parks.py",
+          "line": 13,
+          "summary": "One park",
+          "description": "",
+          "tags": [
+            "parks"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "park",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "x-key",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "detail",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/transport/lines/{line}/buses",
+          "function": "buses",
+          "file": "city/old.py",
+          "line": 7,
+          "summary": null,
+          "description": "The buses of a line.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "POST",
+          "path": "/transport/stops/{stop:int}",
+          "function": "stop",
+          "file": "city/old.py",
+          "line": 12,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "DELETE",
+          "path": "/transport/stops/{stop:int}",
+          "function": "stop",
+          "file": "city/old.py",
+          "line": 12,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "GET",
+          "path": "/transport/tickets",
+          "function": "Tickets",
+          "file": "city/old.py",
+          "line": 16,
+          "summary": null,
+          "description": "Buy and list tickets.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "POST",
+          "path": "/transport/tickets",
+          "function": "Tickets",
+          "file": "city/old.py",
+          "line": 16,
+          "summary": null,
+          "description": "Buy and list tickets.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "ANY",
+          "path": "/transport/map",
+          "function": "__call__",
+          "file": "city/old.py",
+          "line": 31,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "WEBSOCKET",
+          "path": "/transport/positions",
+          "function": "Positions",
+          "file": "city/old.py",
+          "line": 26,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        },
+        {
+          "method": "GET",
+          "path": "/transport/deep/er/stop",
+          "function": "stop",
+          "file": "city/old.py",
+          "line": 12,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": false
+        }
+      ]
+    }
+  ]
+}

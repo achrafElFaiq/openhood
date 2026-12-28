@@ -7,7 +7,7 @@ const pan=()=>page.evaluate(()=>{const p=document.querySelector('#mapv .mpanel')
 const fn=n=>page.locator('#mapv .xw .card').filter({has:page.locator('.nm',{hasText:new RegExp('^'+n+'\\(\\)$')})});
 await L.tab(page,'Map');
 const sel=await page.evaluate(()=>{const rs=[...document.querySelectorAll('#mapv .mside .rr')];const i=rs.findIndex(r=>getComputedStyle(r).backgroundColor!=='rgba(0, 0, 0, 0)');return [i,rs[i]?.innerText.replace(/\s+/g,' '),rs[0].innerText.replace(/\s+/g,' ')]});
-C('first open: the first route (of the list) that has runs','POST /orders',sel[1],/POST \/orders /.test(sel[1]+' '));
+C('first open: the first route (of the list) that has runs','GET /orders/{order_id}',sel[1],/GET \/orders\/\{order_id\} /.test(sel[1]+' '));
 await pick('/variant');let c=await cards();C('2 runs of /variant added together','route, variant 2 runs, cheap_path, costly_path, costly_step 1 run',c,c.length===5&&c.some(x=>x.startsWith('variant()|2 runs'))&&['cheap_path','costly_path','costly_step'].every(n=>c.some(x=>x.startsWith(n+'()|1 run'))));
 await pick('/handled');c=await cards();C('Error tag','risky() with ValueError',c,c.some(x=>/^risky.*ValueError/.test(x)));
 await pick('/orders');c=await cards();C('External tag: the address','check_stock with localhost:'+(+E.SHOP+9),c,c.some(x=>x.startsWith('check_stock')&&x.includes('localhost:'+(+E.SHOP+9))));

@@ -1,0 +1,30 @@
+{
+  "title": "Every kind of answer: empty, file, part of a file, big, streamed, crashed in the middle, written by hand",
+  "steps": [
+    {"send": "GET /json/1", "route": "/json/{n}"},
+    {"send": "GET /nothing/2", "route": "/nothing/{n}"},
+    {"send": "GET /same/3", "route": "/same/{n}"},
+    {"send": "GET /page/4", "route": "/page/{n}"},
+    {"send": "GET /moved/5", "route": "/moved/{n}"},
+    {"send": "GET /code/201", "route": "/code/{status}"},
+    {"send": "GET /code/404", "route": "/code/{status}"},
+    {"send": "GET /code/405", "route": "/code/{status}"},
+    {"send": "GET /code/307", "route": "/code/{status}"},
+    {"send": "GET /code/503", "route": "/code/{status}"},
+    {"send": "GET /file/6", "route": "/file/{n}"},
+    {"send": "HEAD /file/7", "route": "/file/{n}"},
+    {"send": "GET /file/8", "headers": {"Range": "bytes=2-4"}, "route": "/file/{n}"},
+    {"send": "GET /file/9", "headers": {"Range": "bytes=900-"}, "route": "/file/{n}"},
+    {"send": "GET /big/10", "route": "/big/{n}"},
+    {"send": "GET /cookies/11", "route": "/cookies/{n}"},
+    {"send": "GET /after/12", "route": "/after/{n}"},
+    {"send": "GET /after-crash/13", "route": "/after-crash/{n}"},
+    {"send": "GET /words/14", "route": "/words/{n}"},
+    {"send": "GET /words-crash/15", "route": "/words-crash/{n}"},
+    {"send": "GET /own/16", "route": "/own/{n}"},
+    {"send": "GET /wrong-type/17", "route": "/wrong-type/{n}"},
+    {"start": "gate", "send": "GET /gate/18", "route": "/gate/{n}"},
+    {"send": "GET /open/18", "route": "/open/{n}"},
+    {"finish": "gate"}
+  ]
+}

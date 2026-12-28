@@ -1,0 +1,12 @@
+{
+  "title": "The served app is not watched, one of its parts is: only the requests of this part are listed",
+  "marker": {"send": "GET /part/last/request", "route": "/last/request"},
+  "dashboard": "after the first request at the latest",
+  "steps": [
+    {"send": "GET /part/books/1", "route": "/books/{n}"},
+    {"send": "GET /books/2"},
+    {"send": "GET /part/unknown/3"},
+    {"send": "GET /other/books/4"},
+    {"send": "POST /part/books/5"}
+  ]
+}

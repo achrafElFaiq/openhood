@@ -13,7 +13,7 @@ async def blobs(port, n):
     await asyncio.gather(*[w() for _ in range(4)])
 rows = []
 for kind in ("5000 calls", "1 MB body"):
-    for m, p in (("base", 20642), ("nosave", 20643), ("on", 20644)):
+    for m, p in (("base", 20642), ("on", 20644)):
         s = Server(m, p, f"t9_{m}"); peak = [0]; stop = threading.Event(); pr = psutil.Process(s.p.pid)
         def watch():
             while not stop.wait(0.02): peak[0] = max(peak[0], pr.memory_info().rss / 1048576)

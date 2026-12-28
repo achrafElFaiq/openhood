@@ -1,0 +1,606 @@
+{
+  "title": "Chat backend with agents",
+  "category": "large",
+  "covers": [
+    "15 routes or more",
+    "handlers inherited from an abstract class",
+    "features on and off",
+    "model names from the environment",
+    "streaming, WebSocket, files, unions, recursive models",
+    "src layout"
+  ],
+  "env": {
+    "ASSISTANT_MODELS": "tiny,huge"
+  },
+  "apps": [
+    {
+      "start": [
+        "--app-dir",
+        "src",
+        "assistant.app:app"
+      ],
+      "name": "Assistant",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [
+        {
+          "name": "agents"
+        },
+        {
+          "name": "chat",
+          "description": "Talk."
+        }
+      ],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/v1/chat",
+          "function": "stream_chat",
+          "file": "src/assistant/api.py",
+          "line": 21,
+          "summary": null,
+          "description": "Answer word by word.",
+          "tags": [
+            "chat"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "body",
+              "type": "ChatRequest",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/chat/sync",
+          "function": "answer",
+          "file": "src/assistant/api.py",
+          "line": 32,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "chat"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "body",
+              "type": "ChatRequest",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "temperature",
+              "type": "float",
+              "required": false,
+              "default": "0.7",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "WEBSOCKET",
+          "path": "/v1/chat/live",
+          "function": "live",
+          "file": "src/assistant/api.py",
+          "line": 37,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "model",
+              "type": "str",
+              "required": false,
+              "default": "'tiny'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v1/threads",
+          "function": "list_threads",
+          "file": "src/assistant/api.py",
+          "line": 42,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "threads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "archived",
+              "type": "bool | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/threads",
+          "function": "create_thread",
+          "file": "src/assistant/api.py",
+          "line": 47,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "threads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "thread",
+              "type": "Thread | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v1/threads/{thread_id}",
+          "function": "read_thread",
+          "file": "src/assistant/api.py",
+          "line": 52,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "threads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "thread_id",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/v1/threads/{thread_id}",
+          "function": "delete_thread",
+          "file": "src/assistant/api.py",
+          "line": 57,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "threads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "thread_id",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/threads/{thread_id}/tools/{call_id}",
+          "function": "tool_result",
+          "file": "src/assistant/api.py",
+          "line": 61,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "threads"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "thread_id",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "call_id",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "results",
+              "type": "list[ToolResult]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "cookie",
+              "name": "sid",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "authorization",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/agents/research/run",
+          "function": "run",
+          "file": "src/assistant/agents/research.py",
+          "line": 8,
+          "summary": null,
+          "description": "Search, then write.",
+          "tags": [
+            "agents"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "request",
+              "type": "ChatRequest",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "query",
+              "name": "depth",
+              "type": "int",
+              "required": false,
+              "default": "2",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/agents/code/run",
+          "function": "run",
+          "file": "src/assistant/agents/research.py",
+          "line": 16,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "agents"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "request",
+              "type": "ChatRequest",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v1/agents/research/card",
+          "function": "card",
+          "file": "src/assistant/agents/base.py",
+          "line": 17,
+          "summary": null,
+          "description": "What the agent can do.",
+          "tags": [
+            "agents"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v1/agents/code/card",
+          "function": "card",
+          "file": "src/assistant/agents/base.py",
+          "line": 17,
+          "summary": null,
+          "description": "What the agent can do.",
+          "tags": [
+            "agents"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/voice",
+          "function": "transcribe",
+          "file": "src/assistant/api.py",
+          "line": 66,
+          "summary": null,
+          "description": "Voice to text.",
+          "tags": [
+            "voice"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "audio",
+              "type": "UploadFile",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            },
+            {
+              "in": "query",
+              "name": "language",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/v1/files",
+          "function": "index_files",
+          "file": "src/assistant/api.py",
+          "line": 75,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "files"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": {
+            "x-max-size": "10MB"
+          },
+          "parameters": [
+            {
+              "in": "body",
+              "name": "files",
+              "type": "list[UploadFile]",
+              "required": true,
+              "default": null,
+              "media_type": "multipart/form-data"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v1/models/tiny",
+          "function": "model_card",
+          "file": "src/assistant/app.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "models"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "name",
+              "type": "str",
+              "required": false,
+              "default": "'tiny'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/v1/models/huge",
+          "function": "model_card",
+          "file": "src/assistant/app.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "models"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "name",
+              "type": "str",
+              "required": false,
+              "default": "'huge'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

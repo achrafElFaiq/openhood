@@ -1,0 +1,46 @@
+{
+  "title": "Tides whose own document function fails",
+  "category": "problems",
+  "covers": [
+    "custom app.openapi that raises"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "Tides",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": "exported_openapi.yaml",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/tides/{port}",
+          "function": "tides",
+          "file": "main.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "port",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

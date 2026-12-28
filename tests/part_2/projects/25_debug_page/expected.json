@@ -1,0 +1,8 @@
+{
+  "title": "debug=True: the page of a crash may only gain the layers of OpenHood",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /crash/2", "route": "/crash/{n}", "crash_page": ["in crash", "raise RuntimeError(\"crash\")", "RuntimeError: crash"]},
+    {"send": "GET /crash/3", "headers": {"Accept": "text/html"}, "route": "/crash/{n}", "crash_page": ["RuntimeError: crash"]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "title": "HEAD: accepted with GET, alone, by Starlette, in mounted apps; refused, redirected, streamed, crashed",
+  "steps": [
+    {"send": "HEAD /both/1", "route": "/both/{n}"},
+    {"send": "HEAD /both/2", "route": "/both/{n}", "headers": {"x-refuse": "1"}},
+    {"send": "HEAD /get-only/3"},
+    {"send": "HEAD /get-only/4", "headers": {"x-refuse": "1"}},
+    {"send": "HEAD /mixed/5", "route": "/mixed/{number}"},
+    {"send": "GET /mixed/6", "route": "/mixed/{n}"},
+    {"send": "HEAD /starlette/7", "route": "/starlette/{n}"},
+    {"send": "HEAD /desk/8", "route": "/desk/{n}"},
+    {"send": "HEAD /own-head/9", "route": "/own-head/{n}"},
+    {"send": "HEAD /mounted/both/10", "route": "/mounted/both/{n}"},
+    {"send": "HEAD /mounted/get-only/11"},
+    {"send": "HEAD /old/things/12", "route": "/old/things/{n}"},
+    {"send": "HEAD /starlette/13/"},
+    {"send": "HEAD /docs"},
+    {"send": "HEAD /openapi.json"},
+    {"send": "HEAD /unknown/14"},
+    {"send": "HEAD /stream/15", "route": "/stream/{n}"},
+    {"send": "HEAD /crash/16", "route": "/crash/{n}"},
+    {"send": "HEAD /both/x17", "route": "/both/{n}"},
+    {"same_connection": [{"send": "HEAD /both/18", "route": "/both/{n}"}, {"send": "GET /both/19", "route": "/both/{n}"}, {"send": "HEAD /starlette/20", "route": "/starlette/{n}"}]}
+  ]
+}

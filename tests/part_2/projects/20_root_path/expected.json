@@ -1,0 +1,15 @@
+{
+  "title": "Behind a proxy that removes /api/v1, or that keeps it",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /api/v1/books/2", "route": "/books/{n}"},
+    {"send": "GET /part/items/3"},
+    {"send": "GET /api/v1/part/items/4", "route": "/part/items/{n}"},
+    {"send": "GET /api/v1/unknown/5"},
+    {"send": "GET /api/v1x/books/6"},
+    {"send": "GET /books/7", "route": "/books/{n}", "headers": {"x-refuse": "1"}},
+    {"send": "GET /api/v1/books/8", "route": "/books/{n}", "headers": {"x-refuse": "1"}},
+    {"send": "GET /api/v1/part/items/9", "route": "/part/items/{n}", "headers": {"x-refuse": "1"}},
+    {"send": "GET /api/v1/docs"}
+  ]
+}

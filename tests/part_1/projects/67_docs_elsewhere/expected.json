@@ -1,0 +1,93 @@
+{
+  "title": "Handbook with its own /docs",
+  "category": "app information",
+  "covers": [
+    "Swagger, ReDoc and the document at other addresses",
+    "the developer's own /docs, /redoc and /openapi.json"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "openapi_url": "/help/schema.json",
+      "name": "Handbook",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/docs",
+          "function": "docs",
+          "file": "main.py",
+          "line": 8,
+          "summary": null,
+          "description": "The team's own documentation page.",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "page",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/redoc",
+          "function": "redoc",
+          "file": "main.py",
+          "line": 14,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/openapi.json",
+          "function": "openapi",
+          "file": "main.py",
+          "line": 19,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/help",
+          "function": "help_index",
+          "file": "main.py",
+          "line": 24,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

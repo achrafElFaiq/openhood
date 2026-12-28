@@ -402,3 +402,82 @@ Files moved into `analysis/`, `recording/`, `storage/`, `dashboard/`; two functi
 4 different results; `__exit__` uses `seconds` in some and not in others. It comes from Jedi, and it was there before. Open.
 
 **9.1** The cards of the Map panel touched the line under its title: 0 px, now 14 px.
+
+## 10. Block 3a: the recorder
+
+`tests/part_3a`, 1,266 tests, written from `SPEC.md` without reading the code, except project 28 and the corrections of the rules. Python 3.12 to 3.15, FastAPI 0.143.5 and 0.168.4, asyncio and uvloop: all pass on macOS.
+
+| Found and fixed | Example |
+|---|---|
+| Work for another request in the graph | a worker started by A reads a queue and does the job of B |
+| Functions missing | a pool thread that worked once for another request; a task made with an empty context |
+| A whole run missing | an input whose class raises when it is read |
+| Secrets shown | after a line end, in a cookie, as the key of a dictionary |
+| The app sees OpenHood | `__getattr__` of an object was called; an object stayed in memory after its request |
+| The start could block for seconds | the dashboard asked the network for the name of the machine |
+| `__annotate__` shown as a function | Python 3.14 |
+| A question of the dashboard fails with `KeyError` | seen once on GitHub: a run saved between two reads of the file. A question now reads everything from the same moment |
+
+Not decidable, so left out of the graph: see "What may be missing" in `SPEC.md`.
+
+**Open, for the display:** six checks fail, before and after this change. Browser: `aggregate`, `recent`. Dashboard, set t6: rows of the graph over each other at 820x1180 and 390x800, light and dark.
+
+## 11. Block 3b: saving
+
+`tests/part_3b`, 141 tests, written from `SPEC.md` without reading the code. Python 3.12 to 3.15: all pass on macOS.
+
+The tests do not depend on the speed of the machine: they also pass on a Mac slowed down with `taskpolicy -b`. The watcher, recorder and setup tests were corrected in the same way.
+
+| Found and fixed | Example |
+|---|---|
+| Runs lost in a rush | 1,500 requests of 50 calls at once: 400 lost, now none |
+| Nothing saved after a second start in the same process | `with TestClient(app)` twice |
+| Runs lost while the file has a problem | disk full, or held by another program: they now wait in memory |
+| Workers that start together | Python 3.14: some stayed on `database is locked` |
+| A run lost because of one character or one number | half of an emoji, status 600, JSON of 100,000 levels |
+| The dashboard answers 500 | the file is damaged or held: it now says why |
+| Only the last value of `?q=a&q=b` | the same in a form |
+| Runs lost when two processes find the same damaged file | the second one put aside the new file of the first one |
+| Runs lost after a restart in the same process | the thread of the previous start was still ending, after a lock |
+| A damaged file replaced by another one | two of them put aside in the same second |
+
+One expected answer was corrected: the line of an old call is where its function is in the code now, because the dashboard opens the code there.
+
+**Why it was slow:** Python gives its turn to the app at each SQL statement. 1,000 rows on a busy app: 595 ms one by one, 46 ms with 200 rows per statement.
+
+| | Before | Now |
+|---|---|---|
+| One run of 3 calls, of 50, of 2,000 | 0.35, 1.5, 53 ms | 0.17, 0.7, 36 ms |
+| Memory, 120 runs of 2,000 calls at once | 1,465 MB | 188 MB |
+| 2,500 small requests at once | 481 requests/s | 572 requests/s |
+| 700 requests of 50 calls at once | 264 requests/s | 239 requests/s |
+
+The last line is slower: the runs are now saved during the rush, and no longer after it.
+
+**Tried and removed:** a log in the file, where runs wait before they are saved. It saved no more runs, and 1,499 still waited there after a normal stop.
+
+## Block 3c: the dashboard (2026-12-25)
+
+A subagent that had not seen the code wrote the tests from a description of each page (`tests/part_3c/spec/`): 498 tests, in a real browser. What they found, all fixed:
+
+| Page | Bug | Example |
+|---|---|---|
+| Overview | A returned key changed | `<b>bold</b>` lost its tags |
+| Overview | An age that never changes | "just now" after 5 minutes without a request |
+| Overview | The page emptied when the app stops | the numbers went to 0 |
+| API | Numbers changed in an answer | `6.0` shown as `6`, and the end of a 20-digit number lost |
+| API | A long answer cut without a word | 1 MB: it now says "The first N of M bytes" |
+| Runs | Runs missing in the list | more than 100 requests between two updates |
+| Runs | Path and messages wrong | `/files/a/b/c`: only the end of the path was shown |
+| Runs | What is read moves | a new run pushed the list down |
+| Runs | The names of errors and addresses squashed | two errors in one run |
+| Map | Another route mixed in | "Returns" and "Called by" of a function used by two routes |
+| Map | A neighbour opens the wrong function | two functions named `load()` |
+| Map | A tag covers the other one | an address and `AuthenticationError` on the same function |
+| All | Addresses in no defined order | called as often as each other: they followed their port, now the first called is first |
+
+**Expected answers that were corrected, because the description was wrong:** the list follows the order in which requests ended, as the saving tests ask; a function that goes on after its client left is a complete run; closing Compare from another page stays on that page. In the older sets: two titles the page no longer has, and hidden columns counted as rows over each other.
+
+**Tests that depended on the machine, found by the CI:** the name of the folder of the repository; a port another program can take; a run compared with what the client waited, while the answer can arrive just before the function is over.
+
+**The code of the pages:** `page.js` (1,373 lines) is now 21 files in `static/js/`, and `style.css` 6 files in `static/css/`, without the rules nothing used. 105 pictures of the pages, before and after, are the same to the pixel.

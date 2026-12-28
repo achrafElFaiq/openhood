@@ -16,19 +16,29 @@ Paths are in `openhood/`.
 | To change | Go to |
 |---|---|
 | Start, stop, following a request, runs sent from the dashboard | `app.py` |
-| Which functions are recorded, who called whom | `recording/recorder.py` |
-| Outside calls | `recording/network.py` |
-| How values are shown, hidden secrets | `recording/values.py` |
-| The one-word label of an input or output | `recording/label.py` |
+| Which functions ran, who called whom | `recording/graph.py` |
+| What Python tells us, and what we do with it | `recording/recorder.py` |
+| Outside calls | `recording/details/connections.py`, then `python_sockets.py`, `c_connections.py`, `readable_exchange.py` |
+| Work given to a thread, a task or a queue | `recording/handed_work.py` |
+| How values are shown | `recording/details/show_value.py` |
+| Hidden secrets | `recording/details/hide_secrets.py`, `found_secrets.py` |
+| What a value is made of, for "New" | `recording/details/describe_value.py` |
+| The one-word label of an input or output | `storage/kind_of_data.py` |
 | Database tables | `storage/schema.sql` |
-| Saving a run | `storage/store.py`, `storage/save.py` |
+| Which files are the project's | `project.py` |
+| Saving a run | `storage/store.py` (the thread), `fair_copy.py` (what is kept of a run), `save.py` (the rows), `database.py` (the file) |
+| Functions, their versions and their code | `storage/source.py` |
+| What the annotations say, for "New" | `storage/news.py`, `storage/declared.py` |
 | What the pages ask the database | `storage/reading.py` |
 | Dashboard addresses (`/api/...`) | `dashboard/server.py` |
-| The pages: Overview, API, Map, Runs, Compare | `dashboard/static/page.js`, one section per page |
-| Colours, sizes, layout | `dashboard/static/style.css` |
-| Routes of the running app | `frameworks/served.py` |
-
-`analysis/` (except `declared.py`), `frameworks/fastapi.py` and `frameworks/swagger.py` read the project's code at start. They will be removed (issue #4): do not build on them.
+| A page | `dashboard/static/js/`: `overview.js`, `routes.js` (API), `map.js`, `runs.js`, `compare.js` |
+| The form of a route, and the run it starts | `dashboard/static/js/send.js` |
+| What is inside a run, and the panel of a function | `dashboard/static/js/run_details.js`, `function_panel.js`, `value_box.js` |
+| The graphs | `dashboard/static/js/live_graph.js` (API), `saved_graph.js` (Runs, Compare), `layered.js` (Map) |
+| What several pages share: what is open, words, small pieces | `dashboard/static/js/state.js`, `words.js`, `html.js` |
+| Colours, sizes, layout | `dashboard/static/css/`, one file per page |
+| The app's name, routes and documentation | `read_app.py` |
+| Which route a request is for, what it receives and returns | `frameworks/served.py` |
 
 Outside the package: `documentation/` is the documentation site, `docs/example/` a small app to try a change on, `tests/` the tests.
 

@@ -1,0 +1,651 @@
+{
+  "title": "Shop with a storefront and a back office",
+  "category": "large",
+  "covers": [
+    "two apps on shared code",
+    "camelCase names from an alias generator",
+    "Swagger at /",
+    "HEAD route next to a GET route",
+    "resource class making routes",
+    "type known only when the code runs",
+    "security scopes"
+  ],
+  "apps": [
+    {
+      "start": [
+        "storefront.main:app"
+      ],
+      "name": "Storefront",
+      "version": "2026.12",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/products",
+          "function": "products",
+          "file": "storefront/main.py",
+          "line": 15,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "catalogue"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "maxPrice",
+              "type": "Decimal | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "onlyNew",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "accept-language",
+              "type": "str",
+              "required": false,
+              "default": "'en'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/products/{product_id}",
+          "function": "product",
+          "file": "storefront/main.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "catalogue"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "product_id",
+              "type": "UUID",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/products/{product_id}/similar",
+          "function": "similar",
+          "file": "storefront/main.py",
+          "line": 25,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "catalogue"
+          ],
+          "deprecated": true,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "product_id",
+              "type": "UUID",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "$top",
+              "type": "int",
+              "required": false,
+              "default": "3",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "HEAD",
+          "path": "/products/{product_id}",
+          "function": "product_exists",
+          "file": "storefront/main.py",
+          "line": 30,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "catalogue"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "product_id",
+              "type": "UUID",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/cart",
+          "function": "read_cart",
+          "file": "storefront/main.py",
+          "line": 35,
+          "summary": null,
+          "description": "The cart of the customer.",
+          "tags": [
+            "cart"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "PUT",
+          "path": "/cart/lines",
+          "function": "set_lines",
+          "file": "storefront/main.py",
+          "line": 41,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "cart"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "lines",
+              "type": "list[Line]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/cart/lines",
+          "function": "add_line",
+          "file": "storefront/main.py",
+          "line": 46,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "cart"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "line",
+              "type": "Line",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "query",
+              "name": "gift",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/cart/lines/{product_id}",
+          "function": "drop_line",
+          "file": "storefront/main.py",
+          "line": 51,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "cart"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "product_id",
+              "type": "UUID",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/cart/address",
+          "function": "set_address",
+          "file": "storefront/main.py",
+          "line": 56,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "cart"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "street",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "zipCode",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/pay/{provider}/callback",
+          "function": "paid",
+          "file": "storefront/main.py",
+          "line": 65,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "payment"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "provider",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "X-Pay-Signature",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/pay/{provider}/callback",
+          "function": "paid",
+          "file": "storefront/main.py",
+          "line": 65,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "payment"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "provider",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "header",
+              "name": "X-Pay-Signature",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    },
+    {
+      "start": [
+        "backoffice.main:admin"
+      ],
+      "name": "Back office",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/products",
+          "function": "create",
+          "file": "backoffice/main.py",
+          "line": 15,
+          "summary": "New products",
+          "description": "",
+          "tags": [
+            "products"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "item",
+              "type": "Product",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/products",
+          "function": "index",
+          "file": "backoffice/main.py",
+          "line": 22,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "products"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "offset",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/products/{key}",
+          "function": "remove",
+          "file": "backoffice/main.py",
+          "line": 25,
+          "summary": null,
+          "description": "Remove one.",
+          "tags": [
+            "products"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "key",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/coupons",
+          "function": "create",
+          "file": "backoffice/main.py",
+          "line": 15,
+          "summary": "New coupons",
+          "description": "",
+          "tags": [
+            "coupons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "item",
+              "type": "dict[str, int]",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/coupons",
+          "function": "index",
+          "file": "backoffice/main.py",
+          "line": 22,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "coupons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "offset",
+              "type": "int",
+              "required": false,
+              "default": "0",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/coupons/{key}",
+          "function": "remove",
+          "file": "backoffice/main.py",
+          "line": 25,
+          "summary": null,
+          "description": "Remove one.",
+          "tags": [
+            "coupons"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "path",
+              "name": "key",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/reindex",
+          "function": "reindex",
+          "file": "backoffice/main.py",
+          "line": 35,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "shop",
+              "type": "str",
+              "required": false,
+              "default": "'main'",
+              "media_type": null
+            },
+            {
+              "in": "body",
+              "name": "full",
+              "type": "bool",
+              "required": false,
+              "default": "False",
+              "media_type": "application/json"
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""App under test. PERF_MODE: base | on | nosave | off. The call counter is the app's own ground truth."""
+"""App under test. PERF_MODE: base | on | off. The call counter is the app's own ground truth."""
 import asyncio, json, os, textwrap, threading
 from fastapi import FastAPI, Request
 import httpx
@@ -73,6 +73,4 @@ async def count(): return COUNT
 mode = os.environ.get("PERF_MODE", "base")
 if mode != "base":
     from openhood import openhood
-    kw = {"port": int(os.environ["PERF_DASH"])}
-    if mode == "nosave": kw["save"] = False
-    openhood(app, **kw)
+    openhood(app, port=int(os.environ["PERF_DASH"]))

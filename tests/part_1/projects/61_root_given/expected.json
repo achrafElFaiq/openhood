@@ -1,0 +1,39 @@
+{
+  "title": "Farm API with the root given to the call",
+  "category": "setup",
+  "covers": [
+    "root= is a Path to a wider folder than the closest pyproject.toml"
+  ],
+  "apps": [
+    {
+      "start": [
+        "farm.main:app"
+      ],
+      "cwd": "backend",
+      "project": "61_root_given",
+      "name": "Farm",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/fields",
+          "function": "fields",
+          "file": "backend/farm/main.py",
+          "line": 9,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

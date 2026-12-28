@@ -41,4 +41,4 @@ Click a card.
 | **Errors** | Each error, and whether it was handled, not handled, or sent as the answer. |
 | **Last calls** | Its recent calls. Click one to open the run, on that call. |
 
-If a function's code changes, calls that the new code can no longer make are hidden.
+When you change a function, the calls its previous code made leave the map, with the functions only they led to. They come back when the new code makes them.

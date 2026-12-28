@@ -1,0 +1,23 @@
+{
+  "title": "The visitor leaves during the answer, before it, or while sending the body; with and without an http middleware",
+  "steps": [
+    {"send": "GET /endless/1", "leave": true, "route": "/endless/{n}"},
+    {"send": "GET /endless-sync/2", "leave": true, "route": "/endless-sync/{n}"},
+    {"open": "slow", "send": "GET /slow/3", "route": "/slow/{n}", "status": "any"},
+    {"send": "GET /wait/3", "route": "/wait/{n}"},
+    {"close": "slow"},
+    {"send": "GET /release/3", "route": "/release/{n}"},
+    {"open": "upload", "send": "POST /upload/4", "body": "only the start", "announce": 1000, "route": "/upload/{n}", "status": "any"},
+    {"send": "GET /wait/4", "route": "/wait/{n}"},
+    {"close": "upload"},
+    {"send": "GET /through/endless/11", "leave": true, "route": "/through/endless/{n}"},
+    {"send": "GET /through/endless-sync/12", "leave": true, "route": "/through/endless-sync/{n}"},
+    {"open": "slow", "send": "GET /through/slow/13", "route": "/through/slow/{n}", "status": "any"},
+    {"send": "GET /through/wait/13", "route": "/through/wait/{n}"},
+    {"close": "slow"},
+    {"send": "GET /through/release/13", "route": "/through/release/{n}"},
+    {"open": "upload", "send": "POST /through/upload/14", "body": "only the start", "announce": 1000, "route": "/through/upload/{n}", "status": "any"},
+    {"send": "GET /through/wait/14", "route": "/through/wait/{n}"},
+    {"close": "upload"}
+  ]
+}

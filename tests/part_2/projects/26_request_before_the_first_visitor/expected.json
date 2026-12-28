@@ -1,0 +1,6 @@
+{
+  "title": "The app calls itself while it starts",
+  "steps": [
+    {"send": "GET /books/2", "route": "/books/{n}", "also": [["GET", "/books/1", "/books/{n}", 200]]}
+  ]
+}

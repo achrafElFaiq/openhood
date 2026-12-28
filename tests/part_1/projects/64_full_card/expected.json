@@ -1,0 +1,157 @@
+{
+  "title": "Observatory with everything a FastAPI app can say about itself",
+  "category": "app information",
+  "covers": [
+    "version read from pyproject.toml",
+    "unicode everywhere",
+    "long markdown with a table and a script tag",
+    "tags declared, not used, without description, not declared",
+    "tags from an Enum",
+    "docstring cut at a form feed",
+    "HTML in a docstring"
+  ],
+  "apps": [
+    {
+      "start": [
+        "observatory.main:app"
+      ],
+      "name": "Observatoire « Étoiles » 東 🔭",
+      "version": "5.4.3",
+      "summary": "Ciel & télescopes",
+      "description": "\n# Observatoire — « Étoiles » 🔭\n\nRead the **sky** of *tonight*.\n\n| Dome | Mirror |\n|------|--------|\n| East | 1.2 m  |\n\n```python\nclient.get(\"/stars?limit=1\")\n```\n\n<script>document.title = \"changed\"</script>\n",
+      "tags": [
+        {
+          "name": "stars",
+          "description": "Everything that <b>shines</b>."
+        },
+        {
+          "name": "domes",
+          "description": "Buildings. 東のドーム",
+          "externalDocs": {
+            "url": "https://domes.example"
+          }
+        },
+        {
+          "name": "not used yet",
+          "description": "Planned."
+        },
+        {
+          "name": "nights"
+        }
+      ],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/nights/étoilées",
+          "function": "starry_nights",
+          "file": "observatory/main.py",
+          "line": 26,
+          "summary": "Nuits étoilées ✨",
+          "description": "",
+          "tags": [
+            "nights"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/domes/{dome}",
+          "function": "dome",
+          "file": "observatory/main.py",
+          "line": 31,
+          "summary": null,
+          "description": "État d'un dôme.\n\n<img src=x onerror=\"document.title='changed'\">",
+          "tags": [
+            "domes"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "dome",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/stars",
+          "function": "stars",
+          "file": "observatory/main.py",
+          "line": 40,
+          "summary": null,
+          "description": "Les étoiles visibles.",
+          "tags": [
+            "stars",
+            "nights"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "limit",
+              "type": "int",
+              "required": false,
+              "default": "10",
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "name",
+              "type": "str",
+              "required": false,
+              "default": "'Véga'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/logbook",
+          "function": "logbook",
+          "file": "observatory/main.py",
+          "line": 49,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "logbook"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/",
+          "function": "home",
+          "file": "observatory/main.py",
+          "line": 54,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

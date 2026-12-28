@@ -1,0 +1,8 @@
+{
+  "title": "app.user_middleware is the same once the app runs, in the app and in a mounted app",
+  "steps": [
+    {"send": "GET /middlewares", "route": "/middlewares"},
+    {"send": "GET /part/middlewares", "route": "/part/middlewares"},
+    {"send": "GET /middlewares", "route": "/middlewares"}
+  ]
+}

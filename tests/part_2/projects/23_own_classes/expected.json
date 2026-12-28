@@ -1,0 +1,11 @@
+{
+  "title": "FastAPI, its router and its routes replaced by the team's own classes",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /timed/2", "route": "/timed/{n}"},
+    {"send": "GET /unknown/3"},
+    {"send": "GET /kept/4", "route": "/kept/{n}"},
+    {"send": "GET /books/5", "route": "/books/{n}", "headers": {"x-refuse": "1"}},
+    {"send": "GET /in-list/6", "route": "/in-list/{n}"}
+  ]
+}

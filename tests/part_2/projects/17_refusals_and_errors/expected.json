@@ -1,0 +1,21 @@
+{
+  "title": "Requests refused by dependencies, turned into answers by error handlers, or that crash",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /secret/2", "route": "/secret/{n}"},
+    {"send": "GET /secret/3", "route": "/secret/{n}", "headers": {"Authorization": "Bearer yes"}},
+    {"send": "GET /area/4", "route": "/area/{n}"},
+    {"send": "GET /teapot/5", "route": "/teapot/{n}"},
+    {"send": "GET /own-error/6", "route": "/own-error/{n}"},
+    {"send": "GET /crash/7", "route": "/crash/{n}"},
+    {"send": "GET /not-found/8", "route": "/not-found/{n}"},
+    {"send": "GET /unknown/9"},
+    {"send": "DELETE /books/10"},
+    {"send": "GET /books/x11", "route": "/books/{n}"},
+    {"send": "GET /handler-crash/12", "route": "/handler-crash/{n}"},
+    {"send": "GET /cleanup-crash/13", "route": "/cleanup-crash/{n}"},
+    {"send": "GET /group/14", "route": "/group/{n}"},
+    {"send": "GET /says-405/15", "route": "/says-405/{n}"},
+    {"send": "GET /cancelled/16", "route": "/cancelled/{n}", "status": "any"}
+  ]
+}

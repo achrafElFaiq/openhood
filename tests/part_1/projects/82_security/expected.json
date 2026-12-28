@@ -1,0 +1,183 @@
+{
+  "title": "Notary with every security scheme of FastAPI",
+  "category": "parameters",
+  "covers": [
+    "OAuth2 with scopes, API key in a header and a cookie, bearer, basic",
+    "ready-made login form",
+    "SecurityScopes, Request, Response, BackgroundTasks and HTTPConnection left out",
+    "annotations kept as text by __future__"
+  ],
+  "apps": [
+    {
+      "start": [
+        "notary.main:app"
+      ],
+      "name": "Notary",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/token",
+          "function": "token",
+          "file": "notary/main.py",
+          "line": 15,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "grant_type",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "username",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "password",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "scope",
+              "type": "str",
+              "required": false,
+              "default": "''",
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "client_id",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "client_secret",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/deeds",
+          "function": "deeds",
+          "file": "notary/main.py",
+          "line": 20,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "otp",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "year",
+              "type": "int | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/deeds/{deed}/signature",
+          "function": "sign",
+          "file": "notary/main.py",
+          "line": 25,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "deed",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "otp",
+              "type": "str | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/machine",
+          "function": "machine",
+          "file": "notary/main.py",
+          "line": 30,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/admin",
+          "function": "admin",
+          "file": "notary/main.py",
+          "line": 35,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

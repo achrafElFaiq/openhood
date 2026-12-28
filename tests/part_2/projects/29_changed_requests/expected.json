@@ -1,0 +1,27 @@
+{
+  "title": "Middlewares, added after openhood(app), that pass on another path, method, body or root path, or try two addresses",
+  "steps": [
+    {"send": "GET /books/1", "route": "/books/{n}"},
+    {"send": "GET /fr/books/2", "route": "/books/{n}"},
+    {"send": "GET /fr/shop/items/3", "route": "/shop/items/{n}"},
+    {"send": "GET /fr/unknown/4"},
+    {"send": "GET /fr/docs"},
+    {"send": "GET /http/books/5", "route": "/books/{n}"},
+    {"send": "GET /fr/books/6", "headers": {"x-inner-refuse": "1"}},
+    {"send": "GET /books/6", "route": "/books/{n}", "headers": {"x-inner-refuse": "1"}},
+    {"send": "GET /fr/books/x7", "route": "/books/{n}"},
+    {"send": "HEAD /books/8", "route": "/books/{n}", "headers": {"x-head-as-get": "1"}},
+    {"send": "POST /books/9", "route": "/books/{n}", "headers": {"x-method": "DELETE"}},
+    {"send": "POST /fr/books/10", "route": "/books/{n}", "headers": {"x-method": "DELETE"}},
+    {"send": "POST /upper/11", "route": "/upper/{n}", "body": "hello", "headers": {"x-upper": "1"}},
+    {"send": "GET /api/books/12", "route": "/books/{n}", "headers": {"x-root": "/api"}},
+    {"send": "GET /second-chance/books/13", "route": "/books/{n}"},
+    {"send": "GET /first-elsewhere/14", "route": "/first-elsewhere/{n}"},
+    {"send": "GET /fr/fr/books/15"},
+    {"send": "GET /fr/crash/16", "route": "/crash/{n}"},
+    {"send": "GET /fr/caf%C3%A9/17", "route": "/café/{n}", "path": "/fr/café/17"},
+    {"send": "WS /fr/live/18", "route": "/live/{n}", "leave": "wait"},
+    {"send": "WS /fr/unknown/19"},
+    {"send": "GET /fr/calls/20", "route": "/calls/{n}", "also": [["GET", "/fr/books/20", "/books/{n}", 200]]}
+  ]
+}

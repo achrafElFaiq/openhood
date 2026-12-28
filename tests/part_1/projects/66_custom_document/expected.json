@@ -1,0 +1,93 @@
+{
+  "title": "Deliveries with a document changed by the team",
+  "category": "app information",
+  "covers": [
+    "custom app.openapi with another title than the app",
+    "generate_unique_id_function",
+    "callbacks and webhooks are not routes",
+    "two servers",
+    "openapi_extra",
+    "path only in the document"
+  ],
+  "apps": [
+    {
+      "start": [
+        "deliveries.main:app"
+      ],
+      "name": "Deliveries",
+      "version": "1.9",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/deliveries",
+          "function": "create",
+          "file": "deliveries/main.py",
+          "line": 28,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "deliveries"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": {
+            "x-team": "routing",
+            "x-limits": [
+              1,
+              2
+            ]
+          },
+          "parameters": [
+            {
+              "in": "body",
+              "name": "delivery",
+              "type": "Delivery",
+              "required": true,
+              "default": null,
+              "media_type": "application/json"
+            },
+            {
+              "in": "query",
+              "name": "callback_url",
+              "type": "HttpUrl | None",
+              "required": false,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/deliveries/{number}",
+          "function": "read",
+          "file": "deliveries/main.py",
+          "line": 38,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "deliveries"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "number",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

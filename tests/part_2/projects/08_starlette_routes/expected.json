@@ -1,0 +1,20 @@
+{
+  "title": "Starlette routes: given to FastAPI(), added, classes with one method per verb, plain ASGI objects",
+  "steps": [
+    {"send": "GET /given/1", "route": "/given/{n:int}"},
+    {"send": "HEAD /given/2", "route": "/given/{n:int}"},
+    {"send": "POST /given/3"},
+    {"send": "GET /added/4", "route": "/added/{n}"},
+    {"send": "HEAD /added/5", "route": "/added/{n}"},
+    {"send": "PUT /added/6", "route": "/added/{n}"},
+    {"send": "GET /desk/7", "route": "/desk/{n}"},
+    {"send": "HEAD /desk/8", "route": "/desk/{n}"},
+    {"send": "POST /desk/9", "route": "/desk/{n}"},
+    {"send": "DELETE /desk/10"},
+    {"send": "GET /raw/11", "route": "/raw/{n}"},
+    {"send": "PATCH /raw/12", "route": "/raw/{n}"},
+    {"send": "PURGE /raw/13", "route": "/raw/{n}"},
+    {"send": "GET /api/included/14", "route": "/api/included/{n}"},
+    {"send": "GET /included/15"}
+  ]
+}

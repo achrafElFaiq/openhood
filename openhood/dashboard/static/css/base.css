@@ -1,0 +1,261 @@
+/* Fonts, colours, sizes, buttons, top bar. */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(/fonts/ibm-plex-sans-400.woff2) format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(/fonts/ibm-plex-sans-500.woff2) format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(/fonts/ibm-plex-sans-600.woff2) format("woff2");
+  font-weight: 600 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(/fonts/ibm-plex-mono-400.woff2) format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(/fonts/ibm-plex-mono-500.woff2) format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(/fonts/ibm-plex-mono-600.woff2) format("woff2");
+  font-weight: 600 700;
+  font-display: block;
+}
+
+:root {
+  --bg: #0f0f11;
+  --panel: #151518;
+  --card: #1b1b1f;
+  --raise: #222227;
+  --line: rgba(255, 255, 255, 0.07);
+  --line2: rgba(255, 255, 255, 0.12);
+  --text: #e8e8ea;
+  --muted: #8e8e95;
+  --faint: #5c5c63;
+  --edge: #6e6e78;
+  --hover: rgba(255, 255, 255, 0.04);
+  --sel: rgba(255, 255, 255, 0.07);
+  --amber: #fbbf24;
+  --font: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --m: clamp(8px, 0.85vw, 20px); /* the space around and between the big areas: everything below is built from it */
+  --lw: clamp(240px, 21vw, 460px);
+  --sw: clamp(260px, 27vw, 560px);
+  --bar: 60px;
+  --top: calc(var(--bar) + 1.5 * var(--m));
+  --btn: 26px;
+  --in: 10px; /* a play button, and its distance from the edges of what holds it */
+  --r: 8px;
+}
+html[data-theme="light"] {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --raise: #f1f1f3;
+  --line: rgba(0, 0, 0, 0.07);
+  --line2: rgba(0, 0, 0, 0.13);
+  --text: #18181b;
+  --muted: #6b6b73;
+  --faint: #a1a1aa;
+  --edge: #a1a1aa;
+  --hover: rgba(0, 0, 0, 0.035);
+  --sel: rgba(0, 0, 0, 0.06);
+  --amber: #b45309;
+}
+* {
+  box-sizing: border-box;
+}
+#tree,
+.mside,
+.sbody,
+.xside,
+.ask textarea,
+.rfs,
+.rd,
+.sch,
+.ex pre.val,
+.schemas .kids,
+#runs,
+#overview {
+  scrollbar-width: none;
+}
+:is(
+  #tree,
+  .mside,
+  .sbody,
+  .xside,
+  .ask textarea,
+  .rfs,
+  .rd,
+  .sch,
+  .ex pre.val,
+  .schemas .kids,
+  #runs,
+  #overview
+)::-webkit-scrollbar {
+  display: none;
+} /* they scroll, without showing a bar */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--font);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  display: grid;
+  grid-template-rows: var(--top) minmax(0, 1fr);
+  grid-template-columns: var(--lw) minmax(0, 1fr) 0;
+}
+body.side-open {
+  grid-template-columns: var(--lw) minmax(0, 1fr) var(--sw);
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+code {
+  font-family: var(--mono);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: 500 12px var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.btn.on {
+  background: var(--sel);
+  color: var(--text);
+}
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn.icon {
+  width: 28px;
+  padding: 0;
+}
+html[data-theme="light"] #theme-toggle .moon,
+html:not([data-theme="light"]) #theme-toggle .sun {
+  display: none;
+}
+
+#topbar {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: calc(0.75 * var(--m)) var(--m);
+  padding: 0 10px;
+  height: var(--bar);
+  border-radius: 22px;
+  background: var(--dcard);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  min-width: 0;
+}
+#topbar .tabs {
+  display: flex;
+  gap: 6px;
+}
+#topbar .tabs button {
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--hover);
+  color: var(--text);
+  font: 500 14px var(--font);
+  cursor: pointer;
+}
+#topbar .tabs button:hover {
+  background: var(--sel);
+}
+#topbar .tabs button.on {
+  background: var(--text);
+  color: var(--dcard);
+  border-color: transparent;
+}
+#topbar .push {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.rbtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: var(--hover);
+  color: var(--text);
+  cursor: pointer;
+}
+.rbtn:hover {
+  background: var(--sel);
+}
+.rbtn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body {
+  background: var(--dbg);
+}

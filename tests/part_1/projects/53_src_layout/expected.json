@@ -1,0 +1,94 @@
+{
+  "title": "Parcel lockers in a src layout",
+  "category": "setup",
+  "covers": [
+    "src/ folder",
+    "root found from setup.py",
+    "relative imports"
+  ],
+  "apps": [
+    {
+      "start": [
+        "--app-dir",
+        "src",
+        "parcel_desk.main:app"
+      ],
+      "name": "Parcel desk",
+      "version": "0.1.0",
+      "summary": "Lockers of one station",
+      "description": "Used by couriers.",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "PUT",
+          "path": "/lockers/{number}/parcel",
+          "function": "fill",
+          "file": "src/parcel_desk/lockers.py",
+          "line": 8,
+          "summary": "Put a parcel in a locker",
+          "description": "The code is sent to the customer.",
+          "tags": [
+            "lockers"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "number",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "parcel",
+              "type": "UUID",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "DELETE",
+          "path": "/lockers/{number}/parcel",
+          "function": "empty",
+          "file": "src/parcel_desk/lockers.py",
+          "line": 14,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "lockers"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "number",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "code",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

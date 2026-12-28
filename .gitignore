@@ -16,3 +16,4 @@ site/
 /archive/
 docs/views/
 /PROGRESS.md
+node_modules/

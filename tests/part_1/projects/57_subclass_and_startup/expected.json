@@ -1,0 +1,142 @@
+{
+  "title": "Weather service with an app class and routes added at the start",
+  "category": "setup",
+  "covers": [
+    "subclass of FastAPI",
+    "bound method as handler",
+    "lifespan adding routes and a router",
+    "loop with closures"
+  ],
+  "apps": [
+    {
+      "start": [
+        "weather.main:app"
+      ],
+      "name": "Weather service",
+      "version": "7.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/ping",
+          "function": "ping",
+          "file": "weather/base.py",
+          "line": 12,
+          "summary": null,
+          "description": "Say that the service is alive.",
+          "tags": [
+            "base"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/forecast",
+          "function": "forecast",
+          "file": "weather/main.py",
+          "line": 22,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "days",
+              "type": "int",
+              "required": false,
+              "default": "3",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/stations/brest",
+          "function": "read_station",
+          "file": "weather/stations.py",
+          "line": 12,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "stations"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "unit",
+              "type": "str",
+              "required": false,
+              "default": "'C'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/stations/nice",
+          "function": "read_station",
+          "file": "weather/stations.py",
+          "line": 12,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "stations"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "unit",
+              "type": "str",
+              "required": false,
+              "default": "'C'",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/admin/calibrate",
+          "function": "calibrate",
+          "file": "weather/stations.py",
+          "line": 18,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "offset",
+              "type": "float",
+              "required": false,
+              "default": "-0.5",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

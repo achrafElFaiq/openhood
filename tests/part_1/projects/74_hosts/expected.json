@@ -1,0 +1,69 @@
+{
+  "title": "Press site with an app for another host name",
+  "category": "routes",
+  "covers": [
+    "host route holding a FastAPI app"
+  ],
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "Press",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/feeds/{feed}",
+          "function": "feed",
+          "file": "main.py",
+          "line": 8,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "feed",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "limit",
+              "type": "int",
+              "required": false,
+              "default": "20",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/articles",
+          "function": "articles",
+          "file": "main.py",
+          "line": 13,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

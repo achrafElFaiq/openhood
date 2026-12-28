@@ -1,0 +1,110 @@
+{
+  "title": "Forum with a login router from a library",
+  "category": "routes",
+  "covers": [
+    "routes of an installed library",
+    "nested function of a library",
+    "function of FastAPI used as a handler"
+  ],
+  "libraries": "site-packages",
+  "apps": [
+    {
+      "start": [
+        "forum.main:app"
+      ],
+      "name": "Forum",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/auth/login",
+          "function": "login",
+          "file": "loginkit.routes",
+          "line": 7,
+          "summary": null,
+          "description": "Open a session.",
+          "tags": [
+            "auth"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "body",
+              "name": "user",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            },
+            {
+              "in": "body",
+              "name": "password",
+              "type": "str",
+              "required": true,
+              "default": null,
+              "media_type": "application/x-www-form-urlencoded"
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/auth/logout",
+          "function": "logout",
+          "file": "loginkit.routes",
+          "line": 16,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "auth"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/oauth/done",
+          "function": "get_swagger_ui_oauth2_redirect_html",
+          "file": "fastapi.openapi.docs",
+          "line": {
+            "any": true
+          },
+          "summary": null,
+          "description": {
+            "any": true
+          },
+          "tags": [],
+          "deprecated": false,
+          "in_schema": false,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        },
+        {
+          "method": "GET",
+          "path": "/threads",
+          "function": "threads",
+          "file": "forum/main.py",
+          "line": 11,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

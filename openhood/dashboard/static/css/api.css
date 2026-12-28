@@ -1,0 +1,622 @@
+/* API page: the routes, their documentation, the form. */
+
+#explorer {
+  grid-row: 2;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 0 var(--m) var(--m);
+  background: var(--dcard);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+#to-doc {
+  flex: none;
+  align-self: stretch;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  color: var(--text);
+}
+#to-doc:hover {
+  background: var(--hover);
+}
+#to-doc svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.apidoc #to-doc {
+  display: none;
+}
+#explorer .xhead {
+  padding: 16px 14px 10px;
+  display: flex;
+  gap: 8px;
+}
+#explorer .xsearch {
+  flex: 1;
+  min-width: 0;
+}
+.xsearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line2);
+  background: var(--dcard);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.xsearch:focus-within {
+  border-color: var(--muted);
+}
+.xsearch svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+#search {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 500 13.5px var(--font);
+  outline: none;
+  padding: 0;
+}
+#tree {
+  overflow: auto;
+  padding: 4px 10px 16px;
+  flex: 1;
+}
+body.apidoc:not(.ov) {
+  grid-template-columns: minmax(0, 1fr) 0 0;
+}
+body.apidoc.side-open:not(.ov) {
+  grid-template-columns: minmax(0, 1fr) 0 var(--sw);
+}
+body.apidoc #main {
+  visibility: hidden;
+}
+body.apidoc.ov #main {
+  visibility: visible;
+}
+body.apidoc #explorer {
+  width: calc(100% - 2 * var(--m));
+  margin: 0 var(--m) var(--m);
+} /* the whole page, as far from each side as the top bar */
+.ropen {
+  margin: 8px 0 14px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: var(--dbg);
+  overflow: hidden;
+}
+.ropen .rr {
+  padding: 10px 14px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.chev {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.18s;
+}
+:is(.ropen, .sf[open] > summary) .chev {
+  transform: rotate(90deg);
+}
+.rcard.dep:not(.ropen) {
+  opacity: 0.55;
+}
+.rr .rp .sum,
+.rg em {
+  display: none;
+}
+/* the big card: the documentation, one block per route in the colour of its method; open, what it takes and returns stand next to what runs it */
+body.apidoc #tree {
+  container: routes / inline-size;
+  padding: 0 var(--m) var(--m);
+}
+body.apidoc #tree .rg {
+  align-items: baseline;
+  justify-content: flex-start;
+  padding: calc(1.6 * var(--m)) 0 calc(0.6 * var(--m));
+  font: 600 17px var(--font);
+  color: var(--text);
+}
+body.apidoc #tree .rg:first-child {
+  padding-top: calc(0.5 * var(--m));
+}
+body.apidoc #tree .rg em {
+  display: block;
+  font: 13px var(--font);
+  color: var(--muted);
+}
+body.apidoc #tree .rg span {
+  margin-left: auto;
+}
+body.apidoc .rcard {
+  margin: 0 0 calc(0.6 * var(--m));
+  border: 1px solid color-mix(in srgb, var(--c) 34%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 6%, var(--dcard));
+  overflow: hidden;
+}
+body.apidoc #tree .rcard .rr {
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px 9px 9px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body.apidoc #tree .rcard .rr:hover {
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+}
+body.apidoc #tree .ropen .rr {
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 26%, var(--line));
+}
+body.apidoc #tree .rr .mth {
+  width: 84px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: calc(1.5 * var(--ln));
+  color: #fff;
+  background: color-mix(in srgb, var(--c) 78%, #000);
+}
+body.apidoc #tree .rr .rp {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+body.apidoc #tree .rr .rp b {
+  flex: none;
+  max-width: 60%;
+  font-size: 14px;
+}
+body.apidoc #tree .rr .rp .sum {
+  display: block;
+  min-width: 0;
+  font: 13px var(--font);
+}
+body.apidoc #tree .rr .rp .src {
+  display: block;
+  flex: none;
+  margin-left: auto;
+  font: 12px var(--mono);
+}
+body.apidoc #tree .rr .chev {
+  margin-left: 0;
+}
+/* an open route, in Swagger's order, the same in the big card and in the side bar: there, only what is sent and what came back. What only the big card shows is .bo */
+body:not(.apidoc) .bo {
+  display: none;
+}
+#tree {
+  container: routes / inline-size;
+}
+.rbody {
+  --sh: 40px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--dbg);
+}
+.rbody > * {
+  min-width: 0;
+}
+body.apidoc .rbody {
+  --sh: 46px;
+}
+body.apidoc .rdoc {
+  display: contents;
+}
+body:not(.apidoc) .rrun + .rdoc,
+body.apidoc #runout {
+  display: none;
+}
+.rdoc > * {
+  min-width: 0;
+}
+.rbody .rd {
+  padding: var(--m);
+  border: 0;
+  max-height: 30vh;
+  overflow: auto;
+}
+body.apidoc .rbody .rd {
+  order: -1;
+  font-size: 14px;
+}
+.rbody .rd b {
+  display: none;
+}
+.rbody .rd p {
+  margin: 0;
+  max-width: 90ch;
+  color: var(--text);
+}
+.sh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--sh);
+  padding: 0 var(--m);
+  border-block: 1px solid var(--line);
+  background: color-mix(in srgb, var(--c) 5%, var(--dcard));
+  font: 600 14px var(--font);
+}
+.sh i {
+  font: 11px var(--font);
+  color: #ef4444;
+}
+.sh small {
+  margin-left: auto;
+  font: 11.5px var(--mono);
+  color: var(--faint);
+}
+.rbody > :first-child .sh:first-child,
+.ask > div > :first-child.sh,
+.ask > div > :first-child > .sh:first-child {
+  border-top: 0;
+}
+body.apidoc .rbody:has(.rd) :is(.ask > div > :first-child.sh, .ask > div > :first-child > .sh:first-child) {
+  border-top: 1px solid var(--line);
+}
+.sh .code {
+  font: normal 600 12px var(--mono);
+  color: var(--c);
+}
+.nop {
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 14px var(--m);
+  color: var(--muted);
+  font: 13px var(--font);
+}
+.ask {
+  --field: 32px;
+  position: relative;
+}
+.ask > .play {
+  position: absolute;
+  right: var(--m);
+  top: calc((var(--sh) - var(--btn)) / 2);
+  bottom: auto;
+  margin: 0;
+} /* where Swagger has Try it out */
+.rfs {
+  max-height: 44vh;
+  overflow: auto;
+  padding: 8px var(--m);
+}
+.rfs .rf {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+  gap: 4px var(--m);
+  padding: 10px 0;
+}
+.rfs .rf:first-child {
+  border-top: 0;
+}
+.rfs .rf + .rf {
+  border-top: 1px solid var(--line);
+}
+.rf label {
+  color: var(--text);
+  font-size: 13px;
+  line-height: var(--field);
+}
+.rf .pnote {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font: 12.5px/1.5 var(--font);
+}
+.rf .pnote code {
+  font: 12px var(--mono);
+  color: #8b5cf6;
+}
+.ex nav {
+  display: flex;
+  gap: 4px;
+  padding: 12px var(--m) 8px;
+}
+.ex nav button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  font: 500 12.5px var(--font);
+  color: var(--muted);
+}
+.ex nav button:first-child {
+  margin-left: -10px;
+}
+.ex:not(.alt) nav button:first-child,
+.ex.alt nav button:last-child {
+  color: var(--text);
+  background: var(--sel);
+}
+.ex:not(.alt) nav button:first-child {
+  margin-left: 0;
+}
+.ex.alt nav button:first-child {
+  margin-left: 0;
+}
+.ex > .sch {
+  display: none;
+}
+.ex.alt > .sch {
+  display: block;
+}
+.ex.alt > .one {
+  display: none;
+}
+.ask .ex .rf.wide {
+  padding: 0 var(--m) var(--m);
+  border: 0;
+}
+.ask .ex > .rf:first-child,
+.ex > pre.val:first-child {
+  margin-top: var(--m);
+}
+.ask .ex textarea {
+  border-radius: 12px;
+  background: var(--dcard);
+  resize: none;
+  overflow: auto;
+  padding: 12px 14px;
+  height: auto;
+  min-height: 96px;
+  max-height: 44vh;
+  field-sizing: content;
+}
+.ex pre.val {
+  margin: 0 var(--m) var(--m);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--dcard);
+  max-height: 44vh;
+  overflow: auto;
+  font: 12px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sch {
+  margin: 0 var(--m) var(--m);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--dcard);
+  max-height: 50vh;
+  overflow: auto;
+}
+.sch > .st {
+  padding: 10px 16px;
+  font: 600 12.5px var(--mono);
+}
+.sf > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.sf > summary::-webkit-details-marker {
+  display: none;
+}
+.sf > summary:hover {
+  background: var(--hover);
+}
+.sf > summary .fr span::after {
+  content: " ›";
+  color: var(--faint);
+}
+.sf[open] > summary .fr span::after {
+  content: " ⌄";
+}
+.kids {
+  margin-left: 22px;
+  border-left: 1px solid var(--line2);
+}
+.sch .fr .nt,
+.schemas .fr .nt {
+  grid-column: 2;
+}
+.sch .fr,
+.schemas .fr,
+.rbody .part > .fr {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+}
+.sch .more,
+.schemas .more {
+  position: sticky;
+  bottom: 0;
+  background: var(--dcard);
+}
+.rf.wide.one > label {
+  display: none;
+}
+.resp {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+}
+.resp + .resp {
+  border-top: 1px solid var(--line);
+}
+.resp > b {
+  padding: 14px 0 0 var(--m);
+  font: 600 14px/20px var(--mono);
+  color: var(--k);
+}
+.resp .nop {
+  padding: 14px var(--m) 14px 0;
+}
+.resp .ex nav {
+  padding-left: 0;
+  padding-top: 0;
+}
+.resp .ex :is(pre.val, .sch) {
+  margin-left: 0;
+}
+.resp .mt {
+  font: 12px var(--mono);
+  color: var(--faint);
+  margin-left: 10px;
+}
+@container routes (max-width: 520px) {
+  .rfs .rf {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .rf label {
+    line-height: 22px;
+  }
+  .resp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .resp > b {
+    padding-top: 12px;
+  }
+  .resp .nop {
+    padding: 2px var(--m) 10px;
+  }
+  .resp .ex nav {
+    padding-left: var(--m);
+  }
+  .resp .ex :is(pre.val, .sch) {
+    margin-left: var(--m);
+  }
+  .sch .fr,
+  .rbody .part > .fr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-left: var(--m);
+    padding-right: var(--m);
+  }
+  .kids {
+    margin-left: 10px;
+  }
+}
+.schemas > .sf {
+  margin: 0 0 calc(0.6 * var(--m));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.sr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(0.75 * var(--m)) var(--m);
+  font: 13px/20px var(--mono);
+}
+.sr b {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sr span {
+  flex: none;
+  color: var(--muted);
+}
+.schemas > .sf > .kids {
+  margin: 0;
+  border: 0;
+  max-height: 60vh;
+  overflow: auto;
+}
+.xnote {
+  color: var(--muted);
+  padding: 10px 8px;
+  font-size: 13px;
+}
+
+/* API routes in the sidebar */
+.rr {
+  --ln: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.rg {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 10px 5px;
+  font: 500 12px var(--font);
+  color: var(--muted);
+}
+.rg:first-child {
+  padding-top: 4px;
+}
+.rg span {
+  font: 11px/18px var(--mono);
+  color: var(--faint);
+}
+.rr:hover {
+  background: var(--hover);
+}
+.rr.sel {
+  background: var(--sel);
+}
+.rr .mth {
+  flex: none;
+  width: 52px;
+  text-align: center;
+  border-radius: 6px;
+  font: 700 10.5px/var(--ln) var(--mono);
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+.rr .rp {
+  min-width: 0;
+}
+.rr .rp b {
+  display: block;
+  font: 600 12.5px/var(--ln) var(--mono);
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.rr .rp span {
+  display: block;
+  font: 11.5px var(--mono);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr.sel .rp b {
+  font-weight: 700;
+}
+
+/* API routes */

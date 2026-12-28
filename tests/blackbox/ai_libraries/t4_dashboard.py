@@ -3,7 +3,7 @@ import base64, re, threading
 from common import *
 from cases import cases
 with Env("t4", 20280, args=("--loop", "asyncio")) as e:
-    c = ready(e); D = f"http://127.0.0.1:{e.dash}"; rt = {r["full_path"]: i for i, r in enumerate(c.get(D + "/api/routes").json()["routes"])}
+    c = ready(e); D = f"http://127.0.0.1:{e.dash}"; rt = {r["path"]: i for i, r in enumerate(c.get(D + "/api/app").json()["routes"])}
     def go(path, body, stop_after=None):
         p, _, q = path.partition("?"); tpl = re.sub(r"/human/[^/]+", "/human/{thread}", p)
         i = c.post(D + "/api/run", json={"route": f"route:{rt[tpl]}", "method": "POST", "path": p, "query": q, "headers": [["content-type", "application/json"]], "body": base64.b64encode(json.dumps(body).encode()).decode() if body else ""}).json()["id"]

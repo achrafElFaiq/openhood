@@ -6,9 +6,11 @@ OpenHood starts inside your app's process, so the dashboard runs wherever the ap
 
 Each worker serves its own dashboard, on its own port, printed at start. All workers save to the same file, so each dashboard shows the runs of all.
 
+With `host="0.0.0.0"`, only the first worker opens the dashboard. The others print that the port is taken.
+
 ## `--reload`
 
-Works. After each reload the code is read again.
+Works. The dashboard comes back at the same address after each reload.
 
 ## Docker or a remote machine
 
@@ -27,5 +29,4 @@ docker run -p 8000:8000 -p 8770:8770 my-app
 
 ## Right after a start
 
-Requests are followed and saved from the first one. The code is read in the background: about 2 seconds for a small app, more for a large one.
-Runs from the very first second can be missing their functions.
+Requests are followed and saved from the first one.

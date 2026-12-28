@@ -10,9 +10,9 @@ for f in ["core", "robust", "warmup", "followup", "followup2"]:
             r["actual"] = "error record has no line field; its 'statement' is the whole try block: try: int(\"abc\") ... except ValueError: return \"recovered\""
         R.append(r)
 first = [("responses identical with and without openhood (status, headers, body) over 16 requests","no diffs","no diffs",True),
- ("OPENHOOD=0: no dashboard port opened","port closed","port closed",True),
- ("OPENHOOD=0: app responses unchanged","no diffs","no diffs",True),
- ("OPENHOOD=0: nothing saved","no files","no files",True),
+ ("under pytest: no dashboard port opened","port closed","port closed",True),
+ ("under pytest: app responses unchanged","no diffs","no diffs",True),
+ ("under pytest: nothing saved","no files","no files",True),
  ("pytest switch (PYTEST_CURRENT_TEST env set): dashboard off, app works","dashboard closed, 200","closed, 200",True),
  ("pytest switch (module named `pytest` imported, PYTEST_CURRENT_TEST not set): dashboard off","dashboard closed","dashboard OPEN, app 200",False)]
 for a,e,ac,ok in first: R.append(dict(aspect=a, expected=e, actual=ac, ok=ok))

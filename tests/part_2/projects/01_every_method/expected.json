@@ -1,0 +1,25 @@
+{
+  "title": "Every HTTP method, usual or not, accepted by one route or by several with the same path",
+  "steps": [
+    {"send": "GET /all/1", "route": "/all/{n}"},
+    {"send": "HEAD /all/2", "route": "/all/{n}"},
+    {"send": "POST /all/3", "route": "/all/{n}"},
+    {"send": "PUT /all/4", "route": "/all/{n}"},
+    {"send": "PATCH /all/5", "route": "/all/{n}"},
+    {"send": "DELETE /all/6", "route": "/all/{n}"},
+    {"send": "OPTIONS /all/7", "route": "/all/{n}"},
+    {"send": "TRACE /all/8", "route": "/all/{n}"},
+    {"send": "QUERY /all/9", "route": "/all/{n}"},
+    {"send": "PURGE /all/10", "route": "/all/{n}"},
+    {"send": "PROPFIND /all/11", "route": "/all/{n}"},
+    {"send": "LOCK /all/12"},
+    {"send": "GET /read/13", "route": "/read/{n}"},
+    {"send": "HEAD /read/14", "route": "/read/{n}"},
+    {"send": "POST /read/15", "route": "/read/{n}"},
+    {"send": "DELETE /read/16"},
+    {"send": "OPTIONS /read/17"},
+    {"send": "HEAD /only-get/18"},
+    {"send": "POST /only-get/x19"},
+    {"send": "GET /only-get/x20", "route": "/only-get/{n}"}
+  ]
+}

@@ -21,7 +21,7 @@ async def batch(port, a, b):
     await asyncio.gather(*[w() for _ in range(4)])
     return st.median(lat), q(lat, .99), bad
 rows = []
-for m, p in [("base", 20630), ("nosave", 20631), ("on", 20632)]:
+for m, p in [("base", 20630), ("on", 20632)]:
     s = Server(m, p, f"t5_{m}")
     try:
         for a in range(0, N, STEP):

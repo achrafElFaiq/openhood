@@ -17,6 +17,11 @@
     </button>
   </div>
 </header>
+<script>
+  // a tab clicked before the page has its code: opened by js/start.js
+  const earlyClicks = [], noteClick = (e) => { const button = e.target.closest("button"); if (button) earlyClicks.push(button); };
+  document.querySelector("#topbar").addEventListener("click", noteClick);
+</script>
 
 <aside id="explorer">
   <div class="xhead">
@@ -44,6 +49,6 @@
 
 <aside id="side"><div class="shead"><button class="btn icon back" id="s-back" title="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="dot"></span><div><h2 id="s-title"></h2><div class="sub" id="s-sub"></div></div><button class="btn icon close" id="s-close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sbody" id="s-body"></div></aside>
 
-<script type="module" src="/page.js"></script>
+<script type="module" src="/js/start.js"></script>
 </body>
 </html>

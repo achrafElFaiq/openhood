@@ -1,32 +1,84 @@
-"""The routes the running app really serves. The code gives each route its documentation; the app decides which routes exist."""
+"""The routes of the running app: which one a request is for, and what it receives and returns."""
 
 from __future__ import annotations
 
 import functools
 import inspect
-from pathlib import Path
+import re
 
-from ..recording.label import of_type
+from fastapi.routing import iter_route_contexts
+from starlette.routing import Match, compile_path, get_route_path
+
+from ..read_app import is_fastapi_page, methods_of, user_routes
+from ..storage.kind_of_data import of_type
 
 
-def _walk(routes, prefix: str = ""):
-    """(route, full path) of every route, inside mounted apps too."""
-    import fastapi.routing
-    expand = getattr(fastapi.routing, "iter_route_contexts", None)  # recent versions keep an included router as one entry
-    for r in expand(routes) if expand else routes:
-        path = prefix + (getattr(r, "path", "") or "")
-        if getattr(r, "endpoint", None):
-            yield r, path
-        elif inner := getattr(r, "routes", None) or getattr(getattr(r, "original_route", None), "routes", None):
-            yield from _walk(inner, path)
+class Route:
+    """One route a user can call: its full path, the methods it accepts, and what the code says about it."""
+
+    def __init__(self, path: str, route):
+        self.path, self.endpoint, self.about = path, route.endpoint, _about(route, path)
+        self.shown = methods_of(route)
+        self.methods = {*self.shown, *(getattr(route, "methods", None) or [])}
+        if "GET" in self.methods and not getattr(route, "methods", None):      # a class that answers HEAD with its get()
+            self.methods.add("HEAD")
+        self.pattern = _pattern(path)
+
+    def accepts(self, method: str) -> bool:
+        return method in self.methods or "ANY" in self.methods
+
+
+class Routes:
+    """The routes of the app, to find the one a request was for."""
+
+    def __init__(self, app):
+        self.app = app
+        self._read()
+
+    def _read(self) -> None:
+        self.by_function: dict[int, list[Route]] = {}
+        for path, route in user_routes(self.app):
+            self.by_function.setdefault(id(route.endpoint), []).append(Route(path, route))
+
+    def about(self) -> dict:
+        return {(method, route.path): route.about for routes in self.by_function.values() for route in routes for method in route.shown}
+
+    def of(self, watched) -> Route | None:
+        """The route a request was for, None when it is not a route of the user. Notes the address on the run."""
+        run, request = watched.run, watched.sent_to_routes or watched.arrived
+        run.request["path"] = self._address(watched.arrived)
+        if route := self._find((watched.at_routes or {}).get("endpoint"), request):
+            return route
+        function, values = routed(self.app, request)               # a middleware answered, or the route is new
+        if function is None or is_fastapi_page(function):
+            return None
+        run.request["params"] = run.request.get("params") or values
+        if not self._find(function, request):                      # added while the app runs
+            self._read()
+        return self._find(function, request)
+
+    def _find(self, function, request: dict) -> Route | None:
+        """One function can be behind several routes: the address tells which one."""
+        method, path = request.get("method", "WEBSOCKET"), get_route_path(request)
+        return next((route for route in self.by_function.get(id(function), [])
+                     if route.accepts(method) and route.pattern.match(path)), None)
+
+    def _address(self, arrived: dict) -> str:
+        """The address the visitor sent. `uvicorn --root-path /api` adds /api in front of it; the place of a mounted app is part of it."""
+        if self.app.root_path:
+            return arrived["path"]
+        return get_route_path({"path": arrived["path"], "root_path": arrived.get("app_root_path", arrived.get("root_path", ""))})
+
+
+def _pattern(path: str):
+    try:
+        return compile_path(path)[0]
+    except (ValueError, AssertionError):                           # the same name twice: in a mount and in its route
+        return re.compile("^" + re.sub(r"\\{[^{}]*\\}", lambda m: ".*" if ":path" in m[0] else "[^/]+", re.escape(path)) + "$")
 
 
 def routed(app, scope: dict):
     """(function, values in the path) of the route a request is for, found as the app's router finds it; (None, {}) when it has none."""
-    import fastapi.routing
-    from starlette.routing import Match, compile_path, get_route_path
-    expand = getattr(fastapi.routing, "iter_route_contexts", None)
-
     def find(routes, scope):
         for r in routes:
             match, child = r.matches(dict(scope))
@@ -34,20 +86,27 @@ def routed(app, scope: dict):
                 continue
             if inner := getattr(r, "routes", None):                # an app mounted in this one
                 return find(inner, {**scope, **child})
-            if child.get("endpoint") or not expand:
-                return child.get("endpoint"), {k: str(v) for k, v in child.get("path_params", {}).items()}
-            for c in expand([r]):                                  # an included router says only that one of its routes matches
+            if child.get("endpoint"):
+                return child["endpoint"], {k: str(v) for k, v in child.get("path_params", {}).items()}
+            for c in iter_route_contexts([r]):                     # an included router says only that one of its routes matches
                 methods = getattr(c, "methods", None)
                 if ((scope["type"] == "websocket") == (not methods) and (not methods or scope["method"] in methods)
                     and (m := compile_path(c.path)[0].match(get_route_path(scope)))):
                     return getattr(c, "endpoint", None), m.groupdict()
             return None, {}
         return None, {}
-    return find(app.routes, {**scope, "root_path": getattr(app, "root_path", "") or scope.get("root_path", "")})
+    return find(app.routes, scope)
 
 
 def _where(fn):
     """(absolute file, first line, name) of the function behind an endpoint or a dependency."""
+    try:
+        return _find(fn)
+    except Exception:                                              # an object that raises when it is looked at
+        return None
+
+
+def _find(fn):
     while isinstance(fn, functools.partial):
         fn = fn.func
     fn = inspect.unwrap(fn)
@@ -57,72 +116,6 @@ def _where(fn):
         fn = getattr(fn, "__func__", None) or getattr(type(fn), "__call__", None)
     code = getattr(getattr(fn, "__func__", fn), "__code__", None)
     return (code.co_filename, code.co_firstlineno, code.co_name) if code else None
-
-
-def actual(app, root: Path, api: dict, model: dict) -> dict:
-    """`api` with the served routes only, at the paths they are served at."""
-    defs: dict = {}
-    files = {str(root / f["file"]): f["file"] for f in model["files"]}
-    for sid, s in model["scopes"].items():
-        if s["kind"] in ("FunctionDef", "AsyncFunctionDef"):
-            defs.setdefault((str(root / s["file"]), s["name"]), []).append((s["line"], sid))
-
-    def scope_of(fn) -> str | None:
-        at = _where(fn)
-        if not at:
-            return None
-        # the first line includes decorators
-        return next((sid for line, sid in sorted(defs.get((at[0], at[2]), [])) if line >= at[1]), None)
-
-    def depends(d) -> list[dict]:
-        return [{"text": getattr(x.call, "__name__", type(x.call).__name__), "ids": [i] if (i := scope_of(x.call)) else [],
-                 "scheme": None, "library": "", "scopes": []}
-                for x in getattr(d, "dependencies", []) if x.call]
-
-    def merged(old: list[dict], new: list[dict]) -> list[dict]:     # the app's dependencies, with what the code says about them
-        have = {i for x in old for i in x["ids"]}
-        return old + [x for x in new if x["ids"] and not have & set(x["ids"])]
-
-    sub = {k: list(v) for k, v in api.get("sub_dependencies", {}).items()}
-
-    def nested(d) -> None:
-        for x in getattr(d, "dependencies", []):
-            if a := scope_of(x.call):
-                for y in x.dependencies:
-                    if (b := scope_of(y.call)) and b not in sub.setdefault(a, []):
-                        sub[a].append(b)
-            nested(x)
-
-    read = [dict(r) for r in api["routes"]]
-    out = []
-    for r, path in _walk(app.routes):
-        handler = scope_of(r.endpoint)
-        at = _where(r.endpoint)
-        if not handler and not (at and at[0] in files):
-            continue                                                # /docs, /openapi.json, a library's own routes
-        ws = not getattr(r, "methods", None)
-        for method in ["WEBSOCKET"] if ws else sorted(r.methods - ({"HEAD"} if len(r.methods) > 1 else set())):
-            same = [x for x in read if handler and x["handler"] == handler and x["method"] == method]
-            found = (next((x for x in same if x["full_path"] == path), None)
-                     or next((x for x in same if x["path"] and path.endswith(x["path"])), None)
-                     or (same[0] if len(same) == 1 else None))
-            # a lambda has no function of its own
-            s = model["scopes"][handler] if handler else {"file": files[at[0]], "line": at[1]}
-            deps = depends(getattr(r, "dependant", None))
-            nested(getattr(r, "dependant", None))
-            x = {**found, "depends_on": merged(found["depends_on"], deps)} if found else {
-                "method": method, "path": path, "router": None, "app": None, "handler": handler, "file": s["file"],
-                "line": s["line"],
-                "dependencies": [d["text"] for d in deps], "depends_on": deps,
-                "docs": {"tags": [str(t) for t in getattr(r, "tags", None) or []],
-                         "summary": getattr(r, "summary", None) or (r.name or "").replace("_", " ").title(),
-                         "description": getattr(r, "description", "") or "",
-                         "operation_id": "", "deprecated": bool(getattr(r, "deprecated", False)),
-                         "in_schema": getattr(r, "include_in_schema", True), "parameters": [], "body": None, "security": [],
-                         "responses": [], "extra": None}}
-            out.append({**x, "full_path": path, "served": True})
-    out.sort(key=lambda r: (r["full_path"], r["method"]))
-    return {**api, "routes": out, "sub_dependencies": sub}
 
 
 def _read_names(d) -> set[str]:
@@ -150,27 +143,6 @@ def _about(r, path: str) -> dict:
     for x in getattr(d, "dependencies", None) or []:
         body = [*body, *(getattr(x, "body_params", None) or [])]
     info = getattr(body[0], "field_info", None) if len(body) == 1 else None
-    return {"socket": not getattr(r, "methods", None), "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
+    return {"socket": methods_of(r) == ["WEBSOCKET"], "in_path": "{" in path, "headers": _read_names(d), "query": _query(d),
             "input": of_type(getattr(info, "annotation", None)),
             "output": of_type(getattr(r, "response_model", None)), "function": _where(r.endpoint)}
-
-
-def own(app, files) -> dict[int, list[tuple[str, str, dict]]]:
-    """Like `served`, from the app alone: the routes whose function is written in one of `files`."""
-    out: dict = {}
-    for r, path in _walk(app.routes):
-        if (at := _where(r.endpoint)) and at[0] in files:
-            methods = getattr(r, "methods", None) or {"WEBSOCKET"}
-            for method in methods - ({"HEAD"} if len(methods) > 1 else set()):
-                out.setdefault(id(r.endpoint), []).append((method, path, _about(r, path)))
-    return out
-
-
-def served(app, api: dict) -> dict[int, list[tuple[str, str, dict]]]:
-    """The function object behind a route -> [(method, full path, what the code says about it)], for the routes of the map."""
-    own, out = {(r["method"], r["full_path"]) for r in api["routes"]}, {}
-    for r, path in _walk(app.routes):
-        for method in getattr(r, "methods", None) or ["WEBSOCKET"]:
-            if (method, path) in own:
-                out.setdefault(id(r.endpoint), []).append((method, path, _about(r, path)))
-    return out

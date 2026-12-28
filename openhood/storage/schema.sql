@@ -38,12 +38,12 @@ CREATE TABLE run (
   path         TEXT NOT NULL,                              -- as called: /users/42
   started_at   INTEGER NOT NULL CHECK (started_at > 0),    -- microseconds, UTC
   duration_us  INTEGER NOT NULL CHECK (duration_us >= 0),
-  status       INTEGER CHECK (status BETWEEN 100 AND 599), -- NULL: no answer was started
+  status       INTEGER,                                    -- NULL: no answer was started
   stopped      INTEGER NOT NULL CHECK (stopped IN (0, 1)), -- before its end, by the page or by a client that left
-  traced       INTEGER NOT NULL CHECK (traced IN (0, 1)),  -- 0: the functions were not followed (the code was still being read)
+  traced       INTEGER NOT NULL CHECK (traced IN (0, 1)),  -- 0: the functions were not followed (another tool holds Python's monitoring)
   input_id     INTEGER REFERENCES payload(id) ON DELETE RESTRICT,
   output_id    INTEGER REFERENCES payload(id) ON DELETE RESTRICT,
-  input_label  TEXT,                                       -- one word for each: ChatRequest, JSON, File, Nothing (label.py)
+  input_label  TEXT,                                       -- one word for each: ChatRequest, JSON, File, Nothing (kind_of_data.py)
   output_label TEXT,
   output_type  TEXT,
   output_size  INTEGER NOT NULL DEFAULT 0 CHECK (output_size >= 0),
@@ -139,3 +139,9 @@ CREATE TABLE route_fact (                                  -- what is known abou
   PRIMARY KEY (route_id, fact_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX route_fact_by_fact ON route_fact(fact_id);
+
+CREATE TABLE call_version (                                -- every version of the caller that made a call
+  fact_id    INTEGER NOT NULL REFERENCES fact(id) ON DELETE CASCADE,
+  version_id INTEGER NOT NULL REFERENCES function_version(id) ON DELETE CASCADE,
+  PRIMARY KEY (fact_id, version_id)
+) STRICT, WITHOUT ROWID;

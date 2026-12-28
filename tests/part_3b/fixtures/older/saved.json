@@ -1,0 +1,731 @@
+[
+ {
+  "run": {
+   "id": 5,
+   "route_id": 1,
+   "source": "http",
+   "path": "/buy/3",
+   "started_at": 1798150510880036,
+   "duration_us": 920,
+   "status": 200,
+   "stopped": 0,
+   "traced": 1,
+   "input_id": 24,
+   "output_id": 25,
+   "input_label": "Parameters",
+   "output_label": "JSON",
+   "output_type": "application/json",
+   "output_size": 25,
+   "dropped": 0,
+   "method": "GET",
+   "route": "/buy/{copies}",
+   "input": "{\"path\": {\"copies\": \"3\"}}",
+   "output": "{\"name\": \"ada\", \"price\": 21}"
+  },
+  "calls": [
+   {
+    "step": 0,
+    "parent_step": null,
+    "order_no": 1,
+    "file": "app.py",
+    "qualname": "buy",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 400,
+    "duration_us": 130,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "3"
+     },
+     {
+      "name": "name",
+      "value": "'ada'"
+     }
+    ],
+    "output": "{'name': 'ada', 'price': 21}",
+    "error_no": null,
+    "detail": {
+     "lines": [
+      21,
+      23
+     ],
+     "seen": {
+      "21": [
+       {
+        "copies": 0
+       }
+      ],
+      "23": [
+       {
+        "name": 1,
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "3",
+      "'ada'"
+     ],
+     "spans": {
+      "21": 21,
+      "23": 23
+     },
+     "own": [
+      19,
+      21,
+      22,
+      23
+     ],
+     "head": 20,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "3",
+       "after": "3"
+      },
+      {
+       "name": "name",
+       "before": "'ada'",
+       "after": "'ada'"
+      }
+     ]
+    },
+    "line": 19
+   },
+   {
+    "step": 1,
+    "parent_step": 0,
+    "order_no": 2,
+    "file": "app.py",
+    "qualname": "price",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 420,
+    "duration_us": 30,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "3"
+     }
+    ],
+    "output": "21",
+    "error_no": null,
+    "detail": {
+     "lines": [
+      12
+     ],
+     "seen": {
+      "12": [
+       {
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "3"
+     ],
+     "spans": {
+      "12": 12
+     },
+     "own": [
+      11,
+      12
+     ],
+     "head": 11,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "3",
+       "after": "3"
+      }
+     ],
+     "from_line": 23
+    },
+    "line": 11
+   }
+  ],
+  "errors": [],
+  "external": [],
+  "new": []
+ },
+ {
+  "run": {
+   "id": 4,
+   "route_id": 1,
+   "source": "http",
+   "path": "/buy/x",
+   "started_at": 1798150510878496,
+   "duration_us": 1150,
+   "status": 422,
+   "stopped": 0,
+   "traced": 1,
+   "input_id": 22,
+   "output_id": 23,
+   "input_label": "Parameters",
+   "output_label": "Validation error",
+   "output_type": "application/json",
+   "output_size": 149,
+   "dropped": 0,
+   "method": "GET",
+   "route": "/buy/{copies}",
+   "input": "{\"path\": {\"copies\": \"x\"}}",
+   "output": "{\"detail\": [{\"type\": \"int_parsing\", \"loc\": [\"path\", \"copies\"], \"msg\": \"Input should be a valid integer, unable to parse string as an integer\", \"input\": \"x\"}]}"
+  },
+  "calls": [],
+  "errors": [],
+  "external": [],
+  "new": [
+   {
+    "kind": "refused",
+    "place": "path.copies",
+    "type": "int_parsing",
+    "number": 0,
+    "file": null,
+    "qualname": null,
+    "callee": null
+   }
+  ]
+ },
+ {
+  "run": {
+   "id": 3,
+   "route_id": 1,
+   "source": "http",
+   "path": "/buy/9",
+   "started_at": 1798150510873419,
+   "duration_us": 1060,
+   "status": 500,
+   "stopped": 0,
+   "traced": 1,
+   "input_id": 17,
+   "output_id": null,
+   "input_label": "Parameters",
+   "output_label": "Nothing",
+   "output_type": null,
+   "output_size": 0,
+   "dropped": 0,
+   "method": "GET",
+   "route": "/buy/{copies}",
+   "input": "{\"path\": {\"copies\": \"9\"}}",
+   "output": null
+  },
+  "calls": [
+   {
+    "step": 0,
+    "parent_step": null,
+    "order_no": 1,
+    "file": "app.py",
+    "qualname": "buy",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 480,
+    "duration_us": 200,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "9"
+     },
+     {
+      "name": "name",
+      "value": "'ada'"
+     }
+    ],
+    "output": null,
+    "error_no": 1,
+    "detail": {
+     "lines": [
+      21,
+      22
+     ],
+     "seen": {
+      "21": [
+       {
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "9"
+     ],
+     "spans": {
+      "21": 21
+     },
+     "own": [
+      19,
+      21,
+      22,
+      23
+     ],
+     "head": 20,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "9",
+       "after": "9"
+      },
+      {
+       "name": "name",
+       "before": "'ada'",
+       "after": "'ada'"
+      }
+     ]
+    },
+    "line": 19
+   },
+   {
+    "step": 1,
+    "parent_step": 0,
+    "order_no": 2,
+    "file": "app.py",
+    "qualname": "refuse",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 510,
+    "duration_us": 110,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "9"
+     }
+    ],
+    "output": null,
+    "error_no": 1,
+    "detail": {
+     "lines": [
+      16
+     ],
+     "own": [
+      15,
+      16
+     ],
+     "head": 15,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "9",
+       "after": "9"
+      }
+     ],
+     "from_line": 22
+    },
+    "line": 15
+   }
+  ],
+  "errors": [
+   {
+    "run_id": 3,
+    "no": 1,
+    "exception": "ValueError",
+    "code": null,
+    "message": "ValueError: only 9 left 🙂",
+    "statement": "raise ValueError(f\"only {copies} left 🙂\")",
+    "raised_step": 1,
+    "caught_step": null,
+    "escaped": 1,
+    "line": 16
+   }
+  ],
+  "external": [],
+  "new": [
+   {
+    "kind": "input",
+    "place": "copies",
+    "type": "int",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "refuse",
+    "callee": null
+   },
+   {
+    "kind": "call",
+    "place": "",
+    "type": "",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "buy",
+    "callee": "refuse"
+   },
+   {
+    "kind": "raised",
+    "place": "raise ValueError(f\"only {copies} left 🙂\")",
+    "type": "ValueError",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "refuse",
+    "callee": null
+   }
+  ]
+ },
+ {
+  "run": {
+   "id": 2,
+   "route_id": 1,
+   "source": "http",
+   "path": "/buy/2",
+   "started_at": 1798150510871365,
+   "duration_us": 1530,
+   "status": 200,
+   "stopped": 0,
+   "traced": 1,
+   "input_id": 9,
+   "output_id": 10,
+   "input_label": "Parameters",
+   "output_label": "JSON",
+   "output_type": "application/json",
+   "output_size": 26,
+   "dropped": 0,
+   "method": "GET",
+   "route": "/buy/{copies}",
+   "input": "{\"path\": {\"copies\": \"2\"}, \"query\": {\"name\": \"🙂\"}}",
+   "output": "{\"name\": \"🙂\", \"price\": 14}"
+  },
+  "calls": [
+   {
+    "step": 0,
+    "parent_step": null,
+    "order_no": 1,
+    "file": "app.py",
+    "qualname": "buy",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 650,
+    "duration_us": 130,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "2"
+     },
+     {
+      "name": "name",
+      "value": "'🙂'"
+     }
+    ],
+    "output": "{'name': '🙂', 'price': 14}",
+    "error_no": null,
+    "detail": {
+     "lines": [
+      21,
+      23
+     ],
+     "seen": {
+      "21": [
+       {
+        "copies": 0
+       }
+      ],
+      "23": [
+       {
+        "name": 1,
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "2",
+      "'🙂'"
+     ],
+     "spans": {
+      "21": 21,
+      "23": 23
+     },
+     "own": [
+      19,
+      21,
+      22,
+      23
+     ],
+     "head": 20,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "2",
+       "after": "2"
+      },
+      {
+       "name": "name",
+       "before": "'🙂'",
+       "after": "'🙂'"
+      }
+     ]
+    },
+    "line": 19
+   },
+   {
+    "step": 1,
+    "parent_step": 0,
+    "order_no": 2,
+    "file": "app.py",
+    "qualname": "price",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 680,
+    "duration_us": 30,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "2"
+     }
+    ],
+    "output": "14",
+    "error_no": null,
+    "detail": {
+     "lines": [
+      12
+     ],
+     "seen": {
+      "12": [
+       {
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "2"
+     ],
+     "spans": {
+      "12": 12
+     },
+     "own": [
+      11,
+      12
+     ],
+     "head": 11,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "2",
+       "after": "2"
+      }
+     ],
+     "from_line": 23
+    },
+    "line": 11
+   }
+  ],
+  "errors": [],
+  "external": [],
+  "new": []
+ },
+ {
+  "run": {
+   "id": 1,
+   "route_id": 1,
+   "source": "http",
+   "path": "/buy/1",
+   "started_at": 1798150510840920,
+   "duration_us": 29930,
+   "status": 200,
+   "stopped": 0,
+   "traced": 1,
+   "input_id": 1,
+   "output_id": 2,
+   "input_label": "Parameters",
+   "output_label": "JSON",
+   "output_type": "application/json",
+   "output_size": 24,
+   "dropped": 0,
+   "method": "GET",
+   "route": "/buy/{copies}",
+   "input": "{\"path\": {\"copies\": \"1\"}}",
+   "output": "{\"name\": \"ada\", \"price\": 7}"
+  },
+  "calls": [
+   {
+    "step": 0,
+    "parent_step": null,
+    "order_no": 1,
+    "file": "app.py",
+    "qualname": "buy",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 28160,
+    "duration_us": 920,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "1"
+     },
+     {
+      "name": "name",
+      "value": "'ada'"
+     }
+    ],
+    "output": "{'name': 'ada', 'price': 7}",
+    "error_no": null,
+    "detail": {
+     "lines": [
+      21,
+      23
+     ],
+     "seen": {
+      "21": [
+       {
+        "copies": 0
+       }
+      ],
+      "23": [
+       {
+        "name": 1,
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "1",
+      "'ada'"
+     ],
+     "spans": {
+      "21": 21,
+      "23": 23
+     },
+     "own": [
+      19,
+      21,
+      22,
+      23
+     ],
+     "head": 20,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "1",
+       "after": "1"
+      },
+      {
+       "name": "name",
+       "before": "'ada'",
+       "after": "'ada'"
+      }
+     ]
+    },
+    "line": 19
+   },
+   {
+    "step": 1,
+    "parent_step": 0,
+    "order_no": 2,
+    "file": "app.py",
+    "qualname": "price",
+    "is_current": 1,
+    "via_package": null,
+    "via_name": null,
+    "start_us": 28510,
+    "duration_us": 70,
+    "items": null,
+    "input": [
+     {
+      "name": "copies",
+      "value": "1"
+     }
+    ],
+    "output": "7",
+    "error_no": null,
+    "detail": {
+     "lines": [
+      12
+     ],
+     "seen": {
+      "12": [
+       {
+        "copies": 0
+       }
+      ]
+     },
+     "texts": [
+      "1"
+     ],
+     "spans": {
+      "12": 12
+     },
+     "own": [
+      11,
+      12
+     ],
+     "head": 11,
+     "vars": [
+      {
+       "name": "copies",
+       "before": "1",
+       "after": "1"
+      }
+     ],
+     "from_line": 23
+    },
+    "line": 11
+   }
+  ],
+  "errors": [],
+  "external": [],
+  "new": [
+   {
+    "kind": "output",
+    "place": "return.price",
+    "type": "int",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "buy",
+    "callee": null
+   },
+   {
+    "kind": "output",
+    "place": "return.name",
+    "type": "str",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "buy",
+    "callee": null
+   },
+   {
+    "kind": "output",
+    "place": "return",
+    "type": "object",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "buy",
+    "callee": null
+   },
+   {
+    "kind": "input",
+    "place": "copies",
+    "type": "int",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "price",
+    "callee": null
+   },
+   {
+    "kind": "output",
+    "place": "return",
+    "type": "int",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "price",
+    "callee": null
+   },
+   {
+    "kind": "call",
+    "place": "",
+    "type": "",
+    "number": 0,
+    "file": "app.py",
+    "qualname": "buy",
+    "callee": "price"
+   }
+  ]
+ }
+]

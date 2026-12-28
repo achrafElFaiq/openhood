@@ -1,0 +1,22 @@
+{
+  "title": "Kiosk with a root that does not exist",
+  "category": "problems",
+  "covers": [
+    "root that is not a folder: an error at the call"
+  ],
+  "page": "error",
+  "apps": [
+    {
+      "start": [
+        "main:app"
+      ],
+      "name": "Kiosk",
+      "version": "0.1.0",
+      "summary": null,
+      "description": "",
+      "tags": [],
+      "problem": null,
+      "routes": []
+    }
+  ]
+}

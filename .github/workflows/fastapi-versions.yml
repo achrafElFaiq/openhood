@@ -1,0 +1,40 @@
+name: Read 88 projects on every FastAPI version
+run-name: "Read 88 projects on every FastAPI version · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [pyproject.toml, .github/workflows/fastapi-versions.yml]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part-1-projects:
+    name: "FastAPI ${{ matrix.fastapi }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        fastapi: [
+          "0.143.5", "0.144.0", "0.145.0", "0.146.0", "0.147.0", "0.148.0", "0.149.0",
+          "0.150.0", "0.151.0", "0.152.0", "0.153.0", "0.154.0", "0.155.0", "0.156.8",
+          "0.157.0", "0.158.2", "0.159.1", "0.160.0", "0.161.1", "0.162.7", "0.163.2",
+          "0.164.0", "0.165.2", "0.166.0", "0.167.0", "0.168.4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - run: uv sync --locked --no-editable --group tests
+      - run: uv pip install "fastapi==$FASTAPI"
+        env:
+          FASTAPI: ${{ matrix.fastapi }}
+      - run: uv run --no-sync python tests/part_1/run_projects.py

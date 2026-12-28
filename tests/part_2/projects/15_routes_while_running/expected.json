@@ -1,0 +1,25 @@
+{
+  "title": "Routes, routers, mounted apps and WebSockets added or removed by requests, while the app runs",
+  "steps": [
+    {"send": "GET /new/1"},
+    {"send": "POST /add/route", "route": "/add/{what}"},
+    {"send": "GET /new/2", "route": "/new/{n}"},
+    {"send": "POST /add/router", "route": "/add/{what}"},
+    {"send": "GET /router/3", "route": "/router/{n}"},
+    {"send": "GET /plugins/4"},
+    {"send": "POST /add/in-included-router", "route": "/add/{what}"},
+    {"send": "GET /plugins/5", "route": "/plugins/{n}"},
+    {"send": "POST /add/mount", "route": "/add/{what}"},
+    {"send": "GET /mounted/6", "route": "/mounted/{n}"},
+    {"send": "POST /add/in-mounted", "route": "/add/{what}"},
+    {"send": "GET /mounted/more/7", "route": "/mounted/more/{n}"},
+    {"send": "POST /add/websocket", "route": "/add/{what}"},
+    {"send": "WS /socket/8", "leave": "wait", "route": "/socket/{n}"},
+    {"send": "POST /add/first", "route": "/add/{what}"},
+    {"send": "GET /new/9", "route": "/new/9"},
+    {"send": "POST /remove/new", "route": "/remove/{what}"},
+    {"send": "GET /new/10"},
+    {"send": "GET /new/9", "route": "/new/9"},
+    {"send": "GET /at-start/11", "route": "/at-start/{n}"}
+  ]
+}

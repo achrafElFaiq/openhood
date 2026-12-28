@@ -1,0 +1,89 @@
+{
+  "title": "Museum app made by a factory from settings",
+  "category": "setup",
+  "covers": [
+    "factory given to the server",
+    "title, version and description computed",
+    "nested functions as handlers",
+    "default computed from settings",
+    "condition true and condition false"
+  ],
+  "env": {
+    "MUSEUM_CITY": "Lyon",
+    "MUSEUM_TICKETS": "on"
+  },
+  "apps": [
+    {
+      "start": [
+        "--factory",
+        "museum.web:create_app"
+      ],
+      "name": "Museum of Lyon",
+      "version": "4.2",
+      "summary": null,
+      "description": "Rooms and tickets.",
+      "tags": [],
+      "problem": null,
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/rooms/{room}",
+          "function": "show_room",
+          "file": "museum/web.py",
+          "line": 8,
+          "summary": null,
+          "description": "",
+          "tags": [],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "path",
+              "name": "room",
+              "type": "int",
+              "required": true,
+              "default": null,
+              "media_type": null
+            },
+            {
+              "in": "query",
+              "name": "floor",
+              "type": "int",
+              "required": false,
+              "default": "4",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        },
+        {
+          "method": "POST",
+          "path": "/tickets",
+          "function": "sell",
+          "file": "museum/web.py",
+          "line": 16,
+          "summary": null,
+          "description": "",
+          "tags": [
+            "tickets"
+          ],
+          "deprecated": false,
+          "in_schema": true,
+          "openapi_extra": null,
+          "parameters": [
+            {
+              "in": "query",
+              "name": "count",
+              "type": "int",
+              "required": false,
+              "default": "1",
+              "media_type": null
+            }
+          ],
+          "parameters_known": true
+        }
+      ]
+    }
+  ]
+}

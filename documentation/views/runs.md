@@ -23,8 +23,8 @@ Requests from the dashboard and from anywhere else (browser, `curl`, front end) 
 | Column | Shows |
 |---|---|
 | Input, Returned | The kind of data: your model's name in purple (`Order`, `Receipt`), or a word such as JSON, Form, File, Stream, Validation error. Hover to see the data. |
-| Errors | Error classes. Red: at least one was not handled. Grey: all were handled. |
-| External calls | Each address, and how many calls. |
+| Errors | The first error, then how many others: `ValueError +4`. One that was not handled comes first, in red. Handled ones are grey. Hover to see them all. |
+| External calls | The first address and how many calls, then how many other addresses. Hover to see them all. |
 | Returned "Stopped" | The run was stopped from the dashboard, or the client left before the end. |
 
 ## Open a run
